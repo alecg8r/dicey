@@ -43,16 +43,18 @@ h1,h2,p{margin:0}
 .bank small{display:block;font-size:16px;color:var(--soft);font-weight:400}
 .bank b{font-size:32px}
 nav.tabs{display:flex;justify-content:space-around}
-#path{position:relative;flex:1;min-height:300px}
-#path svg{position:absolute;inset:0;width:100%;height:100%}
-.stop{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;white-space:nowrap}
-.stop i{display:grid;place-items:center;width:44px;height:44px;border:2.5px solid var(--pen);border-radius:52% 48% 50% 46%/48% 54% 46% 52%;font-style:normal;font-size:22px;background:var(--paper)}
-.stop.beat i{border-color:var(--line);color:var(--good)}
+#path{position:relative;flex:1;display:flex;flex-direction:column-reverse;justify-content:space-between;padding:6px 0 18px 12px}
+#path::before{content:"";position:absolute;left:44px;top:30px;bottom:30px;border-left:2.5px dotted var(--pen);opacity:.5}
+.stop{position:relative;display:flex;align-items:center;gap:18px}
+.stop i{display:grid;place-items:center;width:64px;height:40px;font-style:normal;font-size:22px}
+.stop i b{display:grid;place-items:center;width:40px;height:40px;border:2.5px solid var(--pen);border-radius:52% 48% 50% 46%/48% 54% 46% 52%;background:var(--paper);font-weight:700}
+.stop span{font-size:24px}
+.stop.beat i b{border-color:var(--line);color:var(--good)}
 .stop.beat span{color:var(--soft);text-decoration:line-through}
-.stop.next i{width:64px;height:64px;border-width:3.5px;background:var(--hi);font-size:28px}
-.stop.next span{font-size:26px}
-.stop.lock{opacity:.45}
-.stop.left{flex-direction:row-reverse}
+.stop.next i b{width:58px;height:58px;border-width:3.5px;background:var(--hi);font-size:28px}
+.stop.next span{font-size:30px}
+.stop.lock{opacity:.4}
+.stop.lock i b{color:var(--pen)}
 .go{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .go b{font-size:28px}
 #bet-num{font-size:68px;line-height:1;text-align:center;padding-bottom:4px;border-bottom:4px double var(--ink);align-self:center;min-width:60%}
@@ -1145,27 +1147,15 @@ function tip(text, ms = 1600) {
   clearTimeout(tipTimer);
   tipTimer = setTimeout(() => t.style.opacity = "0", ms);
 }
-var STOPS = [
-  [24, 92],
-  [72, 82],
-  [80, 68],
-  [30, 57],
-  [20, 43],
-  [68, 32],
-  [78, 18],
-  [40, 7]
-];
+var LOCK = '<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M5 9 V6 a4 4 0 0 1 8 0 V9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M2.5 9.5 L15.5 9 L15 18 L3 18.5 Z" fill="currentColor"/></svg>';
 function renderLadder() {
   const p = d.profile;
   $("bank-l").textContent = money(p.bankroll);
-  const line = STOPS.map(([x, y]) => `${x} ${y}`).join(" L");
-  let html = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}" fill="none" stroke="#5A544C" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
-  STOPS.forEach(([x, y], i) => {
+  $("path").innerHTML = BUY_INS.map((b, i) => {
     const st = i < p.stage ? "beat" : i === p.stage ? "next" : "lock";
-    const mark = st === "beat" ? "✓" : String(i + 1);
-    html += `<div class="stop ${st} ${x > 60 ? "left" : ""}" style="left:${x}%;top:${y}%"><i>${mark}</i><span>${short(BUY_INS[i])}</span></div>`;
-  });
-  $("path").innerHTML = html;
+    const mark = st === "beat" ? "✓" : st === "next" ? i + 1 : LOCK;
+    return `<div class="stop ${st}"><i><b aria-label="${st === "lock" ? "Locked" : ""}">${mark}</b></i><span>${short(b)}</span></div>`;
+  }).join("");
   const done = p.stage >= BUY_INS.length;
   const buy = BUY_INS[p.stage];
   $("next-label").textContent = done ? "Done" : `Stage ${p.stage + 1} · ${short(buy)}`;

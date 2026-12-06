@@ -109,21 +109,16 @@ function tip(text, ms = 1600) {
   tipTimer = setTimeout(() => (t.style.opacity = '0'), ms);
 }
 
-// Ladder: 8 stops zig-zagging up the page, first at the bottom.
-const STOPS = [
-  [24, 92], [72, 82], [80, 68], [30, 57], [20, 43], [68, 32], [78, 18], [40, 7],
-];
+// Ladder: 8 stops in one column, first at the bottom.
+const LOCK = '<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M5 9 V6 a4 4 0 0 1 8 0 V9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M2.5 9.5 L15.5 9 L15 18 L3 18.5 Z" fill="currentColor"/></svg>';
 function renderLadder() {
   const p = d.profile;
   $('bank-l').textContent = money(p.bankroll);
-  const line = STOPS.map(([x, y]) => `${x} ${y}`).join(' L');
-  let html = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}" fill="none" stroke="#5A544C" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
-  STOPS.forEach(([x, y], i) => {
+  $('path').innerHTML = BUY_INS.map((b, i) => {
     const st = i < p.stage ? 'beat' : i === p.stage ? 'next' : 'lock';
-    const mark = st === 'beat' ? '✓' : String(i + 1);
-    html += `<div class="stop ${st} ${x > 60 ? 'left' : ''}" style="left:${x}%;top:${y}%"><i>${mark}</i><span>${short(BUY_INS[i])}</span></div>`;
-  });
-  $('path').innerHTML = html;
+    const mark = st === 'beat' ? '✓' : st === 'next' ? i + 1 : LOCK;
+    return `<div class="stop ${st}"><i><b aria-label="${st === 'lock' ? 'Locked' : ''}">${mark}</b></i><span>${short(b)}</span></div>`;
+  }).join('');
   const done = p.stage >= BUY_INS.length;
   const buy = BUY_INS[p.stage];
   $('next-label').textContent = done ? 'Done' : `Stage ${p.stage + 1} · ${short(buy)}`;
