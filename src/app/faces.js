@@ -1,28 +1,70 @@
-// Doodle faces for the 8 ladder opponents and The House. viewBox 0 0 52 52.
+// Doodle faces for the 8 ladder opponents and The House.
+// One shared head shape, so hats and hair are drawn to sit on it exactly.
 const INK = '#2A2723';
 const PEN = '#5A544C';
-const head = (skin) => `<path d="M26 9 C38 9 45 17 44 29 C43 41 36 47 26 47 C16 47 9 41 8 29 C7 17 14 9 26 9 Z" fill="${skin}" stroke="${PEN}" stroke-width="2.2"/>`;
-const s = (d, w = 2.4, f = 'none') => `<path d="${d}" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="${f}"/>`;
+const s = (d, w = 2.4, f = 'none') =>
+  `<path d="${d}" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="${f}"/>`;
+
+// Head: top at y=10, chin at y=48, sides at x=8 / x=44.
+const HEAD = 'M26 10 C36.5 10 44.2 17.5 44 28.5 C43.8 40 36.5 48 26 48 C15.5 48 8.2 40.5 8 28.8 C7.8 17.5 15.5 10 26 10 Z';
+const head = (skin) =>
+  `<path d="${HEAD}" fill="${skin}" stroke="${PEN}" stroke-width="2.4"/>` +
+  `<path d="M27 11.2 C37 11.4 43.6 18.4 43 29 M9.4 31 C10.4 40.5 17 46.6 26.4 46.8" stroke="${PEN}" stroke-width="1" fill="none" opacity=".45"/>` +
+  `<path d="M37 39 l3 -4 M35 42 l4 -5 M38.5 41.5 l2.6 -3.4" stroke="${PEN}" stroke-width="1.2" stroke-linecap="round" opacity=".35"/>`;
+// Hair that follows the top of the head: from the temples over the crown.
+const cap = (fill, low = 26) =>
+  `<path d="M8.2 ${low} C8.4 15.5 16 9.2 26 9.2 C36 9.2 43.8 15.5 43.8 ${low} C40 19.5 33.5 17.4 26 17.6 C18.5 17.4 12 19.5 8.2 ${low} Z" fill="${fill}" stroke="${INK}" stroke-width="2"/>`;
 
 export const FACES = [
-  // Tony: kid in a backwards cap, worried brows
-  head('#F3D9B8') + s('M9 21 Q26 4 43 21 L45 24 L36 21 Z', 2, '#4FA8E0') + s('M18 24 l5 2 M34 24 l-5 2') + s('M20 29 l0.1 0 M32 29 l0.1 0', 4) + s('M21 39 Q26 36 31 39'),
-  // Deb: big curly hair, wide grin
-  `<path d="M4 30 Q0 14 12 8 Q20 0 30 4 Q44 2 47 16 Q54 28 46 36 L44 26 Q40 14 26 14 Q12 14 8 26 Z" fill="#C81E3A" stroke="${INK}" stroke-width="2"/>` + `<g transform="translate(0 3)">${head('#E8C39E')}</g>` + s('M18 27 q2 -3 4 0 M30 27 q2 -3 4 0') + s('M17 35 Q26 44 35 35 Z', 2.2, '#FFFDF7'),
-  // The Professor: bald, round glasses, tiny smile
-  head('#F1D3C2') + s('M10 22 Q12 15 16 16 M42 22 Q40 15 36 16', 2.2) + s('M14 27 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 M28 27 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 M24 27 L28 27', 2) + s('M22 39 Q26 41 30 39'),
-  // Lucky Lou: fedora, smirk, wink
-  head('#EBCFAE') + s('M6 19 L46 19 M14 19 L16 7 L36 7 L38 19', 2.4, '#3FA34D') + s('M18 27 l5 0') + s('M31 28 a2 2 0 1 0 0.1 0', 3) + s('M19 37 Q27 41 34 35'),
-  // Rosa: hair bun, earrings, calm eyes
-  `<circle cx="26" cy="6" r="6" fill="#2A2723"/>` + head('#D9A77E') + s('M9 26 Q10 10 26 11 Q42 10 43 26 Q38 16 26 17 Q14 16 9 26 Z', 2, '#2A2723') + s('M18 29 q3 2 6 0 M28 29 q3 2 6 0') + s('M21 38 Q26 41 31 38') + `<circle cx="8" cy="34" r="2.6" fill="#FFD400" stroke="${INK}" stroke-width="1.4"/><circle cx="44" cy="34" r="2.6" fill="#FFD400" stroke="${INK}" stroke-width="1.4"/>`,
-  // Victor: slick hair, big mustache, raised brow
-  head('#C98E62') + s('M10 20 Q14 8 30 9 Q42 10 43 20 Q34 13 22 15 Q14 16 10 20 Z', 2, '#2A2723') + s('M17 23 l5 -2 M30 24 l5 0') + s('M20 28 l0.1 0 M32 28 l0.1 0', 4) + s('M16 36 Q21 32 26 35 Q31 32 36 36 Q31 38 26 36 Q21 38 16 36 Z', 1.8, '#2A2723'),
-  // Ice: sunglasses, flat mouth
-  head('#B97A50') + s('M12 18 Q26 10 40 18', 2.2) + s('M12 25 L24 25 L23 31 L13 31 Z M28 25 L40 25 L39 31 L29 31 Z M24 26 L28 26', 2, '#2A2723') + s('M21 39 L31 39'),
-  // Don: top hat, monocle, thin smile
-  s('M10 14 L42 14 M16 14 L17 0 L35 0 L36 14', 2.4, '#2A2723') + `<g transform="translate(0 4)">${head('#F0DCC8')}</g>` + s('M17 28 l5 0') + s('M31 28 a4.5 4.5 0 1 0 0.1 0 M35 32 L37 44', 1.8) + s('M20 39 Q26 41 32 38'),
+  // Tony: backwards baseball cap, worried brows
+  head('#F3D9B8') +
+    `<path d="M8.6 24 C8.8 14.5 16.5 8.4 26 8.4 C35.5 8.4 43.2 14.5 43.4 24 C37.5 21.2 14.5 21.2 8.6 24 Z" fill="#4FA8E0" stroke="${INK}" stroke-width="2"/>` +
+    s('M26 8.6 L26 21.6', 1.4) +
+    `<path d="M9.2 21.8 C5 21 1.6 22.6 0.6 25.4 C4 26.6 7.4 26 10 25" fill="#3B8CC0" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    s('M17.5 26.5 l5 2 M34.5 26.5 l-5 2') + s('M20 31.5 l0.1 0 M32 31.5 l0.1 0', 4) + s('M21.5 40 Q26 37 30.5 40'),
+  // Deb: big red curls framing the face, wide grin
+  `<path d="M4 34 C0 28 2 20 6 17 C4 10 11 4 17 6 C20 1 31 1 34 5 C40 3 47 9 46 16 C51 20 52 28 48 34 C47 27 44 21 40 18 C34 15 18 15 12 18 C8 21 5 27 4 34 Z" fill="#C81E3A" stroke="${INK}" stroke-width="2"/>` +
+    head('#E8C39E') +
+    `<path d="M10 22 C12 14 19 11 26 11 C33 11 40 14 42 22 C38 17 34 19 31 16 C28 19 24 19 21 16 C18 19 14 17 10 22 Z" fill="#C81E3A" stroke="${INK}" stroke-width="1.8"/>` +
+    s('M17.5 29 q2.5 -3 5 0 M29.5 29 q2.5 -3 5 0') + s('M17 36 Q26 46 35 36 Z', 2.2, '#FFFDF7'),
+  // The Professor: bald, side tufts, round glasses
+  head('#F1D3C2') +
+    `<path d="M8.4 27 C7 22 8 18 10.5 16 C11 20 12.5 22 14 23 Z M43.6 27 C45 22 44 18 41.5 16 C41 20 39.5 22 38 23 Z" fill="#E9E2D3" stroke="${INK}" stroke-width="1.8"/>` +
+    s('M14 29 a5.2 5.2 0 1 0 10.4 0 a5.2 5.2 0 1 0 -10.4 0 M27.6 29 a5.2 5.2 0 1 0 10.4 0 a5.2 5.2 0 1 0 -10.4 0 M24.4 28.6 L27.6 28.6', 2) +
+    s('M22 41 Q26 43 30 41'),
+  // Lucky Lou: green fedora sitting on the head, wink, smirk
+  head('#EBCFAE') +
+    `<path d="M14.5 16.5 C14 10 15.5 5 18 3.5 C21 5.5 23.5 5.5 26 3.8 C28.5 5.5 31 5.5 34 3.5 C36.5 5 38 10 37.5 16.5 Z" fill="#3FA34D" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path d="M14.6 13.4 L37.4 13.4 L37.5 16.4 L14.5 16.4 Z" fill="${INK}"/>` +
+    `<path d="M3.5 18.5 C10 15 42 15 48.5 18.5 C42 20.5 10 20.5 3.5 18.5 Z" fill="#3FA34D" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    s('M17.5 29 l5 0') + s('M31.5 29 a2 2 0 1 0 0.1 0', 3) + s('M19.5 39 Q27 43 34 37'),
+  // Rosa: dark hair over the crown, bun on top, gold earrings, calm eyes
+  `<circle cx="26" cy="5.5" r="5.5" fill="${INK}"/>` +
+    head('#D9A77E') + cap(INK, 27) +
+    s('M17.5 30 q3 2 6 0 M28.5 30 q3 2 6 0') + s('M21.5 40 Q26 43 30.5 40') +
+    `<circle cx="7.6" cy="35" r="2.6" fill="#FFD400" stroke="${INK}" stroke-width="1.4"/><circle cx="44.4" cy="35" r="2.6" fill="#FFD400" stroke="${INK}" stroke-width="1.4"/>`,
+  // Victor: slicked-back hair with a part, sideburns, big mustache, raised brow
+  head('#C98E62') +
+    `<path d="M8.2 28 C8.4 15.5 16 9.2 26 9.2 C36 9.2 43.8 15.5 43.8 28 L41.5 28 C41 20.5 36 17.5 30 17.2 L29 13.5 C25 16.5 16 16.8 11 21.5 L10.5 28 Z" fill="${INK}" stroke="${INK}" stroke-width="1.6"/>` +
+    s('M17 24.5 l5 -2 M30 26 l5 0') + s('M20 30 l0.1 0 M32 30 l0.1 0', 4) +
+    s('M16 38 Q21 34 26 37 Q31 34 36 38 Q31 40.5 26 38.4 Q21 40.5 16 38 Z', 1.6, INK),
+  // Ice: buzz cut, dark shades, flat mouth
+  head('#B97A50') + cap('#4A3B30', 22) +
+    s('M11.5 26 L24 26 L23 32.5 L12.5 32.5 Z M28 26 L40.5 26 L39.5 32.5 L29 32.5 Z M24 27 L28 27', 2, INK) +
+    s('M21 41 L31 41'),
+  // Don: top hat on the crown, monocle, thin smile
+  `<path d="M16 15.5 L17 -6 L35 -6 L36 15.5 Z" fill="${INK}" stroke="${INK}" stroke-width="2" stroke-linejoin="round"/>` +
+    `<path d="M16.4 10.5 L35.6 10.5 L35.8 14 L16.2 14 Z" fill="#C81E3A"/>` +
+    head('#F0DCC8') +
+    `<path d="M8 16.6 C14 13.8 38 13.8 44 16.6 C38 18.4 14 18.4 8 16.6 Z" fill="${INK}" stroke="${INK}" stroke-width="1.8"/>` +
+    s('M17 30 l5 0') + s('M31.5 30 a4.5 4.5 0 1 0 0.1 0 M35.6 33.6 L37.5 45', 1.8) + s('M20.5 41 Q26 43 31.5 40'),
 ];
-export const HOUSE = head('#E9E2D3') + s('M17 23 l3 0 M32 23 l3 0', 3) + s('M18 34 Q26 38 34 33');
+
+// The House: a dealer in a green visor.
+export const HOUSE =
+  head('#E9E2D3') + cap('#8A7F70', 22) +
+  `<path d="M7 20.5 C13 16.5 39 16.5 45 20.5 C40 25.5 12 25.5 7 20.5 Z" fill="#3FA34D" fill-opacity=".85" stroke="${INK}" stroke-width="2"/>` +
+  s('M17.5 30 l3.5 0 M31 30 l3.5 0', 3) + s('M19 39 Q26 43 33 38');
 
 export const faceSvg = (inner, size, dim = false) =>
-  `<svg width="${size}" height="${size}" viewBox="0 -2 52 54" aria-hidden="true" style="opacity:${dim ? 0.45 : 1};overflow:visible">${inner}</svg>`;
+  `<svg width="${size}" height="${size}" viewBox="-5 -9 62 62" aria-hidden="true" style="opacity:${dim ? 0.45 : 1}">${inner}</svg>`;
