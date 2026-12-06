@@ -6,7 +6,6 @@ import {
   browserStorage,
   keepOptions,
   scoreKeep,
-  canBank,
   BUY_INS,
   TABLE_MULT,
   OPENER,
@@ -22,22 +21,69 @@ import { COLORS } from './theme.js';
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const money = (n) => '$' + Math.round(n).toLocaleString('en-US');
+const short = (n) => (n >= 1e6 ? `$${n / 1e6}M` : n >= 1e3 ? `$${n / 1e3}K` : `$${n}`);
 const pts = (n) => n.toLocaleString('en-US');
-const imp = (u) => import(u); // CDN modules, resolved at run time
+const imp = (u) => import(u);
 
 const d = new Dicey(browserStorage());
 let view = null;
 let busy = false;
 let selected = [];
 let format = 3;
+let bet = 0;
 
-// ---------- small helpers over the engine state ----------
+// ---------- hand-drawn bits ----------
+const jit = (a) => (Math.random() * 2 - 1) * a;
+function blobPath(w, h, amp = 2) {
+  const r = h / 2;
+  const pts = [];
+  const side = (x0, y0, x1, y1, n = 5) => {
+    for (let i = 0; i <= n; i++) pts.push([x0 + ((x1 - x0) * i) / n + jit(amp), y0 + ((y1 - y0) * i) / n + jit(amp)]);
+  };
+  const arc = (cx, cy, a0) => {
+    for (let k = 0; k < 5; k++) {
+      const a = ((a0 + k * 36) * Math.PI) / 180;
+      pts.push([cx + r * Math.cos(a) + jit(amp * 0.6), cy + r * Math.sin(a) + jit(amp * 0.6)]);
+    }
+  };
+  side(r, 0, w - r, 0);
+  arc(w - r, r, -90);
+  side(w - r, h, r, h);
+  arc(r, r, 90);
+  return 'M' + pts.map((p) => p.map((v) => v.toFixed(1)).join(' ')).join(' L') + ' Z';
+}
+function inkify(btn) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '-4 -3 228 70');
+  svg.setAttribute('preserveAspectRatio', 'none');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = `<path d="${blobPath(220, 64)}" fill="#2A2723"/>`;
+  btn.prepend(svg);
+}
+function wline(x0, x1, n = 8, amp = 0.9) {
+  const p = [];
+  for (let i = 0; i <= n; i++) p.push(`${(x0 + ((x1 - x0) * i) / n).toFixed(1)} ${jit(amp).toFixed(2)}`);
+  return 'M' + p.join(' L');
+}
+function drawBar(svg, score, ghost = 0) {
+  const a = Math.min(100, (score / TARGET) * 100);
+  const g = Math.min(100 - a, (ghost / TARGET) * 100);
+  svg.innerHTML =
+    `<path d="${wline(0, 100)}" fill="none" stroke="#CFC7B8" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linecap="round"/>` +
+    (a > 0 ? `<path d="${wline(0, a, 6, 0.6)}" fill="none" stroke="#2A2723" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round"/>` : '') +
+    (g > 0.5 ? `<path d="${wline(a + 0.8, a + g, 3, 0.4)}" fill="none" stroke="#2F8A3D" stroke-width="5" stroke-dasharray="3 5" vector-effect="non-scaling-stroke" stroke-linecap="round"/>` : '') +
+    `<path d="M100 -6 L100 6" stroke="#2A2723" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+}
+function drawFace(svg, fill) {
+  svg.innerHTML = `<path d="${blobPath(44, 44, 1.6)}" transform="translate(4 4)" fill="${fill}" stroke="#5A544C" stroke-width="2.4"/><path d="M17 22 l3 0 M32 22 l3 0" stroke="#2A2723" stroke-width="3" stroke-linecap="round"/><path d="M18 33 Q26 37 34 32" fill="none" stroke="#2A2723" stroke-width="2.4" stroke-linecap="round"/>`;
+}
+
+// ---------- engine helpers ----------
 const lastRoll = (g) => g.log.findLast((e) => e.t === 'roll').dice;
 function bustedLastRoll(g) {
   const i = g.log.findLastIndex((e) => e.t === 'roll');
   return g.log.slice(i).some((e) => e.t === 'bust');
 }
-/** Dice set aside so far this turn (for restoring a paused game). */
 function trayFaces(g) {
   const out = [];
   for (let i = g.log.length - 1; i >= 0; i--) {
@@ -54,42 +100,56 @@ const cpuName = () => (d.profile.active?.kind === 'ladder' ? `Stage ${d.profile.
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
 }
-function say(text, tone = '') {
-  const m = $('msg');
-  m.textContent = text;
-  m.dataset.tone = tone;
+let tipTimer = 0;
+function tip(text, ms = 1600) {
+  const t = $('tip');
+  t.textContent = text;
+  t.style.opacity = '1';
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => (t.style.opacity = '0'), ms);
 }
 
-function renderHome() {
+// Ladder: 8 stops zig-zagging up the page, first at the bottom.
+const STOPS = [
+  [24, 92], [72, 82], [80, 68], [30, 57], [20, 43], [68, 32], [78, 18], [40, 7],
+];
+function renderLadder() {
   const p = d.profile;
-  $('bank-home').textContent = money(p.bankroll);
+  $('bank-l').textContent = money(p.bankroll);
+  const line = STOPS.map(([x, y]) => `${x} ${y}`).join(' L');
+  let html = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}" fill="none" stroke="#5A544C" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  STOPS.forEach(([x, y], i) => {
+    const st = i < p.stage ? 'beat' : i === p.stage ? 'next' : 'lock';
+    const mark = st === 'beat' ? '✓' : String(i + 1);
+    html += `<div class="stop ${st} ${x > 60 ? 'left' : ''}" style="left:${x}%;top:${y}%"><i>${mark}</i><span>${short(BUY_INS[i])}</span></div>`;
+  });
+  $('path').innerHTML = html;
   const done = p.stage >= BUY_INS.length;
-  $('ladder-steps').innerHTML = BUY_INS.map(
-    (b, i) => `<li class="${i < p.stage ? 'beat' : i === p.stage ? 'next' : ''}"><span>Stage ${i + 1}</span><b>${money(b)}</b></li>`,
-  ).join('');
   const buy = BUY_INS[p.stage];
-  $('ladder-title').textContent = done ? 'Ladder complete' : `Stage ${p.stage + 1} of ${BUY_INS.length}`;
-  $('ladder-info').textContent = done
-    ? 'You beat every stage.'
-    : `Best of 3. Buy-in ${money(buy)}. Win ${money(buy * (WIN_MULT + FIRST_WIN_BONUS))}, lose ${money(buy * (1 - LOSS_REFUND))}.`;
+  $('next-label').textContent = done ? 'Done' : `Stage ${p.stage + 1} · ${short(buy)}`;
+  $('next-label').style.color = !done && p.bankroll < buy ? 'var(--bad)' : '';
   $('ladder-play').disabled = done || p.bankroll < buy;
-  $('ladder-play').textContent = done ? 'Done' : p.bankroll < buy ? `Need ${money(buy)}` : 'Play';
-  const bet = $('bet');
-  bet.max = String(p.bankroll);
-  if (!bet.value || Number(bet.value) > p.bankroll) bet.value = String(Math.max(0, Math.min(p.bankroll, Math.floor(p.bankroll * 0.25))));
-  renderBet();
-  show('home');
+  show('ladder');
 }
-function renderBet() {
+
+function renderTable() {
   const p = d.profile;
-  const bet = Math.floor(Number($('bet').value) || 0);
-  const ok = bet >= 1 && bet <= p.bankroll;
+  $('bank-t').textContent = money(p.bankroll);
+  bet = Math.max(0, Math.min(bet, p.bankroll));
+  $('bet-num').textContent = money(bet);
   const swing = Math.floor(bet * TABLE_MULT[format]);
-  $('bet-info').textContent =
-    p.bankroll <= 0 ? "You're out of money." : ok ? `Win or lose ${money(swing)}.` : `Bet $1 to ${money(p.bankroll)}.`;
-  $('table-play').disabled = !ok;
-  for (const b of document.querySelectorAll('[data-format]')) b.setAttribute('aria-pressed', String(Number(b.dataset.format) === format));
+  $('win-amt').textContent = '+' + money(swing);
+  $('lose-amt').textContent = '−' + money(swing);
+  for (const b of document.querySelectorAll('[data-format]')) b.classList.toggle('on', Number(b.dataset.format) === format);
+  $('table-play').disabled = bet < 1;
+  show('table');
 }
+
+const selPoints = () => {
+  const g = d.game;
+  if (!g || g.phase !== 'keep' || !selected.length) return null;
+  return scoreKeep(selected.map((i) => g.roll[i]));
+};
 
 function renderHud() {
   const g = d.game;
@@ -105,37 +165,28 @@ function renderHud() {
   const pips = (w) => (m.format === 1 ? '' : Array.from({ length: need }, (_, i) => `<i class="${i < w ? 'won' : ''}"></i>`).join(''));
   $('cpu-pips').innerHTML = pips(m.wins[1]);
   $('you-pips').innerHTML = pips(m.wins[0]);
-  $('stake').textContent = a.kind === 'ladder' ? `Buy-in ${money(a.buyIn)}` : `Bet ${money(a.bet)}`;
-  $('turn-points').textContent = pts(g.turnPoints + (g.current === 0 ? selPoints() ?? 0 : 0));
-  $('last-turn').hidden = g.finalTurnBy === null || g.phase === 'over';
-  if (g.finalTurnBy !== null) $('last-turn').textContent = `Last turn: beat ${pts(g.scores[g.finalTurnBy])}`;
+  $('stake').textContent = a.kind === 'ladder' ? money(a.buyIn) : money(a.bet);
+  const sp = g.current === 0 ? selPoints() ?? 0 : 0;
+  $('turn-points').textContent = g.phase === 'keep' || g.phase === 'decide' ? pts(g.turnPoints) : '';
+  $('turn-plus').textContent = sp ? ` +${pts(sp)}` : '';
+  drawBar($('cpu-bar'), g.scores[1], g.current === 1 ? g.turnPoints : 0);
+  drawBar($('you-bar'), g.scores[0], g.current === 0 ? g.turnPoints + sp : 0);
+  $('last').hidden = g.finalTurnBy === null || g.phase === 'over';
+  if (g.finalTurnBy !== null) $('last').textContent = `Last turn · beat ${pts(g.scores[g.finalTurnBy])}`;
   renderButtons();
 }
-
-const selPoints = () => {
-  const g = d.game;
-  if (!g || g.phase !== 'keep' || !selected.length) return null;
-  return scoreKeep(selected.map((i) => g.roll[i]));
-};
 
 function renderButtons() {
   const g = d.game;
   const roll = $('btn-roll');
   const bank = $('btn-bank');
-  const all = $('btn-all');
+  const label = roll.querySelector('span');
   const mine = g && g.phase !== 'over' && g.current === 0 && !busy;
-  roll.hidden = bank.hidden = false;
-  all.hidden = true;
-  if (!mine) {
-    roll.disabled = bank.disabled = true;
-    roll.textContent = 'Roll';
-    bank.textContent = 'Bank';
-    return;
-  }
-  if (g.phase === 'roll') {
-    roll.disabled = false;
-    roll.textContent = 'Hold to roll';
+  $('btn-all').hidden = !(mine && g.phase === 'keep');
+  if (!mine || g.phase === 'roll') {
+    roll.disabled = !mine;
     bank.disabled = true;
+    label.textContent = 'Hold to roll';
     bank.textContent = 'Bank';
     return;
   }
@@ -143,12 +194,72 @@ function renderButtons() {
   const valid = g.phase === 'decide' || sp !== null;
   const total = g.turnPoints + (sp ?? 0);
   const left = g.phase === 'keep' ? g.diceLeft - selected.length : g.diceLeft;
-  all.hidden = g.phase !== 'keep';
   roll.disabled = !valid;
-  roll.textContent = !valid ? 'Pick scoring dice' : left === 0 || left === 6 ? 'Hot dice! Hold, roll 6' : `Hold, roll ${left}`;
+  label.textContent = !valid ? 'Pick dice' : left === 0 || left === 6 ? 'Roll 6' : `Roll ${left}`;
   const opened = g.onBoard[0] || total >= OPENER;
   bank.disabled = !valid || !opened;
-  bank.textContent = valid && !opened ? `Need ${OPENER} to open` : `Bank ${pts(total)}`;
+  bank.textContent = valid && !opened ? `${OPENER} to open` : `Bank ${pts(total)}`;
+}
+
+// ---------- big moments ----------
+function fxLayer() {
+  const el = document.createElement('div');
+  el.className = 'fx';
+  $('dice').append(el);
+  return el;
+}
+async function bustFx() {
+  const el = fxLayer();
+  let p = '';
+  for (let i = 0; i < 14; i++) p += `M${8 + i * 6.6 + jit(1.5)} ${18 + jit(3)} L${i * 6.6 + jit(1.5)} ${86 + jit(3)} `;
+  el.innerHTML = `<svg class="scrib" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" stroke="#C81E3A" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".75" fill="none"/></svg><div class="word" style="color:#C81E3A">BUST</div>`;
+  await wait(1400);
+  el.remove();
+}
+async function hotFx() {
+  const el = fxLayer();
+  let rays = '';
+  for (let k = 0; k < 16; k++) {
+    const a = (k * Math.PI) / 8;
+    rays += `M${50 + 22 * Math.cos(a)} ${50 + 22 * Math.sin(a)} L${50 + 40 * Math.cos(a)} ${50 + 40 * Math.sin(a)} `;
+  }
+  el.innerHTML = `<svg class="scrib" viewBox="0 0 100 100" aria-hidden="true"><path d="${rays}" stroke="#FF7A00" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" fill="none"/></svg><div class="word hot" style="color:#FF7A00">HOT DICE!</div>`;
+  await wait(1100);
+  el.remove();
+}
+async function bankFx(points, seat) {
+  const app = $('app');
+  const from = $('turn').getBoundingClientRect();
+  const sc = seat === 0 ? $('you-score') : $('cpu-score');
+  const to = sc.getBoundingClientRect();
+  const base = app.getBoundingClientRect();
+  const f = document.createElement('div');
+  f.className = 'fly num';
+  f.textContent = `+${pts(points)}`;
+  f.style.left = `${from.left - base.left + from.width / 2 - 40}px`;
+  f.style.top = `${from.top - base.top}px`;
+  if (seat === 1) f.style.color = 'var(--ink)';
+  app.append(f);
+  await wait(20);
+  f.style.transform = `translate(${to.left - from.left - from.width / 2 + 60}px, ${to.top - from.top}px) scale(.6)`;
+  f.style.opacity = '0.2';
+  await wait(760);
+  f.remove();
+  const end = d.game.scores[seat];
+  const start = end - points;
+  const t0 = performance.now();
+  sc.classList.add('bump');
+  await new Promise((done) => {
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 450);
+      sc.textContent = pts(Math.round((start + points * k) / 50) * 50);
+      if (k < 1) requestAnimationFrame(step);
+      else done();
+    };
+    requestAnimationFrame(step);
+  });
+  sc.textContent = pts(end);
+  setTimeout(() => sc.classList.remove('bump'), 300);
 }
 
 // ---------- player turn ----------
@@ -161,7 +272,6 @@ function startPicking() {
     view.setSelected(selected);
     renderHud();
   });
-  say('Tap the dice you want to keep.');
   renderHud();
 }
 
@@ -174,8 +284,7 @@ async function commitKeep() {
   d.playerKeep(picks);
   await view.keep(picks);
   if (d.game.log.at(-1).hotDice) {
-    say('Hot dice! All six come back.', 'good');
-    await wait(900);
+    await hotFx();
     view.clearTray();
   }
 }
@@ -187,13 +296,10 @@ async function onRoll() {
   await commitKeep();
   d.playerRoll();
   const g = d.game;
-  say('');
   renderHud();
   await view.throw(lastRoll(g), 'player');
   if (bustedLastRoll(g)) {
-    const lost = g.log.findLast((e) => e.t === 'bust').lost;
-    say(lost ? `Bust! You lose ${pts(lost)}.` : 'Bust!', 'bad');
-    await wait(1400);
+    await bustFx();
     view.clearAll();
     busy = false;
     return afterTurn();
@@ -209,18 +315,20 @@ async function onBank() {
   await commitKeep();
   const banked = d.game.turnPoints;
   d.playerBank();
-  say(`You bank ${pts(banked)}.`, 'good');
   renderHud();
-  await wait(900);
+  $('you-score').textContent = pts(d.game.scores[0] - banked);
+  await bankFx(banked, 0);
   view.clearAll();
   busy = false;
   afterTurn();
 }
 
-function onSelectAll() {
+function onTakeAll() {
   const g = d.game;
   if (busy || !g || g.phase !== 'keep') return;
-  const best = keepOptions(g.roll).reduce((a, b) => (b.indices.length > a.indices.length || (b.indices.length === a.indices.length && b.points > a.points) ? b : a));
+  const best = keepOptions(g.roll).reduce((a, b) =>
+    b.indices.length > a.indices.length || (b.indices.length === a.indices.length && b.points > a.points) ? b : a,
+  );
   selected = [...best.indices];
   view.setSelected(selected);
   renderHud();
@@ -230,41 +338,33 @@ function onSelectAll() {
 async function runCpu() {
   busy = true;
   renderHud();
-  const who = cpuName();
   while (d.game && d.game.phase !== 'over' && d.game.current === 1) {
-    const before = d.game;
-    if (before.phase === 'roll') {
-      say(`${who} is rolling…`);
-      await wait(650);
-    }
+    if (d.game.phase === 'roll') await wait(600);
     const act = d.cpuStep();
     const g = d.game;
     if (act.t === 'roll') {
       renderHud();
       await view.throw(lastRoll(g), 'cpu');
       if (bustedLastRoll(g)) {
-        say(`${who} busts!`, 'good');
-        await wait(1400);
+        await bustFx();
         view.clearAll();
-      } else await wait(500);
+      } else await wait(450);
     } else if (act.t === 'keep') {
       const e = g.log.at(-1);
       view.setSelected(act.indices);
-      say(`${who} keeps ${e.dice.join(' ')} for ${pts(e.points)}.`);
       renderHud();
-      await wait(900);
+      await wait(850);
       await view.keep(act.indices);
       if (e.hotDice) {
-        say(`${who} has hot dice!`, 'bad');
-        await wait(800);
+        await hotFx();
         view.clearTray();
       }
-      await wait(350);
+      await wait(300);
     } else if (act.t === 'bank') {
       const e = g.log.findLast((x) => x.t === 'bank');
-      say(`${who} banks ${pts(e.points)}.`, 'bad');
       renderHud();
-      await wait(1100);
+      $('cpu-score').textContent = pts(g.scores[1] - e.points);
+      await bankFx(e.points, 1);
       view.clearAll();
     } else break;
   }
@@ -278,8 +378,6 @@ function afterTurn() {
   if (!g) return;
   if (g.phase === 'over') return gameOver();
   if (g.current === 1) return void runCpu();
-  if (g.phase === 'roll') say(g.finalTurnBy === 1 ? 'Your last turn. Roll!' : 'Your turn. Roll!');
-  else if (g.phase === 'decide') say('Roll again or bank?');
 }
 
 // ---------- end of game / match ----------
@@ -291,39 +389,41 @@ function gameOver() {
   const wins = [m.wins[0] + (won ? 1 : 0), m.wins[1] + (won ? 0 : 1)];
   const need = (m.format + 1) / 2;
   const matchDone = wins[0] >= need || wins[1] >= need;
-  let detail = `${pts(g.scores[0])} to ${pts(g.scores[1])}.`;
-  let title = won ? 'You win the game' : `${cpuName()} wins the game`;
+  $('over-title').textContent = won ? 'You win!' : 'You lose';
+  $('over-title').style.color = won ? 'var(--good)' : 'var(--bad)';
+  $('over-score').textContent = `${pts(g.scores[0])} – ${pts(g.scores[1])}` + (m.format > 1 ? ` · ${wins[0]}–${wins[1]}` : '');
+  const stamp = $('over-stamp');
+  stamp.hidden = !matchDone;
   if (matchDone) {
-    const net = a.kind === 'ladder' ? (won ? a.buyIn * (WIN_MULT + FIRST_WIN_BONUS) : -a.buyIn * (1 - LOSS_REFUND)) : (won ? 1 : -1) * Math.floor(a.bet * TABLE_MULT[m.format]);
-    title = won ? 'You win!' : 'You lose';
-    if (m.format > 1) detail += ` Match ${wins[0]}-${wins[1]}.`;
-    detail += ` ${net >= 0 ? '+' : '-'}${money(Math.abs(net))}`;
-    if (won && a.kind === 'ladder') detail += a.stage + 1 < BUY_INS.length ? `. Stage ${a.stage + 2} unlocked.` : '. Ladder complete!';
-  } else detail += ` Match ${wins[0]}-${wins[1]}, first to ${need}.`;
-  $('over-title').textContent = title;
-  $('over-title').dataset.tone = won ? 'good' : 'bad';
-  $('over-detail').textContent = detail;
-  $('over-next').textContent = matchDone ? 'Back to menu' : 'Next game';
+    const net =
+      a.kind === 'ladder'
+        ? won
+          ? a.buyIn * (WIN_MULT + FIRST_WIN_BONUS)
+          : -a.buyIn * (1 - LOSS_REFUND)
+        : (won ? 1 : -1) * Math.floor(a.bet * TABLE_MULT[m.format]);
+    stamp.textContent = `${net >= 0 ? '+' : '−'}${money(Math.abs(net))}`;
+    stamp.style.color = net >= 0 ? 'var(--good)' : 'var(--bad)';
+  }
   $('over').hidden = false;
   $('over-next').focus();
 }
 
 function onOverNext() {
   $('over').hidden = true;
+  const kind = d.profile.active?.kind;
   d.continueAfterGame();
   view.clearAll();
   if (d.profile.active) enterGame();
-  else renderHome();
+  else if (kind === 'table') renderTable();
+  else renderLadder();
 }
 
 function enterGame() {
   show('game');
   selected = [];
-  say('');
   renderHud();
   const g = d.game;
   if (g.phase === 'over') return gameOver();
-  // Restore a paused turn exactly where it stopped.
   view.clearAll();
   view.placeTray(trayFaces(g));
   if (g.phase === 'keep') view.throw(g.roll, g.current === 0 ? 'player' : 'cpu', true);
@@ -333,21 +433,7 @@ function enterGame() {
 }
 
 // ---------- boot ----------
-async function boot() {
-  const table = $('table');
-  show('game'); // the table needs a size before 3D starts
-  try {
-    view = await Promise.race([create3D(table, imp), new Promise((_, no) => setTimeout(() => no(new Error('3D timed out')), 15000))]);
-  } catch (err) {
-    console.warn('3D dice unavailable, using flat dice:', err);
-    table.querySelector('canvas')?.remove();
-    view = create2D(table);
-    $('mode-note').hidden = false;
-  }
-  $('loading').hidden = true;
-
-  // Hold to roll: press and hold to shake, let go to throw. The hold is pure
-  // feel; the fair roll decides the faces either way.
+function wireHoldToRoll() {
   const rb = $('btn-roll');
   let held = 0;
   const release = (ev) => {
@@ -356,7 +442,7 @@ async function boot() {
     held = 0;
     rb.classList.remove('holding');
     if (ev.type === 'pointerup' && long) onRoll();
-    else if (ev.type === 'pointerup') say('Hold the button, then let go to roll.');
+    else if (ev.type === 'pointerup') tip('Hold, then let go');
   };
   rb.addEventListener('pointerdown', (ev) => {
     if (rb.disabled || busy) return;
@@ -369,37 +455,62 @@ async function boot() {
   rb.addEventListener('pointerup', release);
   rb.addEventListener('pointercancel', release);
   rb.addEventListener('contextmenu', (ev) => ev.preventDefault());
-  rb.addEventListener('click', (ev) => ev.detail === 0 && onRoll()); // keyboard Enter/Space
+  rb.addEventListener('click', (ev) => ev.detail === 0 && onRoll());
+}
+
+async function boot() {
+  for (const b of document.querySelectorAll('.ink')) inkify(b);
+  drawFace(document.querySelector('#cpu-row .face'), '#E9E2D3');
+  drawFace(document.querySelector('#you-row .face'), '#FFE98A');
+  const table = $('dice');
+  show('game');
+  try {
+    view = await Promise.race([create3D(table, imp), new Promise((_, no) => setTimeout(() => no(new Error('3D timed out')), 15000))]);
+  } catch (err) {
+    console.warn('3D dice unavailable, using flat dice:', err);
+    table.querySelector('canvas')?.remove();
+    view = create2D(table);
+  }
+  $('loading').hidden = true;
+
+  wireHoldToRoll();
   $('btn-bank').onclick = onBank;
-  $('btn-all').onclick = onSelectAll;
+  $('btn-all').onclick = onTakeAll;
   $('over-next').onclick = onOverNext;
+  $('btn-back').onclick = () => (d.profile.active?.kind === 'table' ? renderTable() : renderLadder());
   $('ladder-play').onclick = () => {
-    d.startLadder();
+    if (!d.profile.active) d.startLadder();
     enterGame();
   };
   $('table-play').onclick = () => {
-    d.startTable(Math.floor(Number($('bet').value)), format);
+    if (!d.profile.active) d.startTable(bet, format);
     enterGame();
   };
-  $('bet').oninput = renderBet;
+  for (const b of document.querySelectorAll('[data-go]'))
+    b.onclick = () => ({ ladder: renderLadder, table: renderTable, stats: () => show('stats') })[b.dataset.go]();
+  for (const b of document.querySelectorAll('[data-add]'))
+    b.onclick = () => {
+      bet = Math.min(d.profile.bankroll, bet + Number(b.dataset.add));
+      renderTable();
+    };
+  for (const b of document.querySelectorAll('[data-bet]'))
+    b.onclick = () => {
+      const br = d.profile.bankroll;
+      bet = { clear: 0, half: Math.floor(br / 2), all: br }[b.dataset.bet];
+      renderTable();
+    };
   for (const b of document.querySelectorAll('[data-format]'))
     b.onclick = () => {
       format = Number(b.dataset.format);
-      renderBet();
-    };
-  for (const b of document.querySelectorAll('[data-frac]'))
-    b.onclick = () => {
-      $('bet').value = String(Math.max(1, Math.floor(d.profile.bankroll * Number(b.dataset.frac))));
-      renderBet();
+      renderTable();
     };
   for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => ($(b.dataset.open).hidden = false);
   for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => ($(b.dataset.close).hidden = true);
 
   if (d.profile.active) enterGame();
-  else renderHome();
+  else renderLadder();
 }
 
-// Color the letters of every $DICEY wordmark.
 for (const el of document.querySelectorAll('.wordmark'))
   el.innerHTML = [...'$DICEY'].map((c) => `<span style="color:${COLORS[c]}">${c}</span>`).join('');
 

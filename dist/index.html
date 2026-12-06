@@ -5,176 +5,168 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>$DICEY</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Gaegu:wght@400;700&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
-/* Sketchbook look: paper, pencil lines that wobble, Cabin Sketch + Patrick Hand. */
-:root{--paper:#F6F1E7;--sheet:#FFFDF7;--ink:#2A2723;--pen:#5A544C;--soft:#6B655D;--good:#2F8A3D;--bad:#C81E3A;--hi:#FFD400}
+/* Sketchbook: paper, pencil, Gaegu for words, Cabin Sketch for dice + wordmark. No boxes. */
+:root{--paper:#F6F1E7;--ink:#2A2723;--pen:#5A544C;--soft:#6B655D;--line:#CFC7B8;--good:#2F8A3D;--bad:#C81E3A;--hi:#FFE98A}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:'Patrick Hand','Comic Sans MS',cursive;font-size:19px;overscroll-behavior:none}
-button,input{font:inherit;color:inherit}
-h1,h2,.num,.wordmark{font-family:'Cabin Sketch','Arial Black',sans-serif;font-weight:700;margin:0}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:'Gaegu','Comic Sans MS',cursive;font-size:21px;font-weight:700;overscroll-behavior:none}
+button,input{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button:disabled{opacity:.38;cursor:default}
+button:focus-visible{outline:3px dashed var(--pen);outline-offset:3px}
+h1,h2,p{margin:0}
 [hidden]{display:none!important}
+.num{font-variant-numeric:tabular-nums}
+.wordmark{font-family:'Cabin Sketch',sans-serif;font-weight:700;letter-spacing:1px;-webkit-text-stroke:1px var(--ink);paint-order:stroke fill}
 #app{max-width:480px;height:100dvh;margin:0 auto;position:relative;overflow:hidden}
-.screen{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;padding:14px 16px 18px}
-/* a hand-drawn box: the border is a separate layer so text stays crisp */
-.sk{position:relative;isolation:isolate;background:none;border:0}
-.sk::before{content:"";position:absolute;inset:0;border:2.5px solid var(--pen);border-radius:255px 18px 225px 16px/16px 225px 18px 255px;background:var(--sheet);filter:url(#wob);z-index:-1;pointer-events:none}
-.sk>*{position:relative;z-index:1}
-.btn{min-height:52px;padding:8px 18px;font-family:'Cabin Sketch',sans-serif;font-weight:700;font-size:24px;cursor:pointer;transition:transform .08s}
-.btn:active:not(:disabled){transform:translateY(2px) scale(.98)}
-.btn:disabled{opacity:.42;cursor:default}
-.btn.go::before{background:#FFE98A}
-.btn.small{min-height:44px;font-size:19px;padding:4px 14px;font-family:'Patrick Hand',cursive;font-weight:400}
-.btn[aria-pressed="true"]::before{background:#FFE98A;border-width:3.5px}
-.btn:focus-visible{outline:3px dashed var(--pen);outline-offset:3px}
-.btn{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
-.btn.holding{animation:shake .09s linear infinite alternate}
-.btn.holding::after{content:"";position:absolute;inset:5px;border-radius:14px 8px 12px 9px;background:#FFE98A;z-index:-1;transform-origin:left;animation:fillup .28s ease-out forwards}
-@keyframes shake{from{transform:rotate(-1.4deg) translateX(-1px)}to{transform:rotate(1.4deg) translateX(1px)}}
-@keyframes fillup{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:12px 18px 18px}
+/* ink blob button: the dark shape is an SVG drawn behind the label */
+.ink{position:relative;min-height:64px;padding:0 26px;color:var(--paper);font-size:28px;touch-action:none}
+.ink>svg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.ink>span{position:relative}
+.ink:active:not(:disabled){transform:translateY(2px)}
+.ink.holding{animation:shake .09s linear infinite alternate}
+@keyframes shake{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
+.hl{min-height:48px;padding:2px 6px;font-size:26px}
+.hl.on,.hl:active:not(:disabled){background:linear-gradient(transparent 52%,var(--hi) 52%,var(--hi) 88%,transparent 88%)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="wob"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></svg>
 <div id="app">
 
 <style>
-.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.wordmark{font-size:44px;letter-spacing:1px;-webkit-text-stroke:1.2px var(--ink);paint-order:stroke fill}
-.bank{padding:6px 16px;text-align:right}
-.bank small{display:block;font-size:15px;color:var(--soft);line-height:1}
-.bank .num{font-size:27px;line-height:1.1}
-.card{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
-.card h2{font-size:29px}
-.card p{margin:0;color:var(--soft);line-height:1.25}
-.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.row .btn{flex:1}
-#ladder-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px 8px;font-size:15px}
-#ladder-steps li{display:flex;flex-direction:column;line-height:1.1;color:var(--soft)}
-#ladder-steps b{font-family:'Cabin Sketch',sans-serif;font-size:16px}
-#ladder-steps .beat{text-decoration:line-through;opacity:.55}
-#ladder-steps .next{color:var(--ink)}
-#ladder-steps .next b{background:linear-gradient(transparent 55%,var(--hi) 55%)}
-.field{display:flex;align-items:center;gap:10px}
-.field label{font-size:21px}
-.field .sk{flex:1}
-#bet{width:100%;min-height:48px;border:0;background:none;padding:4px 14px;font-family:'Cabin Sketch',sans-serif;font-weight:700;font-size:26px;outline:none}
-#home{overflow-y:auto}
+.head{display:flex;justify-content:space-between;align-items:center;min-height:48px}
+.head .wordmark{font-size:40px}
+.bank{text-align:right;line-height:1}
+.bank small{display:block;font-size:16px;color:var(--soft);font-weight:400}
+.bank b{font-size:32px}
+nav.tabs{display:flex;justify-content:space-around}
+#path{position:relative;flex:1;min-height:300px}
+#path svg{position:absolute;inset:0;width:100%;height:100%}
+.stop{position:absolute;transform:translate(-50%,-50%);display:flex;align-items:center;gap:8px;white-space:nowrap}
+.stop i{display:grid;place-items:center;width:44px;height:44px;border:2.5px solid var(--pen);border-radius:52% 48% 50% 46%/48% 54% 46% 52%;font-style:normal;font-size:22px;background:var(--paper)}
+.stop.beat i{border-color:var(--line);color:var(--good)}
+.stop.beat span{color:var(--soft);text-decoration:line-through}
+.stop.next i{width:64px;height:64px;border-width:3.5px;background:var(--hi);font-size:28px}
+.stop.next span{font-size:26px}
+.stop.lock{opacity:.45}
+.stop.left{flex-direction:row-reverse}
+.go{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.go b{font-size:28px}
+#bet-num{font-size:68px;line-height:1;text-align:center;padding-bottom:4px;border-bottom:4px double var(--ink);align-self:center;min-width:60%}
+.chips{display:flex;justify-content:center;gap:12px}
+.chip{width:70px;height:70px;border-radius:50%;border:3px solid var(--pen);font-size:20px;box-shadow:inset 0 0 0 7px var(--c),2px 4px 0 rgba(90,84,76,.2)}
+.chip:active{transform:translateY(2px)}
+.row{display:flex;justify-content:center;gap:16px}
+.swing{display:flex;justify-content:space-around;font-size:32px}
 </style>
-<section class="screen" id="home" hidden>
-  <div class="top">
-    <h1 class="wordmark" aria-label="$DICEY">$DICEY</h1>
-    <div class="sk bank"><div><small>bankroll</small><span class="num" id="bank-home">$0</span></div></div>
+<section class="screen" id="ladder" hidden>
+  <div class="head"><h1 class="wordmark" aria-label="$DICEY">$DICEY</h1><div class="bank"><small>bankroll</small><b class="num" id="bank-l">$0</b></div></div>
+  <div id="path" aria-label="The ladder"></div>
+  <div class="go"><b id="next-label"></b><button class="ink" id="ladder-play"><span>Play</span></button></div>
+  <nav class="tabs" aria-label="Main"><button class="hl on" data-go="ladder">Ladder</button><button class="hl" data-go="table">My Table</button><button class="hl" data-go="stats">Stats</button></nav>
+</section>
+
+<section class="screen" id="table" hidden>
+  <div class="head"><h1 style="font-size:34px">My Table</h1><div class="bank"><small>bankroll</small><b class="num" id="bank-t">$0</b></div></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px">
+    <div id="bet-num" class="num" aria-live="polite">$0</div>
+    <div class="chips"><button class="chip" data-add="100" style="--c:#4FA8E0">+100</button><button class="chip" data-add="1000" style="--c:#3FA34D">+1K</button><button class="chip" data-add="5000" style="--c:#8E6BD1">+5K</button><button class="chip" data-add="10000" style="--c:#C81E3A">+10K</button></div>
+    <div class="row"><button class="hl" data-bet="clear">Clear</button><button class="hl" data-bet="half">Half</button><button class="hl" data-bet="all">All in</button></div>
+    <div class="row" role="group" aria-label="Match length"><button class="hl" data-format="1">1 game</button><button class="hl on" data-format="3">Best of 3</button><button class="hl" data-format="5">Best of 5</button></div>
+    <div class="swing num"><span id="win-amt" style="color:var(--good)">+$0</span><span id="lose-amt" style="color:var(--bad)">−$0</span></div>
   </div>
-  <div class="sk card">
-    <h2>The Ladder</h2>
-    <p><b id="ladder-title" style="color:var(--ink)"></b> <span id="ladder-info"></span></p>
-    <ol id="ladder-steps"></ol>
-    <button class="sk btn go" id="ladder-play"><span>Play</span></button>
-  </div>
-  <div class="sk card">
-    <h2>My Table</h2>
-    <div class="field"><label for="bet">Bet $</label><div class="sk"><input id="bet" type="number" inputmode="numeric" min="1" step="1"></div></div>
-    <div class="row">
-      <button class="sk btn small" data-frac="0.1"><span>10%</span></button>
-      <button class="sk btn small" data-frac="0.25"><span>25%</span></button>
-      <button class="sk btn small" data-frac="0.5"><span>Half</span></button>
-      <button class="sk btn small" data-frac="1"><span>All in</span></button>
-    </div>
-    <div class="row" role="group" aria-label="Match length">
-      <button class="sk btn small" data-format="1" aria-pressed="false"><span>1 game</span></button>
-      <button class="sk btn small" data-format="3" aria-pressed="true"><span>Best of 3</span></button>
-      <button class="sk btn small" data-format="5" aria-pressed="false"><span>Best of 5</span></button>
-    </div>
-    <p id="bet-info"></p>
-    <button class="sk btn go" id="table-play"><span>Play</span></button>
-  </div>
-  <div class="row">
-    <button class="sk btn small" data-open="rules"><span>How to score</span></button>
-    <button class="sk btn small" data-open="stats"><span>Stats</span></button>
-  </div>
+  <button class="ink" id="table-play" style="align-self:stretch"><span>Play</span></button>
+  <nav class="tabs" aria-label="Main"><button class="hl" data-go="ladder">Ladder</button><button class="hl on" data-go="table">My Table</button><button class="hl" data-go="stats">Stats</button></nav>
+</section>
+
+<section class="screen" id="stats" hidden>
+  <div class="head"><h1 style="font-size:34px">Stats</h1></div>
+  <div style="flex:1"></div>
+  <nav class="tabs" aria-label="Main"><button class="hl" data-go="ladder">Ladder</button><button class="hl" data-go="table">My Table</button><button class="hl on" data-go="stats">Stats</button></nav>
 </section>
 
 <style>
-#game{gap:8px;padding-top:10px}
-.bar{display:flex;justify-content:space-between;align-items:center;color:var(--soft);font-size:17px}
-.side{display:flex;align-items:center;justify-content:space-between;padding:6px 16px;min-height:54px}
-.side .who{font-size:21px;display:flex;align-items:center;gap:8px}
-.side .num{font-size:34px;line-height:1}
-.side.turn::before{background:#FFF6C9;border-width:3.5px}
+#game{gap:4px;padding-top:6px}
+.top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
+.top button{width:44px;height:44px;display:grid;place-items:center;font-size:28px}
+.top span{color:var(--soft);font-size:19px;font-weight:400}
+.pl{display:flex;align-items:center;gap:12px;padding:2px}
+.pl .mid{flex:1;display:flex;flex-direction:column;gap:2px}
+.pl .line1{display:flex;justify-content:space-between;align-items:baseline}
+.pl .nm{font-size:24px;display:flex;align-items:center;gap:8px}
+.pl .sc{font-size:38px;line-height:1;transition:color .3s}
+.pl .sc.bump{color:var(--good)}
+.pl.turn .nm{background:linear-gradient(transparent 55%,var(--hi) 55%,var(--hi) 90%,transparent 90%)}
 .pips{display:inline-flex;gap:4px}
-.pips i{width:13px;height:13px;border:2px solid var(--pen);border-radius:50%}
-.pips i.won{background:var(--ink)}
-#table{flex:1;min-height:200px;position:relative;touch-action:manipulation}
-#table::before{border-radius:28px 22px 30px 20px/22px 30px 20px 28px;background:var(--sheet)}
-#table::after{content:"";position:absolute;left:5%;right:5%;top:17.5%;border-top:2px dashed var(--pen);opacity:.35;filter:url(#wob);pointer-events:none}
+.pips i{width:10px;height:10px;border-radius:50%;border:1.8px solid var(--pen)}
+.pips i.won{background:var(--ink);border-color:var(--ink)}
+.bar{display:block;width:100%;height:14px;overflow:visible}
+#dice{flex:1;min-height:200px;position:relative;touch-action:manipulation}
+#dice::after{content:"";position:absolute;left:4%;right:4%;top:17%;border-top:2px dashed var(--line);pointer-events:none}
 .v3,.v2{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
-.die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid var(--pen);border-radius:24% 20% 26% 18%;background:var(--sheet);padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:3px 4px 0 rgba(90,84,76,.2);transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
+.die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid var(--pen);border-radius:24% 20% 26% 18%;background:#FFFDF7;padding:0;display:grid;place-items:center;box-shadow:3px 4px 0 rgba(90,84,76,.2);transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
 .die2d span{font-family:'Cabin Sketch',sans-serif;font-weight:700;font-size:min(11vw,52px);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;line-height:1}
 .die2d.on{border-color:var(--ink);border-width:4px;background:#FFF6C9}
-.info{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
-#msg{flex:1;font-size:20px;line-height:1.15}
-#msg[data-tone=good]{color:var(--good)}#msg[data-tone=bad]{color:var(--bad)}
-.tp{text-align:right;line-height:1}
-.tp small{display:block;color:var(--soft);font-size:15px}
-.tp .num{font-size:30px}
-#last-turn{align-self:center;padding:0 10px;background:linear-gradient(transparent 55%,var(--hi) 55%);font-family:'Cabin Sketch',sans-serif;font-weight:700}
-.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-#btn-all{grid-column:1/-1}
-#mode-note{font-size:14px;color:var(--soft);text-align:center;margin:-4px 0 0}
+#turn{position:absolute;left:0;right:0;bottom:2px;text-align:center;line-height:1;z-index:2;pointer-events:none}
+#turn b{font-size:70px}
+#turn em{font-style:normal;font-size:30px;color:var(--good)}
+#btn-all{position:absolute;right:2px;top:2px;z-index:3;font-size:20px;min-height:44px}
+#tip{position:absolute;left:0;right:0;top:44%;text-align:center;z-index:3;font-size:22px;color:var(--soft);pointer-events:none;transition:opacity .4s}
+.acts{display:flex;align-items:center;gap:12px;padding-top:4px}
+.acts .ink{flex:1}
+#btn-bank{min-width:120px}
+#last{font-size:20px;text-align:center;color:var(--bad)}
 </style>
 <section class="screen" id="game" hidden>
-  <div class="bar"><span id="stake"></span><button class="sk btn small" data-open="rules"><span>How to score</span></button></div>
-  <div class="sk side" id="cpu-row"><div class="who"><span id="cpu-name">CPU</span><span class="pips" id="cpu-pips"></span></div><span class="num" id="cpu-score">0</span></div>
-  <div class="sk" id="table" aria-label="Dice table"></div>
-  <p id="mode-note" hidden>Flat dice mode: 3D dice couldn't start on this device.</p>
-  <span id="last-turn" hidden></span>
-  <div class="info"><div id="msg" aria-live="polite"></div><div class="tp"><small>this turn</small><span class="num" id="turn-points">0</span></div></div>
-  <div class="sk side" id="you-row"><div class="who"><span>You</span><span class="pips" id="you-pips"></span></div><span class="num" id="you-score">0</span></div>
-  <div class="actions">
-    <button class="sk btn small" id="btn-all" hidden><span>Select all scoring dice</span></button>
-    <button class="sk btn" id="btn-roll" disabled><span>Roll</span></button>
-    <button class="sk btn go" id="btn-bank" disabled><span>Bank</span></button>
+  <div class="top"><button id="btn-back" aria-label="Back to menu"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 L5 10 L13 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="stake" class="num"></span><button data-open="rules" aria-label="How to score">?</button></div>
+  <div class="pl" id="cpu-row"><svg class="face" width="44" height="44" viewBox="0 0 52 52" aria-hidden="true"></svg><div class="mid"><div class="line1"><span class="nm"><span id="cpu-name">Stage 1</span><span class="pips" id="cpu-pips"></span></span><span class="sc num" id="cpu-score">0</span></div><svg class="bar" id="cpu-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
+  <div id="dice" aria-label="Dice table">
+    <button id="btn-all" hidden>take all</button>
+    <div id="tip"></div>
+    <div id="turn" class="num"><b id="turn-points">0</b><em id="turn-plus"></em></div>
   </div>
+  <p id="last" hidden></p>
+  <div class="pl" id="you-row"><svg class="face" width="44" height="44" viewBox="0 0 52 52" aria-hidden="true"></svg><div class="mid"><div class="line1"><span class="nm">You<span class="pips" id="you-pips"></span></span><span class="sc num" id="you-score">0</span></div><svg class="bar" id="you-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
+  <div class="acts"><button class="ink" id="btn-roll" disabled><span>Hold to roll</span></button><button class="hl" id="btn-bank" disabled>Bank</button></div>
 </section>
 
 <style>
-.veil{position:absolute;inset:0;z-index:20;background:rgba(246,241,231,.9);display:grid;place-items:center;padding:22px}
-.sheet{width:100%;max-width:400px;padding:22px 20px;display:flex;flex-direction:column;gap:12px;text-align:center}
-.sheet h2{font-size:38px}
-.sheet h2[data-tone=good]{color:var(--good)}.sheet h2[data-tone=bad]{color:var(--bad)}
-.sheet p{margin:0;font-size:21px;line-height:1.3}
-.rules{list-style:none;margin:0;padding:0;text-align:left;font-size:19px}
-.rules li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1.5px dashed rgba(90,84,76,.3)}
-.rules b{font-family:'Cabin Sketch',sans-serif;font-size:21px}
-.rules .f{font-family:'Cabin Sketch',sans-serif;font-weight:700;letter-spacing:2px}
+.veil{position:absolute;inset:0;z-index:20;background:rgba(246,241,231,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
+.veil h2{font-size:54px;line-height:1}
+.stamp{font-size:44px;padding:0 18px;border:4px solid currentColor;border-radius:10px 16px 8px 14px;transform:rotate(-6deg)}
+.fx{position:absolute;inset:0;z-index:4;pointer-events:none;display:grid;place-items:center}
+.fx svg{position:absolute;inset:0;width:100%;height:100%}
+.fx .word{position:relative;font-size:58px;padding:0 16px;border:4px solid currentColor;border-radius:10px 16px 8px 14px;background:rgba(246,241,231,.85);transform:rotate(-10deg);animation:pop .35s cubic-bezier(.2,1.6,.4,1) both}
+.fx .hot{border:0;background:none;-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill}
+@keyframes pop{from{transform:rotate(-10deg) scale(.3);opacity:0}to{transform:rotate(-10deg) scale(1);opacity:1}}
+.scrib path{stroke-dasharray:420;stroke-dashoffset:420;animation:draw .5s ease-out forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+.fly{position:absolute;z-index:6;font-size:46px;color:var(--good);pointer-events:none;transition:transform .75s cubic-bezier(.5,0,.3,1),opacity .75s}
+.rules{list-style:none;margin:0;padding:0;width:100%;max-width:340px;text-align:left;font-size:24px}
+.rules li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1.5px dashed var(--line)}
+.rules .f{font-family:'Cabin Sketch',sans-serif;letter-spacing:2px}
 </style>
-<div class="veil" id="loading"><p class="wordmark" aria-label="Loading $DICEY">$DICEY</p></div>
+<div class="veil" id="loading"><p class="wordmark" style="font-size:56px" aria-label="Loading $DICEY">$DICEY</p></div>
 <div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
-  <div class="sk sheet"><h2 id="over-title"></h2><p id="over-detail"></p><button class="sk btn go" id="over-next"><span>Next game</span></button></div>
+  <h2 id="over-title"></h2><p class="num" id="over-score" style="font-size:26px;color:var(--soft);font-weight:400"></p><p class="stamp num" id="over-stamp" hidden></p>
+  <button class="ink" id="over-next" style="min-width:200px"><span>Next</span></button>
 </div>
-<div class="veil" id="rules" hidden role="dialog" aria-modal="true" aria-labelledby="rules-title">
-  <div class="sk sheet">
-    <h2 id="rules-title" style="font-size:30px">How to score</h2>
-    <ul class="rules">
-      <li><span class="f">$ D I C E Y</span><span>all six</span><b>1,000</b></li>
-      <li><span>Six of a kind</span><b>5,000</b></li>
-      <li><span class="f">D D D D</span><b>1,000</b></li>
-      <li><span class="f">$ $ $</span><b>600</b></li>
-      <li><span class="f">Y Y Y</span><b>500</b></li>
-      <li><span class="f">C C C</span><b>400</b></li>
-      <li><span class="f">I I I</span><span>or</span><span class="f">E E E</span><b>300</b></li>
-      <li><span>Each <span class="f">D</span></span><b>100</b></li>
-      <li><span>Each <span class="f">Y</span></span><b>50</b></li>
-    </ul>
-    <p style="font-size:18px;text-align:left;color:var(--soft)">Keep at least one scoring die, then roll the rest or bank. A roll with nothing loses the turn. You need 500 in one turn to open. First to 5,000, then the other player gets one last turn.</p>
-    <button class="sk btn" data-close="rules"><span>Got it</span></button>
-  </div>
-</div>
-<div class="veil" id="stats" hidden role="dialog" aria-modal="true" aria-labelledby="stats-title">
-  <div class="sk sheet"><h2 id="stats-title" style="font-size:30px">Stats</h2><p style="color:var(--soft)">Nothing here yet.</p><button class="sk btn" data-close="stats"><span>Close</span></button></div>
+<div class="veil" id="rules" hidden role="dialog" aria-modal="true" aria-label="How to score">
+  <ul class="rules">
+    <li><span class="f">$DICEY</span><b>1,000</b></li>
+    <li><span>Six of a kind</span><b>5,000</b></li>
+    <li><span class="f">DDDD</span><b>1,000</b></li>
+    <li><span class="f">$$$</span><b>600</b></li>
+    <li><span class="f">YYY</span><b>500</b></li>
+    <li><span class="f">CCC</span><b>400</b></li>
+    <li><span class="f">III · EEE</span><b>300</b></li>
+    <li><span class="f">D</span><b>100</b></li>
+    <li><span class="f">Y</span><b>50</b></li>
+  </ul>
+  <button class="ink" data-close="rules" style="min-width:160px"><span>OK</span></button>
 </div>
 
 </div>
@@ -1060,6 +1052,7 @@ async function create3D(table, imp) {
 var $ = (id) => document.getElementById(id);
 var wait2 = (ms) => new Promise((r) => setTimeout(r, ms));
 var money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+var short = (n) => n >= 1e6 ? `$${n / 1e6}M` : n >= 1000 ? `$${n / 1000}K` : `$${n}`;
 var pts = (n) => n.toLocaleString("en-US");
 var imp = (u) => import(u);
 var d = new Dicey(browserStorage());
@@ -1067,6 +1060,49 @@ var view = null;
 var busy = false;
 var selected = [];
 var format = 3;
+var bet = 0;
+var jit = (a) => (Math.random() * 2 - 1) * a;
+function blobPath(w, h, amp = 2) {
+  const r = h / 2;
+  const pts = [];
+  const side = (x0, y0, x1, y1, n = 5) => {
+    for (let i = 0;i <= n; i++)
+      pts.push([x0 + (x1 - x0) * i / n + jit(amp), y0 + (y1 - y0) * i / n + jit(amp)]);
+  };
+  const arc = (cx, cy, a0) => {
+    for (let k = 0;k < 5; k++) {
+      const a = (a0 + k * 36) * Math.PI / 180;
+      pts.push([cx + r * Math.cos(a) + jit(amp * 0.6), cy + r * Math.sin(a) + jit(amp * 0.6)]);
+    }
+  };
+  side(r, 0, w - r, 0);
+  arc(w - r, r, -90);
+  side(w - r, h, r, h);
+  arc(r, r, 90);
+  return "M" + pts.map((p) => p.map((v) => v.toFixed(1)).join(" ")).join(" L") + " Z";
+}
+function inkify(btn) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "-4 -3 228 70");
+  svg.setAttribute("preserveAspectRatio", "none");
+  svg.setAttribute("aria-hidden", "true");
+  svg.innerHTML = `<path d="${blobPath(220, 64)}" fill="#2A2723"/>`;
+  btn.prepend(svg);
+}
+function wline(x0, x1, n = 8, amp = 0.9) {
+  const p = [];
+  for (let i = 0;i <= n; i++)
+    p.push(`${(x0 + (x1 - x0) * i / n).toFixed(1)} ${jit(amp).toFixed(2)}`);
+  return "M" + p.join(" L");
+}
+function drawBar(svg, score, ghost = 0) {
+  const a = Math.min(100, score / TARGET * 100);
+  const g = Math.min(100 - a, ghost / TARGET * 100);
+  svg.innerHTML = `<path d="${wline(0, 100)}" fill="none" stroke="#CFC7B8" stroke-width="3" vector-effect="non-scaling-stroke" stroke-linecap="round"/>` + (a > 0 ? `<path d="${wline(0, a, 6, 0.6)}" fill="none" stroke="#2A2723" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round"/>` : "") + (g > 0.5 ? `<path d="${wline(a + 0.8, a + g, 3, 0.4)}" fill="none" stroke="#2F8A3D" stroke-width="5" stroke-dasharray="3 5" vector-effect="non-scaling-stroke" stroke-linecap="round"/>` : "") + `<path d="M100 -6 L100 6" stroke="#2A2723" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
+}
+function drawFace(svg, fill) {
+  svg.innerHTML = `<path d="${blobPath(44, 44, 1.6)}" transform="translate(4 4)" fill="${fill}" stroke="#5A544C" stroke-width="2.4"/><path d="M17 22 l3 0 M32 22 l3 0" stroke="#2A2723" stroke-width="3" stroke-linecap="round"/><path d="M18 33 Q26 37 34 32" fill="none" stroke="#2A2723" stroke-width="2.4" stroke-linecap="round"/>`;
+}
 var lastRoll = (g) => g.log.findLast((e) => e.t === "roll").dice;
 function bustedLastRoll(g) {
   const i = g.log.findLastIndex((e) => e.t === "roll");
@@ -1089,38 +1125,61 @@ function show(id) {
   for (const s of document.querySelectorAll(".screen"))
     s.hidden = s.id !== id;
 }
-function say(text, tone = "") {
-  const m = $("msg");
-  m.textContent = text;
-  m.dataset.tone = tone;
+var tipTimer = 0;
+function tip(text, ms = 1600) {
+  const t = $("tip");
+  t.textContent = text;
+  t.style.opacity = "1";
+  clearTimeout(tipTimer);
+  tipTimer = setTimeout(() => t.style.opacity = "0", ms);
 }
-function renderHome() {
+var STOPS = [
+  [24, 92],
+  [72, 82],
+  [80, 68],
+  [30, 57],
+  [20, 43],
+  [68, 32],
+  [78, 18],
+  [40, 7]
+];
+function renderLadder() {
   const p = d.profile;
-  $("bank-home").textContent = money(p.bankroll);
+  $("bank-l").textContent = money(p.bankroll);
+  const line = STOPS.map(([x, y]) => `${x} ${y}`).join(" L");
+  let html = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}" fill="none" stroke="#5A544C" stroke-width="2.5" stroke-dasharray="2 8" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  STOPS.forEach(([x, y], i) => {
+    const st = i < p.stage ? "beat" : i === p.stage ? "next" : "lock";
+    const mark = st === "beat" ? "✓" : String(i + 1);
+    html += `<div class="stop ${st} ${x > 60 ? "left" : ""}" style="left:${x}%;top:${y}%"><i>${mark}</i><span>${short(BUY_INS[i])}</span></div>`;
+  });
+  $("path").innerHTML = html;
   const done = p.stage >= BUY_INS.length;
-  $("ladder-steps").innerHTML = BUY_INS.map((b, i) => `<li class="${i < p.stage ? "beat" : i === p.stage ? "next" : ""}"><span>Stage ${i + 1}</span><b>${money(b)}</b></li>`).join("");
   const buy = BUY_INS[p.stage];
-  $("ladder-title").textContent = done ? "Ladder complete" : `Stage ${p.stage + 1} of ${BUY_INS.length}`;
-  $("ladder-info").textContent = done ? "You beat every stage." : `Best of 3. Buy-in ${money(buy)}. Win ${money(buy * (WIN_MULT + FIRST_WIN_BONUS))}, lose ${money(buy * (1 - LOSS_REFUND))}.`;
+  $("next-label").textContent = done ? "Done" : `Stage ${p.stage + 1} · ${short(buy)}`;
+  $("next-label").style.color = !done && p.bankroll < buy ? "var(--bad)" : "";
   $("ladder-play").disabled = done || p.bankroll < buy;
-  $("ladder-play").textContent = done ? "Done" : p.bankroll < buy ? `Need ${money(buy)}` : "Play";
-  const bet = $("bet");
-  bet.max = String(p.bankroll);
-  if (!bet.value || Number(bet.value) > p.bankroll)
-    bet.value = String(Math.max(0, Math.min(p.bankroll, Math.floor(p.bankroll * 0.25))));
-  renderBet();
-  show("home");
+  show("ladder");
 }
-function renderBet() {
+function renderTable() {
   const p = d.profile;
-  const bet = Math.floor(Number($("bet").value) || 0);
-  const ok = bet >= 1 && bet <= p.bankroll;
+  $("bank-t").textContent = money(p.bankroll);
+  bet = Math.max(0, Math.min(bet, p.bankroll));
+  $("bet-num").textContent = money(bet);
   const swing = Math.floor(bet * TABLE_MULT[format]);
-  $("bet-info").textContent = p.bankroll <= 0 ? "You're out of money." : ok ? `Win or lose ${money(swing)}.` : `Bet $1 to ${money(p.bankroll)}.`;
-  $("table-play").disabled = !ok;
+  $("win-amt").textContent = "+" + money(swing);
+  $("lose-amt").textContent = "−" + money(swing);
   for (const b of document.querySelectorAll("[data-format]"))
-    b.setAttribute("aria-pressed", String(Number(b.dataset.format) === format));
+    b.classList.toggle("on", Number(b.dataset.format) === format);
+  $("table-play").disabled = bet < 1;
+  show("table");
 }
+var selPoints = () => {
+  const g = d.game;
+  if (!g || g.phase !== "keep" || !selected.length)
+    return null;
+  return scoreKeep(selected.map((i) => g.roll[i]));
+};
 function renderHud() {
   const g = d.game;
   const a = d.profile.active;
@@ -1136,37 +1195,28 @@ function renderHud() {
   const pips = (w) => m.format === 1 ? "" : Array.from({ length: need }, (_, i) => `<i class="${i < w ? "won" : ""}"></i>`).join("");
   $("cpu-pips").innerHTML = pips(m.wins[1]);
   $("you-pips").innerHTML = pips(m.wins[0]);
-  $("stake").textContent = a.kind === "ladder" ? `Buy-in ${money(a.buyIn)}` : `Bet ${money(a.bet)}`;
-  $("turn-points").textContent = pts(g.turnPoints + (g.current === 0 ? selPoints() ?? 0 : 0));
-  $("last-turn").hidden = g.finalTurnBy === null || g.phase === "over";
+  $("stake").textContent = a.kind === "ladder" ? money(a.buyIn) : money(a.bet);
+  const sp = g.current === 0 ? selPoints() ?? 0 : 0;
+  $("turn-points").textContent = g.phase === "keep" || g.phase === "decide" ? pts(g.turnPoints) : "";
+  $("turn-plus").textContent = sp ? ` +${pts(sp)}` : "";
+  drawBar($("cpu-bar"), g.scores[1], g.current === 1 ? g.turnPoints : 0);
+  drawBar($("you-bar"), g.scores[0], g.current === 0 ? g.turnPoints + sp : 0);
+  $("last").hidden = g.finalTurnBy === null || g.phase === "over";
   if (g.finalTurnBy !== null)
-    $("last-turn").textContent = `Last turn: beat ${pts(g.scores[g.finalTurnBy])}`;
+    $("last").textContent = `Last turn · beat ${pts(g.scores[g.finalTurnBy])}`;
   renderButtons();
 }
-var selPoints = () => {
-  const g = d.game;
-  if (!g || g.phase !== "keep" || !selected.length)
-    return null;
-  return scoreKeep(selected.map((i) => g.roll[i]));
-};
 function renderButtons() {
   const g = d.game;
   const roll = $("btn-roll");
   const bank = $("btn-bank");
-  const all = $("btn-all");
+  const label = roll.querySelector("span");
   const mine = g && g.phase !== "over" && g.current === 0 && !busy;
-  roll.hidden = bank.hidden = false;
-  all.hidden = true;
-  if (!mine) {
-    roll.disabled = bank.disabled = true;
-    roll.textContent = "Roll";
-    bank.textContent = "Bank";
-    return;
-  }
-  if (g.phase === "roll") {
-    roll.disabled = false;
-    roll.textContent = "Hold to roll";
+  $("btn-all").hidden = !(mine && g.phase === "keep");
+  if (!mine || g.phase === "roll") {
+    roll.disabled = !mine;
     bank.disabled = true;
+    label.textContent = "Hold to roll";
     bank.textContent = "Bank";
     return;
   }
@@ -1174,12 +1224,74 @@ function renderButtons() {
   const valid = g.phase === "decide" || sp !== null;
   const total = g.turnPoints + (sp ?? 0);
   const left = g.phase === "keep" ? g.diceLeft - selected.length : g.diceLeft;
-  all.hidden = g.phase !== "keep";
   roll.disabled = !valid;
-  roll.textContent = !valid ? "Pick scoring dice" : left === 0 || left === 6 ? "Hot dice! Hold, roll 6" : `Hold, roll ${left}`;
+  label.textContent = !valid ? "Pick dice" : left === 0 || left === 6 ? "Roll 6" : `Roll ${left}`;
   const opened = g.onBoard[0] || total >= OPENER;
   bank.disabled = !valid || !opened;
-  bank.textContent = valid && !opened ? `Need ${OPENER} to open` : `Bank ${pts(total)}`;
+  bank.textContent = valid && !opened ? `${OPENER} to open` : `Bank ${pts(total)}`;
+}
+function fxLayer() {
+  const el = document.createElement("div");
+  el.className = "fx";
+  $("dice").append(el);
+  return el;
+}
+async function bustFx() {
+  const el = fxLayer();
+  let p = "";
+  for (let i = 0;i < 14; i++)
+    p += `M${8 + i * 6.6 + jit(1.5)} ${18 + jit(3)} L${i * 6.6 + jit(1.5)} ${86 + jit(3)} `;
+  el.innerHTML = `<svg class="scrib" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" stroke="#C81E3A" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".75" fill="none"/></svg><div class="word" style="color:#C81E3A">BUST</div>`;
+  await wait2(1400);
+  el.remove();
+}
+async function hotFx() {
+  const el = fxLayer();
+  let rays = "";
+  for (let k = 0;k < 16; k++) {
+    const a = k * Math.PI / 8;
+    rays += `M${50 + 22 * Math.cos(a)} ${50 + 22 * Math.sin(a)} L${50 + 40 * Math.cos(a)} ${50 + 40 * Math.sin(a)} `;
+  }
+  el.innerHTML = `<svg class="scrib" viewBox="0 0 100 100" aria-hidden="true"><path d="${rays}" stroke="#FF7A00" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" fill="none"/></svg><div class="word hot" style="color:#FF7A00">HOT DICE!</div>`;
+  await wait2(1100);
+  el.remove();
+}
+async function bankFx(points, seat) {
+  const app = $("app");
+  const from = $("turn").getBoundingClientRect();
+  const sc = seat === 0 ? $("you-score") : $("cpu-score");
+  const to = sc.getBoundingClientRect();
+  const base = app.getBoundingClientRect();
+  const f = document.createElement("div");
+  f.className = "fly num";
+  f.textContent = `+${pts(points)}`;
+  f.style.left = `${from.left - base.left + from.width / 2 - 40}px`;
+  f.style.top = `${from.top - base.top}px`;
+  if (seat === 1)
+    f.style.color = "var(--ink)";
+  app.append(f);
+  await wait2(20);
+  f.style.transform = `translate(${to.left - from.left - from.width / 2 + 60}px, ${to.top - from.top}px) scale(.6)`;
+  f.style.opacity = "0.2";
+  await wait2(760);
+  f.remove();
+  const end = d.game.scores[seat];
+  const start = end - points;
+  const t0 = performance.now();
+  sc.classList.add("bump");
+  await new Promise((done) => {
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 450);
+      sc.textContent = pts(Math.round((start + points * k) / 50) * 50);
+      if (k < 1)
+        requestAnimationFrame(step);
+      else
+        done();
+    };
+    requestAnimationFrame(step);
+  });
+  sc.textContent = pts(end);
+  setTimeout(() => sc.classList.remove("bump"), 300);
 }
 function startPicking() {
   selected = [];
@@ -1191,7 +1303,6 @@ function startPicking() {
     view.setSelected(selected);
     renderHud();
   });
-  say("Tap the dice you want to keep.");
   renderHud();
 }
 async function commitKeep() {
@@ -1204,8 +1315,7 @@ async function commitKeep() {
   d.playerKeep(picks);
   await view.keep(picks);
   if (d.game.log.at(-1).hotDice) {
-    say("Hot dice! All six come back.", "good");
-    await wait2(900);
+    await hotFx();
     view.clearTray();
   }
 }
@@ -1217,13 +1327,10 @@ async function onRoll() {
   await commitKeep();
   d.playerRoll();
   const g = d.game;
-  say("");
   renderHud();
   await view.throw(lastRoll(g), "player");
   if (bustedLastRoll(g)) {
-    const lost = g.log.findLast((e) => e.t === "bust").lost;
-    say(lost ? `Bust! You lose ${pts(lost)}.` : "Bust!", "bad");
-    await wait2(1400);
+    await bustFx();
     view.clearAll();
     busy = false;
     return afterTurn();
@@ -1239,14 +1346,14 @@ async function onBank() {
   await commitKeep();
   const banked = d.game.turnPoints;
   d.playerBank();
-  say(`You bank ${pts(banked)}.`, "good");
   renderHud();
-  await wait2(900);
+  $("you-score").textContent = pts(d.game.scores[0] - banked);
+  await bankFx(banked, 0);
   view.clearAll();
   busy = false;
   afterTurn();
 }
-function onSelectAll() {
+function onTakeAll() {
   const g = d.game;
   if (busy || !g || g.phase !== "keep")
     return;
@@ -1258,42 +1365,35 @@ function onSelectAll() {
 async function runCpu() {
   busy = true;
   renderHud();
-  const who = cpuName();
   while (d.game && d.game.phase !== "over" && d.game.current === 1) {
-    const before = d.game;
-    if (before.phase === "roll") {
-      say(`${who} is rolling…`);
-      await wait2(650);
-    }
+    if (d.game.phase === "roll")
+      await wait2(600);
     const act = d.cpuStep();
     const g = d.game;
     if (act.t === "roll") {
       renderHud();
       await view.throw(lastRoll(g), "cpu");
       if (bustedLastRoll(g)) {
-        say(`${who} busts!`, "good");
-        await wait2(1400);
+        await bustFx();
         view.clearAll();
       } else
-        await wait2(500);
+        await wait2(450);
     } else if (act.t === "keep") {
       const e = g.log.at(-1);
       view.setSelected(act.indices);
-      say(`${who} keeps ${e.dice.join(" ")} for ${pts(e.points)}.`);
       renderHud();
-      await wait2(900);
+      await wait2(850);
       await view.keep(act.indices);
       if (e.hotDice) {
-        say(`${who} has hot dice!`, "bad");
-        await wait2(800);
+        await hotFx();
         view.clearTray();
       }
-      await wait2(350);
+      await wait2(300);
     } else if (act.t === "bank") {
       const e = g.log.findLast((x) => x.t === "bank");
-      say(`${who} banks ${pts(e.points)}.`, "bad");
       renderHud();
-      await wait2(1100);
+      $("cpu-score").textContent = pts(g.scores[1] - e.points);
+      await bankFx(e.points, 1);
       view.clearAll();
     } else
       break;
@@ -1310,10 +1410,6 @@ function afterTurn() {
     return gameOver();
   if (g.current === 1)
     return void runCpu();
-  if (g.phase === "roll")
-    say(g.finalTurnBy === 1 ? "Your last turn. Roll!" : "Your turn. Roll!");
-  else if (g.phase === "decide")
-    say("Roll again or bank?");
 }
 function gameOver() {
   const g = d.game;
@@ -1323,38 +1419,34 @@ function gameOver() {
   const wins = [m.wins[0] + (won ? 1 : 0), m.wins[1] + (won ? 0 : 1)];
   const need = (m.format + 1) / 2;
   const matchDone = wins[0] >= need || wins[1] >= need;
-  let detail = `${pts(g.scores[0])} to ${pts(g.scores[1])}.`;
-  let title = won ? "You win the game" : `${cpuName()} wins the game`;
+  $("over-title").textContent = won ? "You win!" : "You lose";
+  $("over-title").style.color = won ? "var(--good)" : "var(--bad)";
+  $("over-score").textContent = `${pts(g.scores[0])} – ${pts(g.scores[1])}` + (m.format > 1 ? ` · ${wins[0]}–${wins[1]}` : "");
+  const stamp = $("over-stamp");
+  stamp.hidden = !matchDone;
   if (matchDone) {
     const net = a.kind === "ladder" ? won ? a.buyIn * (WIN_MULT + FIRST_WIN_BONUS) : -a.buyIn * (1 - LOSS_REFUND) : (won ? 1 : -1) * Math.floor(a.bet * TABLE_MULT[m.format]);
-    title = won ? "You win!" : "You lose";
-    if (m.format > 1)
-      detail += ` Match ${wins[0]}-${wins[1]}.`;
-    detail += ` ${net >= 0 ? "+" : "-"}${money(Math.abs(net))}`;
-    if (won && a.kind === "ladder")
-      detail += a.stage + 1 < BUY_INS.length ? `. Stage ${a.stage + 2} unlocked.` : ". Ladder complete!";
-  } else
-    detail += ` Match ${wins[0]}-${wins[1]}, first to ${need}.`;
-  $("over-title").textContent = title;
-  $("over-title").dataset.tone = won ? "good" : "bad";
-  $("over-detail").textContent = detail;
-  $("over-next").textContent = matchDone ? "Back to menu" : "Next game";
+    stamp.textContent = `${net >= 0 ? "+" : "−"}${money(Math.abs(net))}`;
+    stamp.style.color = net >= 0 ? "var(--good)" : "var(--bad)";
+  }
   $("over").hidden = false;
   $("over-next").focus();
 }
 function onOverNext() {
   $("over").hidden = true;
+  const kind = d.profile.active?.kind;
   d.continueAfterGame();
   view.clearAll();
   if (d.profile.active)
     enterGame();
+  else if (kind === "table")
+    renderTable();
   else
-    renderHome();
+    renderLadder();
 }
 function enterGame() {
   show("game");
   selected = [];
-  say("");
   renderHud();
   const g = d.game;
   if (g.phase === "over")
@@ -1370,18 +1462,7 @@ function enterGame() {
   else
     afterTurn();
 }
-async function boot() {
-  const table = $("table");
-  show("game");
-  try {
-    view = await Promise.race([create3D(table, imp), new Promise((_, no) => setTimeout(() => no(new Error("3D timed out")), 15000))]);
-  } catch (err) {
-    console.warn("3D dice unavailable, using flat dice:", err);
-    table.querySelector("canvas")?.remove();
-    view = create2D(table);
-    $("mode-note").hidden = false;
-  }
-  $("loading").hidden = true;
+function wireHoldToRoll() {
   const rb = $("btn-roll");
   let held = 0;
   const release = (ev) => {
@@ -1393,7 +1474,7 @@ async function boot() {
     if (ev.type === "pointerup" && long)
       onRoll();
     else if (ev.type === "pointerup")
-      say("Hold the button, then let go to roll.");
+      tip("Hold, then let go");
   };
   rb.addEventListener("pointerdown", (ev) => {
     if (rb.disabled || busy)
@@ -1408,27 +1489,54 @@ async function boot() {
   rb.addEventListener("pointercancel", release);
   rb.addEventListener("contextmenu", (ev) => ev.preventDefault());
   rb.addEventListener("click", (ev) => ev.detail === 0 && onRoll());
+}
+async function boot() {
+  for (const b of document.querySelectorAll(".ink"))
+    inkify(b);
+  drawFace(document.querySelector("#cpu-row .face"), "#E9E2D3");
+  drawFace(document.querySelector("#you-row .face"), "#FFE98A");
+  const table = $("dice");
+  show("game");
+  try {
+    view = await Promise.race([create3D(table, imp), new Promise((_, no) => setTimeout(() => no(new Error("3D timed out")), 15000))]);
+  } catch (err) {
+    console.warn("3D dice unavailable, using flat dice:", err);
+    table.querySelector("canvas")?.remove();
+    view = create2D(table);
+  }
+  $("loading").hidden = true;
+  wireHoldToRoll();
   $("btn-bank").onclick = onBank;
-  $("btn-all").onclick = onSelectAll;
+  $("btn-all").onclick = onTakeAll;
   $("over-next").onclick = onOverNext;
+  $("btn-back").onclick = () => d.profile.active?.kind === "table" ? renderTable() : renderLadder();
   $("ladder-play").onclick = () => {
-    d.startLadder();
+    if (!d.profile.active)
+      d.startLadder();
     enterGame();
   };
   $("table-play").onclick = () => {
-    d.startTable(Math.floor(Number($("bet").value)), format);
+    if (!d.profile.active)
+      d.startTable(bet, format);
     enterGame();
   };
-  $("bet").oninput = renderBet;
+  for (const b of document.querySelectorAll("[data-go]"))
+    b.onclick = () => ({ ladder: renderLadder, table: renderTable, stats: () => show("stats") })[b.dataset.go]();
+  for (const b of document.querySelectorAll("[data-add]"))
+    b.onclick = () => {
+      bet = Math.min(d.profile.bankroll, bet + Number(b.dataset.add));
+      renderTable();
+    };
+  for (const b of document.querySelectorAll("[data-bet]"))
+    b.onclick = () => {
+      const br = d.profile.bankroll;
+      bet = { clear: 0, half: Math.floor(br / 2), all: br }[b.dataset.bet];
+      renderTable();
+    };
   for (const b of document.querySelectorAll("[data-format]"))
     b.onclick = () => {
       format = Number(b.dataset.format);
-      renderBet();
-    };
-  for (const b of document.querySelectorAll("[data-frac]"))
-    b.onclick = () => {
-      $("bet").value = String(Math.max(1, Math.floor(d.profile.bankroll * Number(b.dataset.frac))));
-      renderBet();
+      renderTable();
     };
   for (const b of document.querySelectorAll("[data-open]"))
     b.onclick = () => $(b.dataset.open).hidden = false;
@@ -1437,7 +1545,7 @@ async function boot() {
   if (d.profile.active)
     enterGame();
   else
-    renderHome();
+    renderLadder();
 }
 for (const el of document.querySelectorAll(".wordmark"))
   el.innerHTML = [..."$DICEY"].map((c) => `<span style="color:${COLORS[c]}">${c}</span>`).join("");
