@@ -192,6 +192,29 @@ function betFromSlider(pos, br) {
   const unit = Math.max(1, 10 ** (Math.floor(Math.log10(Math.max(br, 1))) - 2));
   return Math.min(br, Math.round((br * pos) / 1000 / unit) * unit);
 }
+function renderStats() {
+  const p = d.profile;
+  const st = p.stats;
+  const n = (k) => st[k] ?? 0;
+  $('bank-s').textContent = money(p.bankroll);
+  $('win-rate').textContent = n('games') ? `${Math.round((n('gamesWon') / n('games')) * 100)}%` : '—';
+  $('win-sub').innerHTML = `win rate<br>${n('gamesWon')} of ${n('games')} games`;
+  const rows = [
+    [`${n('matchesWon')} / ${n('matches')}`, 'matches won'],
+    [`${Math.min(p.stage, BUY_INS.length)} / ${BUY_INS.length}`, 'ladder'],
+    [pts(n('bestTurn')), 'best turn'],
+    [money(n('biggestWin')), 'biggest win'],
+    [n('bestStreak'), 'longest streak'],
+    [n('streak'), 'current streak'],
+    [n('hotDice'), 'hot dice'],
+    [n('busts'), 'busts'],
+    [n('dicey'), '$DICEY rolls'],
+    [`${n('moneyWon') >= n('moneyLost') ? '+' : '−'}${money(Math.abs(n('moneyWon') - n('moneyLost')))}`, 'net winnings'],
+  ];
+  $('stat-grid').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  show('stats');
+}
+
 function renderTable() {
   const p = d.profile;
   $('bank-t').textContent = money(p.bankroll);
@@ -569,7 +592,7 @@ async function boot() {
     enterGame();
   };
   for (const b of document.querySelectorAll('[data-go]'))
-    b.onclick = () => ({ ladder: renderLadder, table: renderTable, stats: () => show('stats') })[b.dataset.go]();
+    b.onclick = () => ({ ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
   $('bet-slider').oninput = renderTable;
   for (const b of document.querySelectorAll('[data-format]'))
     b.onclick = () => {

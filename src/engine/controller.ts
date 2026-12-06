@@ -97,10 +97,51 @@ export class Dicey {
 
   /** Call when the game-over screen is dismissed: next game or payout. */
   continueAfterGame(): void {
-    this.commit(afterGame(this.profile, this.mode, this.rng));
+    const before = this.profile;
+    const after = afterGame(before, this.mode, this.rng);
+    if (before[this.mode] && !after[this.mode]) {
+      const st = { ...after.stats };
+      const add = (k: string, n = 1) => (st[k] = (st[k] ?? 0) + n);
+      const won = before[this.mode]!.match.wins[0] + (before[this.mode]!.match.game.winner === 0 ? 1 : 0) > before[this.mode]!.match.wins[1] + (before[this.mode]!.match.game.winner === 1 ? 1 : 0);
+      add('matches');
+      if (won) add('matchesWon');
+      // Net result of the whole match: the stake was taken out when it started.
+      const a = before[this.mode]!;
+      const stake = a.kind === 'ladder' ? a.buyIn : a.bet;
+      const delta = after.bankroll - before.bankroll - stake;
+      if (delta > 0) {
+        add('moneyWon', delta);
+        st.biggestWin = Math.max(st.biggestWin ?? 0, delta);
+      } else add('moneyLost', -delta);
+      after.stats = st;
+    }
+    this.commit(after);
+  }
+
+  /** Count what just happened for the player (seat 0) into stats. */
+  private track(before: GameState, after: GameState): void {
+    const st = { ...this.profile.stats };
+    const add = (k: string, n = 1) => (st[k] = (st[k] ?? 0) + n);
+    for (const e of after.log.slice(before.log.length)) {
+      if (e.seat !== 0) continue;
+      if (e.t === 'bust') add('busts');
+      if (e.t === 'keep' && e.hotDice) add('hotDice');
+      if (e.t === 'keep' && e.dice.length === 6 && new Set(e.dice).size === 6) add('dicey');
+      if (e.t === 'bank') st.bestTurn = Math.max(st.bestTurn ?? 0, e.points);
+    }
+    if (before.phase !== 'over' && after.phase === 'over') {
+      add('games');
+      if (after.winner === 0) {
+        add('gamesWon');
+        add('streak');
+        st.bestStreak = Math.max(st.bestStreak ?? 0, st.streak);
+      } else st.streak = 0;
+    }
+    this.profile = { ...this.profile, stats: st };
   }
 
   private setGame(g: GameState): void {
+    this.track(this.game!, g);
     const a = this.active!;
     this.commit({ ...this.profile, [this.mode]: { ...a, match: { ...a.match, game: g } } });
   }
