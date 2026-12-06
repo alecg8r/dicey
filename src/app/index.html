@@ -84,14 +84,16 @@ nav.tabs{display:flex;justify-content:space-around}
 .len b{position:relative;display:block;font-size:40px;line-height:1}
 .len small{position:relative;display:block;font-family:var(--sans);font-size:12px;color:var(--soft);font-weight:600}
 .len:nth-child(1){transform:rotate(-6deg)}.len:nth-child(3){transform:rotate(6deg)}
-#bet-slider{position:absolute;left:16%;right:16%;width:68%;top:96.6%;transform:translateY(-50%);-webkit-appearance:none;appearance:none;height:44px;background:transparent;margin:0;--p:25%}
-#bet-slider::-webkit-slider-runnable-track{height:7px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p),transparent var(--p))}
-#bet-slider::-moz-range-track{height:7px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p),transparent var(--p))}
-#bet-slider::-webkit-slider-thumb{-webkit-appearance:none;width:46px;height:20px;margin-top:-7px;border-radius:50%;background:#C81E3A;border:2px solid var(--ink);box-shadow:inset 0 0 0 4px #C81E3A,inset 0 0 0 6px #FFFDF7}
-#bet-slider::-moz-range-thumb{width:44px;height:18px;border-radius:50%;background:#C81E3A;border:2px solid var(--ink)}
-#bet-slider:focus-visible{outline:3px dashed var(--pen);outline-offset:4px}
+#chalk{position:absolute;left:16.4%;right:16.4%;top:63.5%;height:44px;transform:translateY(-50%)}
+#chalk svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#bet-slider{position:absolute;left:-28px;right:-28px;width:calc(100% + 56px);top:0;height:100%;-webkit-appearance:none;appearance:none;background:transparent;margin:0;touch-action:none}
+#bet-slider::-webkit-slider-runnable-track{height:44px;background:transparent}
+#bet-slider::-moz-range-track{height:44px;background:transparent}
+#bet-slider::-webkit-slider-thumb{-webkit-appearance:none;width:56px;height:24px;margin-top:10px;border-radius:50%;background:#C81E3A;border:2.5px solid var(--ink);box-shadow:inset 0 0 0 5px #C81E3A,inset 0 0 0 7px #FFFDF7,0 3px 0 rgba(42,39,35,.2)}
+#bet-slider::-moz-range-thumb{width:52px;height:22px;border-radius:50%;background:#C81E3A;border:2.5px solid var(--ink)}
+#bet-slider:focus-visible{outline:3px dashed var(--pen);outline-offset:2px}
+#chalk.off{opacity:.4}
 .len:disabled{opacity:.45}
-#bet-slider:disabled{opacity:.35}
 #scene.locked .len[aria-pressed=true]{opacity:1}
 .swing{display:flex;justify-content:space-between;padding:0 10%;font-family:var(--sans);font-size:20px}
 </style>
@@ -106,7 +108,7 @@ nav.tabs{display:flex;justify-content:space-around}
         <button class="len" data-format="3" aria-label="Best of 3"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>3</b><small>best of</small></button>
         <button class="len" data-format="5" aria-label="Best of 5"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>5</b><small>best of</small></button>
       </div>
-      <input id="bet-slider" type="range" min="0" max="1000" step="1" value="250" aria-label="Bet amount">
+      <div id="chalk"><svg id="chalk-art" viewBox="0 0 262 44" preserveAspectRatio="none" aria-hidden="true"></svg><input id="bet-slider" type="range" min="0" max="1000" step="1" value="250" aria-label="Bet amount"></div>
     </div>
     <div class="swing num"><span id="win-amt" style="color:var(--good)">+$0</span><span id="lose-amt" style="color:var(--bad)">−$0</span></div>
   </div>

@@ -188,6 +188,28 @@ function renderLadder() {
 }
 
 // Slider position 0..1000 -> a round bet; the far right is exactly all in.
+// Chalk line on the felt: notches at 10 / 25 / 50 / all, and the slider snaps to them.
+const NOTCHES = [0, 100, 250, 500, 1000];
+const wob = (x0, x1, y, amp, n, seed) => {
+  let d = '';
+  for (let i = 0; i <= n; i++) {
+    const r = Math.sin(seed * 97 + i * 12.9898) * 43758.5453;
+    d += (i ? ' L' : 'M') + (x0 + ((x1 - x0) * i) / n).toFixed(1) + ' ' + (y + (r - Math.floor(r) - 0.5) * 2 * amp).toFixed(1);
+  }
+  return d;
+};
+const CHALK_BASE =
+  `<path d="${wob(0, 262, 22, 1.4, 16, 1)}" stroke="#FFFDF7" stroke-width="4" stroke-linecap="round" fill="none" opacity=".9"/>` +
+  NOTCHES.map((v) => `<path d="M${(262 * v) / 1000} 13 L${(262 * v) / 1000} 31" stroke="#FFFDF7" stroke-width="2.4" stroke-linecap="round"/>`).join('');
+function drawChalk(f) {
+  const x = Math.max(0.5, 262 * f);
+  $('chalk-art').innerHTML = CHALK_BASE + `<path d="${wob(0, x, 22, 1, Math.max(1, Math.round(x / 20)), 2)}" stroke="#2A2723" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+}
+function snapSlider() {
+  const sl = $('bet-slider');
+  const v = Number(sl.value);
+  for (const n of NOTCHES) if (Math.abs(v - n) <= 18) sl.value = String(n);
+}
 function betFromSlider(pos, br) {
   if (pos >= 1000) return br;
   const unit = Math.max(1, 10 ** (Math.floor(Math.log10(Math.max(br, 1))) - 2));
@@ -223,8 +245,10 @@ function renderTable() {
   const sl = $('bet-slider');
   if (t) format = t.match.format;
   bet = t ? t.bet : betFromSlider(Number(sl.value), p.bankroll);
-  sl.style.setProperty('--p', `${Number(sl.value) / 10}%`);
+  if (t) sl.value = String(Math.round((t.bet / Math.max(p.bankroll + t.bet, 1)) * 1000));
   sl.disabled = !!t || p.bankroll < 1;
+  drawChalk(Number(sl.value) / 1000);
+  $('chalk').classList.toggle('off', !!t);
   $('scene').classList.toggle('locked', !!t);
   $('bet-num').textContent = money(bet);
   const swing = Math.floor(bet * TABLE_MULT[format]);
@@ -617,7 +641,10 @@ async function boot() {
   };
   for (const b of document.querySelectorAll('[data-go]'))
     b.onclick = () => ({ ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
-  $('bet-slider').oninput = renderTable;
+  $('bet-slider').oninput = () => {
+    snapSlider();
+    renderTable();
+  };
   for (const b of document.querySelectorAll('[data-format]'))
     b.onclick = () => {
       format = Number(b.dataset.format);
