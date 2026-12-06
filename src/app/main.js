@@ -134,7 +134,7 @@ function renderButtons() {
   }
   if (g.phase === 'roll') {
     roll.disabled = false;
-    roll.textContent = 'Roll';
+    roll.textContent = 'Hold to roll';
     bank.disabled = true;
     bank.textContent = 'Bank';
     return;
@@ -145,7 +145,7 @@ function renderButtons() {
   const left = g.phase === 'keep' ? g.diceLeft - selected.length : g.diceLeft;
   all.hidden = g.phase !== 'keep';
   roll.disabled = !valid;
-  roll.textContent = !valid ? 'Pick scoring dice' : left === 0 || left === 6 ? 'Hot dice! Roll 6' : `Roll ${left}`;
+  roll.textContent = !valid ? 'Pick scoring dice' : left === 0 || left === 6 ? 'Hot dice! Hold, roll 6' : `Hold, roll ${left}`;
   const opened = g.onBoard[0] || total >= OPENER;
   bank.disabled = !valid || !opened;
   bank.textContent = valid && !opened ? `Need ${OPENER} to open` : `Bank ${pts(total)}`;
@@ -346,7 +346,30 @@ async function boot() {
   }
   $('loading').hidden = true;
 
-  $('btn-roll').onclick = onRoll;
+  // Hold to roll: press and hold to shake, let go to throw. The hold is pure
+  // feel; the fair roll decides the faces either way.
+  const rb = $('btn-roll');
+  let held = 0;
+  const release = (ev) => {
+    if (!held) return;
+    const long = performance.now() - held >= 280;
+    held = 0;
+    rb.classList.remove('holding');
+    if (ev.type === 'pointerup' && long) onRoll();
+    else if (ev.type === 'pointerup') say('Hold the button, then let go to roll.');
+  };
+  rb.addEventListener('pointerdown', (ev) => {
+    if (rb.disabled || busy) return;
+    ev.preventDefault();
+    rb.setPointerCapture?.(ev.pointerId);
+    held = performance.now();
+    rb.classList.add('holding');
+    navigator.vibrate?.(15);
+  });
+  rb.addEventListener('pointerup', release);
+  rb.addEventListener('pointercancel', release);
+  rb.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  rb.addEventListener('click', (ev) => ev.detail === 0 && onRoll()); // keyboard Enter/Space
   $('btn-bank').onclick = onBank;
   $('btn-all').onclick = onSelectAll;
   $('over-next').onclick = onOverNext;
