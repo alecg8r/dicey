@@ -1,0 +1,245 @@
+import { describe, expect, test } from 'bun:test';
+import {
+  FACES,
+  rollDice,
+  seededRng,
+  cryptoRng,
+  scoreKeep,
+  keepOptions,
+  isBust,
+  newGame,
+  roll,
+  keep,
+  bank,
+  canBank,
+  IllegalMove,
+  NEUTRAL,
+  randomStyle,
+  chooseKeep,
+  shouldBank,
+  newProfile,
+  startLadderMatch,
+  startTableMatch,
+  afterGame,
+  BUY_INS,
+  Dicey,
+  memoryStorage,
+  type Face,
+  type GameState,
+  type Rng,
+} from '../src/engine';
+
+const F = (s: string) => s.split('') as Face[];
+
+/** An Rng that plays back fixed faces, for scripting rolls. */
+function scripted(faces: string): Rng {
+  const seq = F(faces).map((f) => FACES.indexOf(f));
+  let i = 0;
+  return { int: () => seq[i++ % seq.length] };
+}
+
+describe('scoring', () => {
+  const cases: [string, number | null][] = [
+    ['$DICEY', 1000],
+    ['CCCCCC', 5000],
+    ['DDDDDD', 5000],
+    ['DDDD', 1000],
+    ['DDDDD', 1100],
+    ['DDD', 300],
+    ['$$$', 600],
+    ['YYY', 500],
+    ['YYYY', 550],
+    ['CCC', 400],
+    ['III', 300],
+    ['EEE', 300],
+    ['D', 100],
+    ['Y', 50],
+    ['DY', 150],
+    ['CCCEEE', 700],
+    ['DDDDYY', 1100],
+    ['$', null],
+    ['CC', null],
+    ['CCCC', null],
+    ['DC', null],
+  ];
+  for (const [dice, pts] of cases) test(`${dice} = ${pts}`, () => expect(scoreKeep(F(dice))).toBe(pts));
+
+  test('bust detection', () => {
+    expect(isBust(F('$$CCIE'))).toBe(true);
+    expect(isBust(F('$$CCID'))).toBe(false);
+    expect(isBust(F('III'))).toBe(false);
+    expect(isBust(F('C'))).toBe(true);
+  });
+
+  test('keep options cover the best play', () => {
+    const opts = keepOptions(F('DDYCC$'));
+    expect(Math.max(...opts.map((o) => o.points))).toBe(250);
+    expect(opts.some((o) => o.indices.length === 1 && o.points === 100)).toBe(true);
+  });
+});
+
+describe('fair dice', () => {
+  test('each face lands about 1 in 6 (crypto RNG)', () => {
+    const n = 120_000;
+    const c: Record<string, number> = {};
+    for (const f of rollDice(n, cryptoRng)) c[f] = (c[f] ?? 0) + 1;
+    for (const f of FACES) expect(Math.abs(c[f] / n - 1 / 6)).toBeLessThan(0.006);
+  });
+});
+
+describe('turn rules', () => {
+  test('bust wipes the turn and passes the dice', () => {
+    let g = newGame(0);
+    g = roll(g, scripted('DDYCC$'));
+    g = keep(g, [0]);
+    expect(g.turnPoints).toBe(100);
+    g = roll(g, scripted('$$CCI')); // 5 dice, nothing scores
+    expect(g.current).toBe(1);
+    expect(g.scores).toEqual([0, 0]);
+    expect(g.busts[0]).toBe(1);
+  });
+
+  test('cannot bank under 500 before opening', () => {
+    let g = roll(newGame(0), scripted('DDYCC$'));
+    g = keep(g, [0, 1, 2]);
+    expect(g.turnPoints).toBe(250);
+    expect(canBank(g)).toBe(false);
+    expect(() => bank(g)).toThrow(IllegalMove);
+  });
+
+  test('hot dice gives all six back', () => {
+    let g = roll(newGame(0), scripted('$DICEY'));
+    g = keep(g, [0, 1, 2, 3, 4, 5]);
+    expect(g.turnPoints).toBe(1000);
+    expect(g.diceLeft).toBe(6);
+    g = bank(g);
+    expect(g.scores[0]).toBe(1000);
+    expect(g.onBoard[0]).toBe(true);
+  });
+
+  test('illegal keeps are refused', () => {
+    const g = roll(newGame(0), scripted('DDYCC$'));
+    expect(() => keep(g, [3])).toThrow(IllegalMove); // lone C
+    expect(() => keep(g, [0, 0])).toThrow(IllegalMove);
+  });
+
+  test('reaching 5,000 gives the other player one last turn', () => {
+    let g: GameState = { ...newGame(0), scores: [4500, 3000], onBoard: [true, true] };
+    g = roll(g, scripted('$DICEY'));
+    g = bank(keep(g, [0, 1, 2, 3, 4, 5]));
+    expect(g.scores[0]).toBe(5500);
+    expect(g.finalTurnBy).toBe(0);
+    expect(g.phase).toBe('roll');
+    g = roll(g, scripted('CCCCCC')); // CPU's last turn: 5,000
+    g = bank(keep(g, [0, 1, 2, 3, 4, 5]));
+    expect(g.phase).toBe('over');
+    expect(g.winner).toBe(1); // 8,000 beats 5,500
+  });
+});
+
+/** Play a whole game CPU vs CPU. */
+function playOut(g: GameState, styles: [typeof NEUTRAL, typeof NEUTRAL], rng: Rng): GameState {
+  let steps = 0;
+  while (g.phase !== 'over') {
+    if (++steps > 10_000) throw new Error('game did not finish');
+    const st = styles[g.current];
+    if (g.phase === 'roll') g = roll(g, rng);
+    else if (g.phase === 'keep') g = keep(g, chooseKeep(g, st, rng).indices);
+    else g = shouldBank(g, st, rng) ? bank(g) : roll(g, rng);
+  }
+  return g;
+}
+
+describe('CPU', () => {
+  test('5,000 games with random styles: always legal, always finish', { timeout: 60_000 }, () => {
+    const rng = seededRng(42);
+    let wins0 = 0;
+    for (let i = 0; i < 5000; i++) {
+      const g = playOut(newGame((i % 2) as 0 | 1), [randomStyle(rng), randomStyle(rng, { beatable: true })], rng);
+      expect(g.winner === 0 || g.winner === 1).toBe(true);
+      expect(Math.max(...g.scores)).toBeGreaterThanOrEqual(5000);
+      if (g.winner === 0) wins0++;
+    }
+    expect(wins0 / 5000).toBeGreaterThan(0.4);
+  });
+});
+
+describe('career', () => {
+  test('ladder win pays buy-in back + 2x + 3x bonus and moves on', () => {
+    const rng = seededRng(1);
+    let p = startLadderMatch(newProfile(rng), rng);
+    expect(p.bankroll).toBe(9_000);
+    for (let i = 0; i < 2; i++) {
+      p.active!.match.game = { ...p.active!.match.game, phase: 'over', winner: 0 };
+      p = afterGame(p, rng);
+    }
+    expect(p.active).toBeNull();
+    expect(p.bankroll).toBe(9_000 + 6 * 1_000);
+    expect(p.stage).toBe(1);
+  });
+
+  test('ladder loss refunds half the buy-in and keeps the stage', () => {
+    const rng = seededRng(2);
+    let p = startLadderMatch(newProfile(rng), rng);
+    for (let i = 0; i < 2; i++) {
+      p.active!.match.game = { ...p.active!.match.game, phase: 'over', winner: 1 };
+      p = afterGame(p, rng);
+    }
+    expect(p.bankroll).toBe(9_500);
+    expect(p.stage).toBe(0);
+  });
+
+  test('cannot afford a buy-in', () => {
+    const rng = seededRng(3);
+    const p = { ...newProfile(rng), bankroll: 500 };
+    expect(() => startLadderMatch(p, rng)).toThrow();
+  });
+
+  test('My Table payouts scale by format', () => {
+    for (const [format, mult] of [[1, 0.5], [3, 0.75], [5, 1]] as const) {
+      const rng = seededRng(format);
+      let p = startTableMatch(newProfile(rng), 10_000, format, rng);
+      const need = (format + 1) / 2;
+      for (let i = 0; i < need; i++) {
+        p.active!.match.game = { ...p.active!.match.game, phase: 'over', winner: 0 };
+        p = afterGame(p, rng);
+      }
+      expect(p.bankroll).toBe(10_000 + 10_000 * mult);
+    }
+  });
+
+  test('all-in loss at best of 5 leaves zero, never negative', () => {
+    const rng = seededRng(9);
+    let p = startTableMatch(newProfile(rng), 10_000, 5, rng);
+    for (let i = 0; i < 3; i++) {
+      p.active!.match.game = { ...p.active!.match.game, phase: 'over', winner: 1 };
+      p = afterGame(p, rng);
+    }
+    expect(p.bankroll).toBe(0);
+  });
+
+  test('every stage gets its own fixed style', () => {
+    const p = newProfile(seededRng(5));
+    expect(p.stageStyles.length).toBe(BUY_INS.length);
+    expect(new Set(p.stageStyles.map((s) => s.risk)).size).toBe(BUY_INS.length);
+  });
+});
+
+describe('saving and pause', () => {
+  test('closing mid-turn resumes at the exact same spot', () => {
+    const store = memoryStorage();
+    const rng = seededRng(7);
+    const a = new Dicey(store, rng);
+    a.startLadder();
+    // play until it's the player's turn with dice to keep
+    while (!(a.isPlayerTurn && a.game!.phase === 'keep')) {
+      if (a.isPlayerTurn) a.playerRoll();
+      else a.cpuStep();
+      if (a.game?.phase === 'over') a.continueAfterGame();
+    }
+    const snapshot = JSON.stringify(a.profile);
+    const b = new Dicey(store, rng); // "reopen the app"
+    expect(JSON.stringify(b.profile)).toBe(snapshot);
+    expect(b.game!.phase).toBe('keep');
+  });
+});

@@ -1,0 +1,115 @@
+// Matches, the ladder, My Table and the bankroll.
+//
+// Ladder: 8 stages, best of 3. Pay the buy-in up front.
+//   Win  -> buy-in back + 2x buy-in + 3x first-win bonus, move to next stage.
+//   Lose -> half the buy-in back; rechallenge when ready.
+// My Table: any bet up to the whole bankroll; 1 game / best of 3 / best of 5.
+//   Win or lose 50% / 75% / 100% of the bet.
+// Seat 0 is always the player, seat 1 the CPU.
+
+import { type Rng } from './dice';
+import { randomStyle, type Style } from './ai';
+import { newGame, type GameState, type Seat } from './game';
+
+export const SAVE_VERSION = 1;
+export const START_BANKROLL = 10_000;
+export const BUY_INS = [1_000, 5_000, 20_000, 75_000, 250_000, 1_000_000, 3_000_000, 10_000_000];
+export const WIN_MULT = 2;
+export const FIRST_WIN_BONUS = 3;
+export const LOSS_REFUND = 0.5;
+export type Format = 1 | 3 | 5;
+export const TABLE_MULT: Record<Format, number> = { 1: 0.5, 3: 0.75, 5: 1 };
+
+export interface Match {
+  format: Format;
+  wins: [number, number];
+  gamesPlayed: number;
+  game: GameState;
+  cpuStyle: Style; // this game's style (house AI rerolls it every game)
+  winner: Seat | null;
+}
+
+export type ActiveMatch =
+  | { kind: 'ladder'; stage: number; buyIn: number; match: Match }
+  | { kind: 'table'; bet: number; match: Match };
+
+export interface Profile {
+  version: number;
+  bankroll: number;
+  stage: number; // next ladder stage to beat, 0..7; 8 = ladder done
+  stageStyles: Style[]; // fixed random style per stage
+  active: ActiveMatch | null; // a match in progress (paused if the app closes)
+  stats: Record<string, number>; // left blank for now
+}
+
+export class CareerError extends Error {}
+
+export function newProfile(rng: Rng): Profile {
+  return {
+    version: SAVE_VERSION,
+    bankroll: START_BANKROLL,
+    stage: 0,
+    stageStyles: BUY_INS.map(() => randomStyle(rng)),
+    active: null,
+    stats: {},
+  };
+}
+
+function newMatch(format: Format, style: Style, rng: Rng): Match {
+  return { format, wins: [0, 0], gamesPlayed: 0, game: newGame(rng.int(2) as Seat), cpuStyle: style, winner: null };
+}
+
+export function startLadderMatch(p: Profile, rng: Rng): Profile {
+  if (p.active) throw new CareerError('a match is already in progress');
+  if (p.stage >= BUY_INS.length) throw new CareerError('ladder complete');
+  const buyIn = BUY_INS[p.stage];
+  if (p.bankroll < buyIn) throw new CareerError('not enough for the buy-in');
+  const s = structuredClone(p);
+  s.bankroll -= buyIn;
+  s.active = { kind: 'ladder', stage: p.stage, buyIn, match: newMatch(3, p.stageStyles[p.stage], rng) };
+  return s;
+}
+
+export function startTableMatch(p: Profile, bet: number, format: Format, rng: Rng): Profile {
+  if (p.active) throw new CareerError('a match is already in progress');
+  if (!Number.isInteger(bet) || bet <= 0 || bet > p.bankroll) throw new CareerError('bet must be 1 to your bankroll');
+  const s = structuredClone(p);
+  s.active = { kind: 'table', bet, match: newMatch(format, randomStyle(rng, { beatable: true }), rng) };
+  return s;
+}
+
+/**
+ * Call after each finished game. Starts the next game of the match, or
+ * settles the match and pays out.
+ */
+export function afterGame(p: Profile, rng: Rng): Profile {
+  if (!p.active || p.active.match.game.phase !== 'over') return p;
+  const s = structuredClone(p);
+  const a = s.active!;
+  const m = a.match;
+  const w = m.game.winner!;
+  m.wins[w]++;
+  m.gamesPlayed++;
+  const need = (m.format + 1) / 2;
+  if (m.wins[0] < need && m.wins[1] < need) {
+    const loserOfLast: Seat = w === 0 ? 1 : 0;
+    m.game = newGame(loserOfLast); // loser of the last game starts the next
+    if (a.kind === 'table') m.cpuStyle = randomStyle(rng, { beatable: true });
+    return s;
+  }
+  m.winner = m.wins[0] >= need ? 0 : 1;
+  const won = m.winner === 0;
+  if (a.kind === 'ladder') {
+    if (won) {
+      s.bankroll += a.buyIn + a.buyIn * WIN_MULT + a.buyIn * FIRST_WIN_BONUS;
+      s.stage = a.stage + 1;
+    } else {
+      s.bankroll += Math.floor(a.buyIn * LOSS_REFUND);
+    }
+  } else {
+    const delta = Math.floor(a.bet * TABLE_MULT[m.format]);
+    s.bankroll = Math.max(0, s.bankroll + (won ? delta : -delta));
+  }
+  s.active = null;
+  return s;
+}

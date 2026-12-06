@@ -1,0 +1,10 @@
+{
+  "name": "dicey",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "bun test",
+    "typecheck": "tsc -p .",
+    "sim": "bun run sim/career-sim.ts"
+  }
+}
