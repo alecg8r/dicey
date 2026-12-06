@@ -109,24 +109,63 @@ function tip(text, ms = 1600) {
   tipTimer = setTimeout(() => (t.style.opacity = '0'), ms);
 }
 
-// Ladder: 8 stops in one column, first at the bottom.
-const LOCK = '<svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M5 9 V6 a4 4 0 0 1 8 0 V9" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M2.5 9.5 L15.5 9 L15 18 L3 18.5 Z" fill="currentColor"/></svg>';
+// Ladder: a trail of opponent cards winding up the page, first at the bottom.
+const LOCK = '<svg width="20" height="22" viewBox="0 0 18 20" aria-hidden="true"><path d="M5 9 V6 a4 4 0 0 1 8 0 V9" fill="none" stroke="#5A544C" stroke-width="2.2" stroke-linecap="round"/><path d="M2.5 9.5 L15.5 9 L15 18 L3 18.5 Z" fill="#5A544C"/></svg>';
+const TRAIL = [[26, 86], [70, 74], [28, 61], [72, 48], [26, 35], [72, 23], [28, 11], [68, 1]];
+const TILT = [-5, 4, -3, 5, -4, 3, -5, 4];
+const SKIN = ['#F3D9B8', '#E8C39E', '#D9A77E', '#F1D3C2', '#C98E62', '#EBCFAE', '#B97A50', '#F0DCC8'];
+const HAIR = ['#2A2723', '#8A4B2A', '#C9A15A', '#2A2723', '#555', '#A33', '#2A2723', '#E9E2D3'];
+function roughRect(w, h, r = 12, amp = 1.5) {
+  const p = [];
+  const side = (x0, y0, x1, y1) => { for (let i = 0; i <= 4; i++) p.push([x0 + ((x1 - x0) * i) / 4 + jit(amp), y0 + ((y1 - y0) * i) / 4 + jit(amp)]); };
+  const arc = (cx, cy, a0) => { for (let k = 0; k < 4; k++) { const a = ((a0 + k * 30) * Math.PI) / 180; p.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); } };
+  side(r, 0, w - r, 0); arc(w - r, r, -90); side(w, r, w, h - r); arc(w - r, h - r, 0);
+  side(w - r, h, r, h); arc(r, h - r, 90); side(0, h - r, 0, r); arc(r, r, 180);
+  return 'M' + p.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join(' L') + ' Z';
+}
+function oppFace(i, size, dim = false) {
+  const k = i % 4;
+  const hair = [
+    `<path d="M12 22 Q26 4 40 22" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2"/>`,
+    `<path d="M10 24 Q12 8 26 9 Q40 8 42 24 L38 16 L32 20 L26 14 L20 20 L14 16 Z" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2"/>`,
+    `<path d="M14 14 L38 14 L36 6 L16 6 Z M8 15 L44 15" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2.2"/>`,
+    `<path d="M11 26 Q8 6 26 7 Q44 6 41 26 Q36 14 26 15 Q16 14 11 26" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2"/>`,
+  ][k];
+  const eyes = ['M18 25 l4 0 M30 25 l4 0', 'M19 24 a1.5 1.5 0 1 0 0.1 0 M32 24 a1.5 1.5 0 1 0 0.1 0', 'M17 26 q3 -3 6 0 M29 26 q3 -3 6 0', 'M18 23 l4 2 M34 23 l-4 2'][k];
+  const mouth = ['M19 36 Q26 40 33 35', 'M20 37 L32 37', 'M19 38 Q26 33 33 38', 'M20 35 Q26 41 33 35 Z'][k];
+  return `<svg width="${size}" height="${size}" viewBox="0 0 52 52" aria-hidden="true" style="opacity:${dim ? 0.45 : 1}"><path d="${roughRect(40, 40, 19, 1.2)}" transform="translate(6 8)" fill="${SKIN[i]}" stroke="#5A544C" stroke-width="2.2"/>${hair}<path d="${eyes}" stroke="#2A2723" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="${mouth}" stroke="#2A2723" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`;
+}
+function oppCard(i, st) {
+  const [w, h] = st === 'next' ? [116, 138] : [80, 98];
+  const bg = st === 'next' ? '#FFE98A' : st === 'lock' ? '#EDE6D8' : '#FFFDF7';
+  let hatch = '';
+  if (st === 'lock') for (let x = 30; x < w + 30; x += 10) hatch += `M${x} 4 L${x - 30} ${h - 4} `;
+  const shape = roughRect(w, h);
+  const art = `<svg class="cardbg" viewBox="-4 -4 ${w + 8} ${h + 8}" aria-hidden="true"><path d="${roughRect(w, h)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".16"/><path d="${shape}" fill="${bg}" stroke="#5A544C" stroke-width="2.4"/>${hatch ? `<clipPath id="cl${i}"><path d="${shape}"/></clipPath><path d="${hatch}" stroke="#5A544C" stroke-opacity=".25" stroke-width="1.5" clip-path="url(#cl${i})"/>` : ''}</svg>`;
+  const inner =
+    st === 'lock'
+      ? `${LOCK}<span class="amt">${short(BUY_INS[i])}</span>`
+      : `${oppFace(i, Math.round(w * 0.62), st === 'beat')}<span class="amt">${short(BUY_INS[i])}</span>`;
+  const label = `Stage ${i + 1}, ${short(BUY_INS[i])}${st === 'beat' ? ', beaten' : st === 'lock' ? ', locked' : ''}`;
+  return `<div class="opp ${st}" role="img" aria-label="${label}" style="width:${w}px;height:${h}px">${art}<div class="in">${inner}</div>${st === 'beat' ? '<b class="beatstamp">BEAT</b>' : ''}</div>`;
+}
 function renderLadder() {
   const p = d.profile;
   $('bank-l').textContent = money(p.bankroll);
-  $('path').innerHTML = BUY_INS.map((b, i) => {
+  const line = TRAIL.map(([x, y]) => `${x} ${y + 7}`).join(' L');
+  let html = `<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}" fill="none" stroke="#5A544C" stroke-width="2.5" stroke-dasharray="1 9" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
+  TRAIL.forEach(([x, y], i) => {
     const st = i < p.stage ? 'beat' : i === p.stage ? 'next' : 'lock';
-    const mark = st === 'beat' ? '✓' : st === 'next' ? i + 1 : LOCK;
-    return `<div class="stop ${st}"><i><b aria-label="${st === 'lock' ? 'Locked' : ''}">${mark}</b></i><span>${short(b)}</span></div>`;
-  }).join('');
+    html += `<div class="spot" style="left:${x}%;top:${y}%;transform:translate(-50%,0) rotate(${TILT[i]}deg);z-index:${st === 'next' ? 3 : 1}">${oppCard(i, st)}</div>`;
+  });
+  $('path').innerHTML = html;
   const done = p.stage >= BUY_INS.length;
   const buy = BUY_INS[p.stage];
-  $('next-label').textContent = done ? 'Done' : `Stage ${p.stage + 1} · ${short(buy)}`;
-  $('next-label').style.color = !done && p.bankroll < buy ? 'var(--bad)' : '';
+  $('next-label').textContent = !done && !p.ladder && p.bankroll < buy ? `Need ${short(buy)}` : '';
+  $('next-label').style.color = 'var(--bad)';
   const paused = !!p.ladder;
   $('ladder-play').disabled = !paused && (done || p.bankroll < buy);
   $('ladder-play').querySelector('span').textContent = paused ? 'Resume' : 'Play';
-  if (paused) $('next-label').style.color = '';
   show('ladder');
 }
 
