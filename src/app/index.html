@@ -65,15 +65,7 @@ nav.tabs{display:flex;justify-content:space-around}
 .beatstamp{position:absolute;right:4px;top:6px;transform:rotate(-12deg);border:2.5px solid var(--good);color:var(--good);font-size:17px;padding:0 5px;border-radius:6px 9px 5px 8px;line-height:1.1}
 .go{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .go b{font-size:28px}
-#bet-num{font-size:68px;line-height:1;text-align:center;padding-bottom:4px;border-bottom:4px double var(--ink);align-self:center;min-width:60%}
-#bet-slider{-webkit-appearance:none;appearance:none;width:100%;height:48px;background:transparent;margin:0;--p:25%}
-#bet-slider::-webkit-slider-runnable-track{height:6px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p),var(--line) var(--p))}
-#bet-slider::-moz-range-track{height:6px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p),var(--line) var(--p))}
-#bet-slider::-webkit-slider-thumb{-webkit-appearance:none;width:38px;height:38px;margin-top:-16px;border-radius:52% 48% 50% 46%/48% 54% 46% 52%;background:var(--hi);border:3px solid var(--ink)}
-#bet-slider::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:var(--hi);border:3px solid var(--ink)}
-#bet-slider:focus-visible{outline:3px dashed var(--pen);outline-offset:4px}
 .row{display:flex;justify-content:center;gap:16px}
-.swing{display:flex;justify-content:space-around;font-size:32px}
 </style>
 <section class="screen" id="ladder" hidden>
   <div class="head"><h1 class="wordmark" aria-label="$DICEY">$DICEY</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-l">$0</b></div></div>
@@ -82,27 +74,43 @@ nav.tabs{display:flex;justify-content:space-around}
   <nav class="tabs" aria-label="Main"><button class="hl on" data-go="ladder">Ladder</button><button class="hl" data-go="table">My Table</button><button class="hl" data-go="stats">Stats</button></nav>
 </section>
 
+<style>
+#scene{position:relative;width:min(100%,calc((100dvh - 250px) * 390 / 630));aspect-ratio:390/630;margin:0 auto}
+#scene>svg{position:absolute;inset:0;width:100%;height:100%}
+#bet-num{position:absolute;left:0;right:0;top:44%;text-align:center;font-size:clamp(44px,13vw,64px);line-height:1}
+.lens{position:absolute;left:10%;right:10%;top:72%;height:16%;display:flex;justify-content:space-between}
+.len{position:relative;width:29%;height:100%;padding:0}
+.len svg{position:absolute;inset:0;width:100%;height:100%}
+.len b{position:relative;display:block;font-size:40px;line-height:1}
+.len small{position:relative;display:block;font-family:var(--sans);font-size:12px;color:var(--soft);font-weight:600}
+.len:nth-child(1){transform:rotate(-6deg)}.len:nth-child(3){transform:rotate(6deg)}
+#bet-slider{position:absolute;left:16%;right:16%;width:68%;top:96.6%;transform:translateY(-50%);-webkit-appearance:none;appearance:none;height:44px;background:transparent;margin:0;--p:25%}
+#bet-slider::-webkit-slider-runnable-track{height:7px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p),transparent var(--p))}
+#bet-slider::-moz-range-track{height:7px;border-radius:4px;background:linear-gradient(90deg,var(--ink) var(--p),transparent var(--p))}
+#bet-slider::-webkit-slider-thumb{-webkit-appearance:none;width:46px;height:20px;margin-top:-7px;border-radius:50%;background:#C81E3A;border:2px solid var(--ink);box-shadow:inset 0 0 0 4px #C81E3A,inset 0 0 0 6px #FFFDF7}
+#bet-slider::-moz-range-thumb{width:44px;height:18px;border-radius:50%;background:#C81E3A;border:2px solid var(--ink)}
+#bet-slider:focus-visible{outline:3px dashed var(--pen);outline-offset:4px}
+.swing{display:flex;justify-content:space-between;padding:0 10%;font-family:var(--sans);font-size:20px}
+</style>
 <section class="screen" id="table" hidden>
   <div class="head"><h1 style="font-size:34px">My Table</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-t">$0</b></div></div>
-  <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px">
-    <div id="bet-num" class="num" aria-live="polite">$0</div>
-    <input id="bet-slider" type="range" min="0" max="1000" step="1" value="250" aria-label="Bet amount">
-    <div class="row" role="group" aria-label="Match length"><button class="hl" data-format="1">1 game</button><button class="hl on" data-format="3">Best of 3</button><button class="hl" data-format="5">Best of 5</button></div>
+  <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+    <div id="scene">
+      <svg id="scene-art" viewBox="0 20 390 630" aria-hidden="true"></svg>
+      <div id="bet-num" class="num" aria-live="polite">$0</div>
+      <div class="lens" role="group" aria-label="Match length">
+        <button class="len" data-format="1" aria-label="1 game"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>1</b><small>game</small></button>
+        <button class="len" data-format="3" aria-label="Best of 3"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>3</b><small>best of</small></button>
+        <button class="len" data-format="5" aria-label="Best of 5"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>5</b><small>best of</small></button>
+      </div>
+      <input id="bet-slider" type="range" min="0" max="1000" step="1" value="250" aria-label="Bet amount">
+    </div>
     <div class="swing num"><span id="win-amt" style="color:var(--good)">+$0</span><span id="lose-amt" style="color:var(--bad)">−$0</span></div>
   </div>
-  <button class="ink" id="table-play" style="align-self:stretch"><span>Play</span></button>
+  <div style="display:flex;justify-content:center"><button class="ink" id="table-play" style="min-width:240px"><span>Play</span></button></div>
   <nav class="tabs" aria-label="Main"><button class="hl" data-go="ladder">Ladder</button><button class="hl on" data-go="table">My Table</button><button class="hl" data-go="stats">Stats</button></nav>
 </section>
 
-<style>
-.hero{display:flex;align-items:baseline;gap:14px;padding:6px 2px 14px;border-bottom:2px dashed var(--line)}
-.hero b{font-size:84px;line-height:.9}
-.hero span{font-family:var(--sans);font-size:15px;color:var(--soft);font-weight:500;line-height:1.3}
-#stat-grid{flex:1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-content:start;column-gap:22px}
-.stat{padding:12px 2px 10px;border-bottom:1.5px dashed var(--line)}
-.stat b{display:block;font-size:34px;line-height:1}
-.stat span{font-family:var(--sans);font-size:13px;color:var(--soft);font-weight:500}
-</style>
 <section class="screen" id="stats" hidden>
   <div class="head"><h1 style="font-size:34px">Stats</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-s">$0</b></div></div>
   <div class="hero num"><b id="win-rate">—</b><span id="win-sub"></span></div>

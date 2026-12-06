@@ -19,6 +19,7 @@ import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
 import { COLORS } from './theme.js';
 import { FACES, HOUSE, faceSvg } from './faces.js';
+import { TABLE_SCENE } from './tablescene.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -226,7 +227,16 @@ function renderTable() {
   const swing = Math.floor(bet * TABLE_MULT[format]);
   $('win-amt').textContent = '+' + money(swing);
   $('lose-amt').textContent = '−' + money(swing);
-  for (const b of document.querySelectorAll('[data-format]')) b.classList.toggle('on', Number(b.dataset.format) === format);
+  for (const b of document.querySelectorAll('[data-format]')) {
+    const on = Number(b.dataset.format) === format;
+    b.setAttribute('aria-pressed', String(on));
+    const p = b.querySelector('path:last-child');
+    if (p) {
+      p.setAttribute('fill', on ? '#FFE98A' : '#FFFDF7');
+      p.setAttribute('stroke', on ? '#2A2723' : '#5A544C');
+      p.setAttribute('stroke-width', on ? '3' : '2.2');
+    }
+  }
   const paused = !!p.table;
   $('table-play').disabled = !paused && bet < 1;
   $('table-play').querySelector('span').textContent = paused ? 'Resume' : 'Play';
@@ -553,6 +563,9 @@ function wireHoldToRoll() {
 
 async function boot() {
   for (const b of document.querySelectorAll('.ink')) inkify(b);
+  $('scene-art').innerHTML = TABLE_SCENE;
+  for (const sv of document.querySelectorAll('.len svg'))
+    sv.innerHTML = `<path d="${roughRect(78, 96, 10, 1.2)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".18"/><path d="${roughRect(78, 96, 10, 1.4)}" fill="#FFFDF7" stroke="#5A544C" stroke-width="2.2"/>`;
   drawFace(document.querySelector('#you-row .face'), '#FFE98A');
   const table = $('dice');
   show('game');
