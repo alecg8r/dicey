@@ -60,11 +60,15 @@ export const FACES = [
     s('M17 30 l5 0') + s('M31.5 30 a4.5 4.5 0 1 0 0.1 0 M35.6 33.6 L37.5 45', 1.8) + s('M20.5 41 Q26 43 31.5 40'),
 ];
 
-// The House: a dealer in a green visor.
+// The House: a butler-dealer. Neat side part, thin mustache, collar and bow tie.
 export const HOUSE =
-  head('#E9E2D3') + cap('#8A7F70', 22) +
-  `<path d="M7 20.5 C13 16.5 39 16.5 45 20.5 C40 25.5 12 25.5 7 20.5 Z" fill="#3FA34D" fill-opacity=".85" stroke="${INK}" stroke-width="2"/>` +
-  s('M17.5 30 l3.5 0 M31 30 l3.5 0', 3) + s('M19 39 Q26 43 33 38');
+  `<path d="M17 47 L22 53 L26 48.5 L30 53 L35 47 Z" fill="#FFFDF7" stroke="${INK}" stroke-width="1.8" stroke-linejoin="round"/>` +
+  head('#EFD9C3') +
+  `<path d="M8.2 26 C8.4 15.5 16 9.2 26 9.2 C36 9.2 43.8 15.5 43.8 26 C42 20 39 17.5 34 16.6 C28 15.8 22 13.5 19.5 11.6 C18 15 13 18 8.2 26 Z" fill="#B9B2A6" stroke="${INK}" stroke-width="1.8"/>` +
+  s('M19.5 11.8 C21 14.5 24 16 26.5 16.6', 1.2) +
+  s('M17.5 29.5 q2 -1.6 4 0 M30.5 29.5 q2 -1.6 4 0', 2.2) +
+  s('M20 36.5 Q23 35 26 36.6 Q29 35 32 36.5', 2) + s('M22 40.5 Q26 42 30 40.5', 2) +
+  `<path d="M26 50.5 L19 47 L19.5 54.5 Z M26 50.5 L33 47 L32.5 54.5 Z" fill="${INK}" stroke="${INK}" stroke-width="1.6" stroke-linejoin="round"/><circle cx="26" cy="50.6" r="2" fill="${INK}"/>`;
 
 export const faceSvg = (inner, size, dim = false) =>
-  `<svg width="${size}" height="${size}" viewBox="-5 -9 62 62" aria-hidden="true" style="opacity:${dim ? 0.45 : 1}">${inner}</svg>`;
+  `<svg width="${size}" height="${size}" viewBox="-5 -8 62 64" aria-hidden="true" style="opacity:${dim ? 0.45 : 1}">${inner}</svg>`;
