@@ -7,6 +7,7 @@ import {
   keepOptions,
   scoreKeep,
   BUY_INS,
+  OPPONENTS,
   TABLE_MULT,
   OPENER,
   TARGET,
@@ -17,6 +18,7 @@ import {
 import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
 import { COLORS } from './theme.js';
+import { FACES, HOUSE, faceSvg } from './faces.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -94,7 +96,7 @@ function trayFaces(g) {
   }
   return out;
 }
-const cpuName = () => (d.active?.kind === 'ladder' ? `Stage ${d.active.stage + 1}` : 'The House');
+const cpuName = () => (d.active?.kind === 'ladder' ? OPPONENTS[d.active.stage].name : 'The House');
 
 // ---------- screens ----------
 function show(id) {
@@ -123,18 +125,7 @@ function roughRect(w, h, r = 12, amp = 1.5) {
   side(w - r, h, r, h); arc(r, h - r, 90); side(0, h - r, 0, r); arc(r, r, 180);
   return 'M' + p.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join(' L') + ' Z';
 }
-function oppFace(i, size, dim = false) {
-  const k = i % 4;
-  const hair = [
-    `<path d="M12 22 Q26 4 40 22" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2"/>`,
-    `<path d="M10 24 Q12 8 26 9 Q40 8 42 24 L38 16 L32 20 L26 14 L20 20 L14 16 Z" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2"/>`,
-    `<path d="M14 14 L38 14 L36 6 L16 6 Z M8 15 L44 15" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2.2"/>`,
-    `<path d="M11 26 Q8 6 26 7 Q44 6 41 26 Q36 14 26 15 Q16 14 11 26" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2"/>`,
-  ][k];
-  const eyes = ['M18 25 l4 0 M30 25 l4 0', 'M19 24 a1.5 1.5 0 1 0 0.1 0 M32 24 a1.5 1.5 0 1 0 0.1 0', 'M17 26 q3 -3 6 0 M29 26 q3 -3 6 0', 'M18 23 l4 2 M34 23 l-4 2'][k];
-  const mouth = ['M19 36 Q26 40 33 35', 'M20 37 L32 37', 'M19 38 Q26 33 33 38', 'M20 35 Q26 41 33 35 Z'][k];
-  return `<svg width="${size}" height="${size}" viewBox="0 0 52 52" aria-hidden="true" style="opacity:${dim ? 0.45 : 1}"><path d="${roughRect(40, 40, 19, 1.2)}" transform="translate(6 8)" fill="${SKIN[i]}" stroke="#5A544C" stroke-width="2.2"/>${hair}<path d="${eyes}" stroke="#2A2723" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="${mouth}" stroke="#2A2723" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`;
-}
+const oppFace = (i, size, dim = false) => faceSvg(FACES[i], size, dim);
 function oppCard(i, st) {
   const [w, h] = st === 'next' ? [116, 138] : [80, 98];
   const bg = st === 'next' ? '#FFE98A' : st === 'lock' ? '#EDE6D8' : '#FFFDF7';
@@ -145,8 +136,8 @@ function oppCard(i, st) {
   const inner =
     st === 'lock'
       ? `${LOCK}<span class="amt">${short(BUY_INS[i])}</span>`
-      : `${oppFace(i, Math.round(w * 0.62), st === 'beat')}<span class="amt">${short(BUY_INS[i])}</span>`;
-  const label = `Stage ${i + 1}, ${short(BUY_INS[i])}${st === 'beat' ? ', beaten' : st === 'lock' ? ', locked' : ''}`;
+      : `${oppFace(i, Math.round(w * 0.6), st === 'beat')}${st === 'next' ? `<span class="nm">${OPPONENTS[i].name}</span>` : ''}<span class="amt">${short(BUY_INS[i])}</span>`;
+  const label = `${st === 'lock' ? `Stage ${i + 1}` : OPPONENTS[i].name}, ${short(BUY_INS[i])}${st === 'beat' ? ', beaten' : st === 'lock' ? ', locked' : ''}`;
   return `<div class="opp ${st}" role="img" aria-label="${label}" style="width:${w}px;height:${h}px">${art}<div class="in">${inner}</div>${st === 'beat' ? '<b class="beatstamp">BEAT</b>' : ''}</div>`;
 }
 function renderLadder() {
@@ -205,6 +196,12 @@ function renderHud() {
   if (!g || !a) return;
   const m = a.match;
   $('cpu-name').textContent = cpuName();
+  $('cpu-vibe').textContent = a.kind === 'ladder' ? OPPONENTS[a.stage].vibe : '';
+  const faceKey = a.kind === 'ladder' ? a.stage : 'house';
+  if ($('cpu-face').dataset.k !== String(faceKey)) {
+    $('cpu-face').dataset.k = String(faceKey);
+    $('cpu-face').innerHTML = faceSvg(a.kind === 'ladder' ? FACES[a.stage] : HOUSE, 44);
+  }
   $('cpu-score').textContent = pts(g.scores[1]);
   $('you-score').textContent = pts(g.scores[0]);
   $('cpu-row').classList.toggle('turn', g.phase !== 'over' && g.current === 1);
@@ -507,7 +504,6 @@ function wireHoldToRoll() {
 
 async function boot() {
   for (const b of document.querySelectorAll('.ink')) inkify(b);
-  drawFace(document.querySelector('#cpu-row .face'), '#E9E2D3');
   drawFace(document.querySelector('#you-row .face'), '#FFE98A');
   const table = $('dice');
   show('game');

@@ -50,6 +50,7 @@ nav.tabs{display:flex;justify-content:space-around}
 .opp .cardbg{position:absolute;left:-4px;top:-4px;width:calc(100% + 8px);height:calc(100% + 8px)}
 .opp .in{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .opp .amt{font-size:19px}
+.opp .nm{font-size:20px;line-height:1}
 .opp.next .amt{font-size:26px}
 .opp.beat .amt{color:var(--soft);text-decoration:line-through}
 .opp.lock .amt{color:var(--soft);font-size:17px}
@@ -125,7 +126,7 @@ nav.tabs{display:flex;justify-content:space-around}
 </style>
 <section class="screen" id="game" hidden>
   <div class="top"><button id="btn-back" aria-label="Back to menu"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 L5 10 L13 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="stake" class="num"></span><button data-open="rules" aria-label="How to score">?</button></div>
-  <div class="pl" id="cpu-row"><svg class="face" width="44" height="44" viewBox="0 0 52 52" aria-hidden="true"></svg><div class="mid"><div class="line1"><span class="nm"><span id="cpu-name">Stage 1</span><span class="pips" id="cpu-pips"></span></span><span class="sc num" id="cpu-score">0</span></div><svg class="bar" id="cpu-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
+  <div class="pl" id="cpu-row"><span id="cpu-face" style="flex:none;width:44px;height:44px"></span><div class="mid"><div class="line1"><span class="nm"><span id="cpu-name">Stage 1</span><span class="pips" id="cpu-pips"></span><small id="cpu-vibe" style="font-size:16px;color:var(--soft);font-weight:400"></small></span><span class="sc num" id="cpu-score">0</span></div><svg class="bar" id="cpu-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
   <div id="dice" aria-label="Dice table">
     <button id="btn-all" hidden>take all</button>
     <div id="tip"></div>
@@ -377,6 +378,16 @@ function randomStyle(rng, opts = {}) {
     mistakes: opts.beatable ? lerp(0.03, 0.1, r()) : lerp(0, 0.03, r())
   };
 }
+var OPPONENTS = [
+  { name: "Tony", vibe: "Nervous", style: { risk: 0.5, pressure: 0.1, hotNerve: 0.1, openingPush: 0, endgame: 0.2, tilt: -0.5, keepGreed: 0.8, mistakes: 0.06 } },
+  { name: "Deb", vibe: "Reckless", style: { risk: 2, pressure: 0.2, hotNerve: 1, openingPush: 1, endgame: 0.3, tilt: 0.6, keepGreed: 0.2, mistakes: 0.05 } },
+  { name: "The Professor", vibe: "By the book", style: { risk: 1, pressure: 0.5, hotNerve: 0.6, openingPush: 0.3, endgame: 0.5, tilt: 0, keepGreed: 0.4, mistakes: 0.02 } },
+  { name: "Lucky Lou", vibe: "Streaky", style: { risk: 1.2, pressure: 0.4, hotNerve: 0.9, openingPush: 0.5, endgame: 0.5, tilt: 1, keepGreed: 0.5, mistakes: 0.04 } },
+  { name: "Rosa", vibe: "Patient", style: { risk: 0.8, pressure: 0.6, hotNerve: 0.4, openingPush: 0.2, endgame: 0.5, tilt: -0.6, keepGreed: 0.4, mistakes: 0.02 } },
+  { name: "Victor", vibe: "Showman", style: { risk: 1.1, pressure: 1, hotNerve: 0.8, openingPush: 0.6, endgame: 1, tilt: 0.3, keepGreed: 0.3, mistakes: 0.02 } },
+  { name: "Ice", vibe: "Cold", style: { risk: 1, pressure: 0.7, hotNerve: 0.6, openingPush: 0.3, endgame: 0.6, tilt: 0, keepGreed: 0.4, mistakes: 0.005 } },
+  { name: "Don", vibe: "Final boss", style: { risk: 1, pressure: 0.8, hotNerve: 0.6, openingPush: 0.3, endgame: 0.7, tilt: 0, keepGreed: 0.4, mistakes: 0 } }
+];
 function chooseKeep(g, style, rng) {
   const opts = keepOptions(g.roll);
   if (opts.length === 1)
@@ -446,7 +457,7 @@ function newProfile(rng) {
     version: SAVE_VERSION,
     bankroll: START_BANKROLL,
     stage: 0,
-    stageStyles: BUY_INS.map(() => randomStyle(rng)),
+    stageStyles: OPPONENTS.map((o) => o.style),
     ladder: null,
     table: null,
     stats: {}
@@ -555,6 +566,7 @@ class Dicey {
     this.store = store;
     this.rng = rng;
     this.profile = load(store) ?? newProfile(rng);
+    this.profile.stageStyles = OPPONENTS.map((o) => o.style);
     this.commit(this.profile);
   }
   get active() {
@@ -1063,6 +1075,24 @@ async function create3D(table, imp) {
   };
 }
 
+// src/app/faces.js
+var INK2 = "#2A2723";
+var PEN2 = "#5A544C";
+var head = (skin) => `<path d="M26 9 C38 9 45 17 44 29 C43 41 36 47 26 47 C16 47 9 41 8 29 C7 17 14 9 26 9 Z" fill="${skin}" stroke="${PEN2}" stroke-width="2.2"/>`;
+var s = (d, w = 2.4, f = "none") => `<path d="${d}" stroke="${INK2}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" fill="${f}"/>`;
+var FACES2 = [
+  head("#F3D9B8") + s("M9 21 Q26 4 43 21 L45 24 L36 21 Z", 2, "#4FA8E0") + s("M18 24 l5 2 M34 24 l-5 2") + s("M20 29 l0.1 0 M32 29 l0.1 0", 4) + s("M21 39 Q26 36 31 39"),
+  `<path d="M4 30 Q0 14 12 8 Q20 0 30 4 Q44 2 47 16 Q54 28 46 36 L44 26 Q40 14 26 14 Q12 14 8 26 Z" fill="#C81E3A" stroke="${INK2}" stroke-width="2"/>` + `<g transform="translate(0 3)">${head("#E8C39E")}</g>` + s("M18 27 q2 -3 4 0 M30 27 q2 -3 4 0") + s("M17 35 Q26 44 35 35 Z", 2.2, "#FFFDF7"),
+  head("#F1D3C2") + s("M10 22 Q12 15 16 16 M42 22 Q40 15 36 16", 2.2) + s("M14 27 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 M28 27 a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 M24 27 L28 27", 2) + s("M22 39 Q26 41 30 39"),
+  head("#EBCFAE") + s("M6 19 L46 19 M14 19 L16 7 L36 7 L38 19", 2.4, "#3FA34D") + s("M18 27 l5 0") + s("M31 28 a2 2 0 1 0 0.1 0", 3) + s("M19 37 Q27 41 34 35"),
+  `<circle cx="26" cy="6" r="6" fill="#2A2723"/>` + head("#D9A77E") + s("M9 26 Q10 10 26 11 Q42 10 43 26 Q38 16 26 17 Q14 16 9 26 Z", 2, "#2A2723") + s("M18 29 q3 2 6 0 M28 29 q3 2 6 0") + s("M21 38 Q26 41 31 38") + `<circle cx="8" cy="34" r="2.6" fill="#FFD400" stroke="${INK2}" stroke-width="1.4"/><circle cx="44" cy="34" r="2.6" fill="#FFD400" stroke="${INK2}" stroke-width="1.4"/>`,
+  head("#C98E62") + s("M10 20 Q14 8 30 9 Q42 10 43 20 Q34 13 22 15 Q14 16 10 20 Z", 2, "#2A2723") + s("M17 23 l5 -2 M30 24 l5 0") + s("M20 28 l0.1 0 M32 28 l0.1 0", 4) + s("M16 36 Q21 32 26 35 Q31 32 36 36 Q31 38 26 36 Q21 38 16 36 Z", 1.8, "#2A2723"),
+  head("#B97A50") + s("M12 18 Q26 10 40 18", 2.2) + s("M12 25 L24 25 L23 31 L13 31 Z M28 25 L40 25 L39 31 L29 31 Z M24 26 L28 26", 2, "#2A2723") + s("M21 39 L31 39"),
+  s("M10 14 L42 14 M16 14 L17 0 L35 0 L36 14", 2.4, "#2A2723") + `<g transform="translate(0 4)">${head("#F0DCC8")}</g>` + s("M17 28 l5 0") + s("M31 28 a4.5 4.5 0 1 0 0.1 0 M35 32 L37 44", 1.8) + s("M20 39 Q26 41 32 38")
+];
+var HOUSE = head("#E9E2D3") + s("M17 23 l3 0 M32 23 l3 0", 3) + s("M18 34 Q26 38 34 33");
+var faceSvg = (inner, size, dim = false) => `<svg width="${size}" height="${size}" viewBox="0 -2 52 54" aria-hidden="true" style="opacity:${dim ? 0.45 : 1};overflow:visible">${inner}</svg>`;
+
 // src/app/main.js
 var $ = (id) => document.getElementById(id);
 var wait2 = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1135,7 +1165,7 @@ function trayFaces(g) {
   }
   return out;
 }
-var cpuName = () => d.active?.kind === "ladder" ? `Stage ${d.active.stage + 1}` : "The House";
+var cpuName = () => d.active?.kind === "ladder" ? OPPONENTS[d.active.stage].name : "The House";
 function show(id) {
   for (const s of document.querySelectorAll(".screen"))
     s.hidden = s.id !== id;
@@ -1151,8 +1181,6 @@ function tip(text, ms = 1600) {
 var LOCK = '<svg width="20" height="22" viewBox="0 0 18 20" aria-hidden="true"><path d="M5 9 V6 a4 4 0 0 1 8 0 V9" fill="none" stroke="#5A544C" stroke-width="2.2" stroke-linecap="round"/><path d="M2.5 9.5 L15.5 9 L15 18 L3 18.5 Z" fill="#5A544C"/></svg>';
 var TRAIL = [[26, 86], [70, 74], [28, 61], [72, 48], [26, 35], [72, 23], [28, 11], [68, 1]];
 var TILT = [-5, 4, -3, 5, -4, 3, -5, 4];
-var SKIN = ["#F3D9B8", "#E8C39E", "#D9A77E", "#F1D3C2", "#C98E62", "#EBCFAE", "#B97A50", "#F0DCC8"];
-var HAIR = ["#2A2723", "#8A4B2A", "#C9A15A", "#2A2723", "#555", "#A33", "#2A2723", "#E9E2D3"];
 function roughRect(w, h, r = 12, amp = 1.5) {
   const p = [];
   const side = (x0, y0, x1, y1) => {
@@ -1175,18 +1203,7 @@ function roughRect(w, h, r = 12, amp = 1.5) {
   arc(r, r, 180);
   return "M" + p.map((q) => q.map((v) => v.toFixed(1)).join(" ")).join(" L") + " Z";
 }
-function oppFace(i, size, dim = false) {
-  const k = i % 4;
-  const hair = [
-    `<path d="M12 22 Q26 4 40 22" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2"/>`,
-    `<path d="M10 24 Q12 8 26 9 Q40 8 42 24 L38 16 L32 20 L26 14 L20 20 L14 16 Z" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2"/>`,
-    `<path d="M14 14 L38 14 L36 6 L16 6 Z M8 15 L44 15" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2.2"/>`,
-    `<path d="M11 26 Q8 6 26 7 Q44 6 41 26 Q36 14 26 15 Q16 14 11 26" fill="${HAIR[i]}" stroke="#2A2723" stroke-width="2"/>`
-  ][k];
-  const eyes = ["M18 25 l4 0 M30 25 l4 0", "M19 24 a1.5 1.5 0 1 0 0.1 0 M32 24 a1.5 1.5 0 1 0 0.1 0", "M17 26 q3 -3 6 0 M29 26 q3 -3 6 0", "M18 23 l4 2 M34 23 l-4 2"][k];
-  const mouth = ["M19 36 Q26 40 33 35", "M20 37 L32 37", "M19 38 Q26 33 33 38", "M20 35 Q26 41 33 35 Z"][k];
-  return `<svg width="${size}" height="${size}" viewBox="0 0 52 52" aria-hidden="true" style="opacity:${dim ? 0.45 : 1}"><path d="${roughRect(40, 40, 19, 1.2)}" transform="translate(6 8)" fill="${SKIN[i]}" stroke="#5A544C" stroke-width="2.2"/>${hair}<path d="${eyes}" stroke="#2A2723" stroke-width="2.6" stroke-linecap="round" fill="none"/><path d="${mouth}" stroke="#2A2723" stroke-width="2.2" stroke-linecap="round" fill="none"/></svg>`;
-}
+var oppFace = (i, size, dim = false) => faceSvg(FACES2[i], size, dim);
 function oppCard(i, st) {
   const [w, h] = st === "next" ? [116, 138] : [80, 98];
   const bg = st === "next" ? "#FFE98A" : st === "lock" ? "#EDE6D8" : "#FFFDF7";
@@ -1196,8 +1213,8 @@ function oppCard(i, st) {
       hatch += `M${x} 4 L${x - 30} ${h - 4} `;
   const shape = roughRect(w, h);
   const art = `<svg class="cardbg" viewBox="-4 -4 ${w + 8} ${h + 8}" aria-hidden="true"><path d="${roughRect(w, h)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".16"/><path d="${shape}" fill="${bg}" stroke="#5A544C" stroke-width="2.4"/>${hatch ? `<clipPath id="cl${i}"><path d="${shape}"/></clipPath><path d="${hatch}" stroke="#5A544C" stroke-opacity=".25" stroke-width="1.5" clip-path="url(#cl${i})"/>` : ""}</svg>`;
-  const inner = st === "lock" ? `${LOCK}<span class="amt">${short(BUY_INS[i])}</span>` : `${oppFace(i, Math.round(w * 0.62), st === "beat")}<span class="amt">${short(BUY_INS[i])}</span>`;
-  const label = `Stage ${i + 1}, ${short(BUY_INS[i])}${st === "beat" ? ", beaten" : st === "lock" ? ", locked" : ""}`;
+  const inner = st === "lock" ? `${LOCK}<span class="amt">${short(BUY_INS[i])}</span>` : `${oppFace(i, Math.round(w * 0.6), st === "beat")}${st === "next" ? `<span class="nm">${OPPONENTS[i].name}</span>` : ""}<span class="amt">${short(BUY_INS[i])}</span>`;
+  const label = `${st === "lock" ? `Stage ${i + 1}` : OPPONENTS[i].name}, ${short(BUY_INS[i])}${st === "beat" ? ", beaten" : st === "lock" ? ", locked" : ""}`;
   return `<div class="opp ${st}" role="img" aria-label="${label}" style="width:${w}px;height:${h}px">${art}<div class="in">${inner}</div>${st === "beat" ? '<b class="beatstamp">BEAT</b>' : ""}</div>`;
 }
 function renderLadder() {
@@ -1256,6 +1273,12 @@ function renderHud() {
     return;
   const m = a.match;
   $("cpu-name").textContent = cpuName();
+  $("cpu-vibe").textContent = a.kind === "ladder" ? OPPONENTS[a.stage].vibe : "";
+  const faceKey = a.kind === "ladder" ? a.stage : "house";
+  if ($("cpu-face").dataset.k !== String(faceKey)) {
+    $("cpu-face").dataset.k = String(faceKey);
+    $("cpu-face").innerHTML = faceSvg(a.kind === "ladder" ? FACES2[a.stage] : HOUSE, 44);
+  }
   $("cpu-score").textContent = pts(g.scores[1]);
   $("you-score").textContent = pts(g.scores[0]);
   $("cpu-row").classList.toggle("turn", g.phase !== "over" && g.current === 1);
@@ -1561,7 +1584,6 @@ function wireHoldToRoll() {
 async function boot() {
   for (const b of document.querySelectorAll(".ink"))
     inkify(b);
-  drawFace(document.querySelector("#cpu-row .face"), "#E9E2D3");
   drawFace(document.querySelector("#you-row .face"), "#FFE98A");
   const table = $("dice");
   show("game");

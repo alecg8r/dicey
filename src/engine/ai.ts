@@ -38,6 +38,18 @@ export function randomStyle(rng: Rng, opts: { beatable?: boolean } = {}): Style 
   };
 }
 
+/** The 8 ladder opponents: fixed personalities, toughest last. */
+export const OPPONENTS: { name: string; vibe: string; style: Style }[] = [
+  { name: 'Tony', vibe: 'Nervous', style: { risk: 0.5, pressure: 0.1, hotNerve: 0.1, openingPush: 0, endgame: 0.2, tilt: -0.5, keepGreed: 0.8, mistakes: 0.06 } },
+  { name: 'Deb', vibe: 'Reckless', style: { risk: 2, pressure: 0.2, hotNerve: 1, openingPush: 1, endgame: 0.3, tilt: 0.6, keepGreed: 0.2, mistakes: 0.05 } },
+  { name: 'The Professor', vibe: 'By the book', style: { risk: 1, pressure: 0.5, hotNerve: 0.6, openingPush: 0.3, endgame: 0.5, tilt: 0, keepGreed: 0.4, mistakes: 0.02 } },
+  { name: 'Lucky Lou', vibe: 'Streaky', style: { risk: 1.2, pressure: 0.4, hotNerve: 0.9, openingPush: 0.5, endgame: 0.5, tilt: 1, keepGreed: 0.5, mistakes: 0.04 } },
+  { name: 'Rosa', vibe: 'Patient', style: { risk: 0.8, pressure: 0.6, hotNerve: 0.4, openingPush: 0.2, endgame: 0.5, tilt: -0.6, keepGreed: 0.4, mistakes: 0.02 } },
+  { name: 'Victor', vibe: 'Showman', style: { risk: 1.1, pressure: 1, hotNerve: 0.8, openingPush: 0.6, endgame: 1, tilt: 0.3, keepGreed: 0.3, mistakes: 0.02 } },
+  { name: 'Ice', vibe: 'Cold', style: { risk: 1, pressure: 0.7, hotNerve: 0.6, openingPush: 0.3, endgame: 0.6, tilt: 0, keepGreed: 0.4, mistakes: 0.005 } },
+  { name: 'Don', vibe: 'Final boss', style: { risk: 1, pressure: 0.8, hotNerve: 0.6, openingPush: 0.3, endgame: 0.7, tilt: 0, keepGreed: 0.4, mistakes: 0 } },
+];
+
 export const NEUTRAL: Style = {
   risk: 1,
   pressure: 0.6,

@@ -50,6 +50,7 @@ nav.tabs{display:flex;justify-content:space-around}
 .opp .cardbg{position:absolute;left:-4px;top:-4px;width:calc(100% + 8px);height:calc(100% + 8px)}
 .opp .in{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 .opp .amt{font-size:19px}
+.opp .nm{font-size:20px;line-height:1}
 .opp.next .amt{font-size:26px}
 .opp.beat .amt{color:var(--soft);text-decoration:line-through}
 .opp.lock .amt{color:var(--soft);font-size:17px}
@@ -125,7 +126,7 @@ nav.tabs{display:flex;justify-content:space-around}
 </style>
 <section class="screen" id="game" hidden>
   <div class="top"><button id="btn-back" aria-label="Back to menu"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 L5 10 L13 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="stake" class="num"></span><button data-open="rules" aria-label="How to score">?</button></div>
-  <div class="pl" id="cpu-row"><svg class="face" width="44" height="44" viewBox="0 0 52 52" aria-hidden="true"></svg><div class="mid"><div class="line1"><span class="nm"><span id="cpu-name">Stage 1</span><span class="pips" id="cpu-pips"></span></span><span class="sc num" id="cpu-score">0</span></div><svg class="bar" id="cpu-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
+  <div class="pl" id="cpu-row"><span id="cpu-face" style="flex:none;width:44px;height:44px"></span><div class="mid"><div class="line1"><span class="nm"><span id="cpu-name">Stage 1</span><span class="pips" id="cpu-pips"></span><small id="cpu-vibe" style="font-size:16px;color:var(--soft);font-weight:400"></small></span><span class="sc num" id="cpu-score">0</span></div><svg class="bar" id="cpu-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
   <div id="dice" aria-label="Dice table">
     <button id="btn-all" hidden>take all</button>
     <div id="tip"></div>

@@ -218,10 +218,10 @@ describe('career', () => {
     expect(p.bankroll).toBe(0);
   });
 
-  test('every stage gets its own fixed style', () => {
+  test('every stage has a named opponent with a fixed style', () => {
     const p = newProfile(seededRng(5));
     expect(p.stageStyles.length).toBe(BUY_INS.length);
-    expect(new Set(p.stageStyles.map((s) => s.risk)).size).toBe(BUY_INS.length);
+    expect(p.stageStyles[1].risk).toBe(2); // Deb is reckless
   });
 });
 

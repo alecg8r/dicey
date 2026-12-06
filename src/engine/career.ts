@@ -10,7 +10,7 @@
 // Seat 0 is always the player, seat 1 the CPU.
 
 import { type Rng } from './dice';
-import { randomStyle, type Style } from './ai';
+import { OPPONENTS, randomStyle, type Style } from './ai';
 import { newGame, type GameState, type Seat } from './game';
 
 export const SAVE_VERSION = 2;
@@ -53,7 +53,7 @@ export function newProfile(rng: Rng): Profile {
     version: SAVE_VERSION,
     bankroll: START_BANKROLL,
     stage: 0,
-    stageStyles: BUY_INS.map(() => randomStyle(rng)),
+    stageStyles: OPPONENTS.map((o) => o.style),
     ladder: null,
     table: null,
     stats: {},

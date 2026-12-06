@@ -3,7 +3,7 @@
 
 import { cryptoRng, type Rng } from './dice';
 import { bank, keep, roll, type GameState } from './game';
-import { chooseKeep, shouldBank } from './ai';
+import { OPPONENTS, chooseKeep, shouldBank } from './ai';
 import {
   afterGame,
   newProfile,
@@ -28,6 +28,7 @@ export class Dicey {
     private rng: Rng = cryptoRng,
   ) {
     this.profile = load(store) ?? newProfile(rng);
+    this.profile.stageStyles = OPPONENTS.map((o) => o.style); // personalities may be retuned in updates
     this.commit(this.profile);
   }
 
