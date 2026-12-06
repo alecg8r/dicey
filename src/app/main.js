@@ -130,10 +130,19 @@ function renderLadder() {
   show('ladder');
 }
 
+// Slider position 0..1000 -> a round bet; the far right is exactly all in.
+function betFromSlider(pos, br) {
+  if (pos >= 1000) return br;
+  const unit = Math.max(1, 10 ** (Math.floor(Math.log10(Math.max(br, 1))) - 2));
+  return Math.min(br, Math.round((br * pos) / 1000 / unit) * unit);
+}
 function renderTable() {
   const p = d.profile;
   $('bank-t').textContent = money(p.bankroll);
-  bet = Math.max(0, Math.min(bet, p.bankroll));
+  const sl = $('bet-slider');
+  bet = betFromSlider(Number(sl.value), p.bankroll);
+  sl.style.setProperty('--p', `${Number(sl.value) / 10}%`);
+  sl.disabled = !!p.table || p.bankroll < 1;
   $('bet-num').textContent = money(bet);
   const swing = Math.floor(bet * TABLE_MULT[format]);
   $('win-amt').textContent = '+' + money(swing);
@@ -493,17 +502,7 @@ async function boot() {
   };
   for (const b of document.querySelectorAll('[data-go]'))
     b.onclick = () => ({ ladder: renderLadder, table: renderTable, stats: () => show('stats') })[b.dataset.go]();
-  for (const b of document.querySelectorAll('[data-add]'))
-    b.onclick = () => {
-      bet = Math.min(d.profile.bankroll, bet + Number(b.dataset.add));
-      renderTable();
-    };
-  for (const b of document.querySelectorAll('[data-bet]'))
-    b.onclick = () => {
-      const br = d.profile.bankroll;
-      bet = { clear: 0, half: Math.floor(br / 2), all: br }[b.dataset.bet];
-      renderTable();
-    };
+  $('bet-slider').oninput = renderTable;
   for (const b of document.querySelectorAll('[data-format]'))
     b.onclick = () => {
       format = Number(b.dataset.format);
