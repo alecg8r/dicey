@@ -84,6 +84,16 @@ export function startTableMatch(p: Profile, bet: number, format: Format, rng: Rn
   return s;
 }
 
+/** Walk away from the paused table match: it settles as a loss. */
+export function forfeitTable(p: Profile): Profile {
+  if (p.table?.kind !== 'table') return p;
+  const s = structuredClone(p);
+  const a = p.table;
+  s.bankroll += a.bet - Math.floor(a.bet * TABLE_MULT[a.match.format]);
+  s.table = null;
+  return s;
+}
+
 /**
  * Call after each finished game. Starts the next game of the match, or
  * settles the match and pays out.

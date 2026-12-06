@@ -6,6 +6,8 @@ import { bank, keep, roll, type GameState } from './game';
 import { OPPONENTS, chooseKeep, shouldBank } from './ai';
 import {
   afterGame,
+  forfeitTable,
+  TABLE_MULT,
   newProfile,
   startLadderMatch,
   startTableMatch,
@@ -57,6 +59,19 @@ export class Dicey {
   startTable(bet: number, format: Format): void {
     this.mode = 'table';
     this.commit(startTableMatch(this.profile, bet, format, this.rng));
+  }
+
+  /** New game at My Table: the paused match is forfeited as a loss. */
+  forfeitTable(): void {
+    const a = this.profile.table;
+    if (a?.kind !== 'table') return;
+    const after = forfeitTable(this.profile);
+    const st = { ...after.stats };
+    st.matches = (st.matches ?? 0) + 1;
+    st.moneyLost = (st.moneyLost ?? 0) + Math.floor(a.bet * TABLE_MULT[a.match.format]);
+    st.streak = 0;
+    after.stats = st;
+    this.commit(after);
   }
 
   // ---- player moves (seat 0) ----

@@ -261,3 +261,18 @@ describe('saving and pause', () => {
     expect(b.game!.phase).toBe('keep');
   });
 });
+
+import { forfeitTable as _forfeit } from '../src/engine/career';
+test('forfeiting a paused table match settles it as a loss', async () => {
+  const { Dicey } = await import('../src/engine/controller');
+  const { memoryStorage } = await import('../src/engine/save');
+  const d = new Dicey(memoryStorage());
+  const start = d.profile.bankroll;
+  d.startTable(1000, 3);
+  expect(d.profile.bankroll).toBe(start - 1000);
+  d.forfeitTable();
+  expect(d.profile.table).toBeNull();
+  expect(d.profile.bankroll).toBe(start - 750);
+  expect(d.profile.stats.moneyLost).toBe(750);
+  expect(_forfeit(d.profile)).toBe(d.profile);
+});

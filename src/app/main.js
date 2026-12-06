@@ -218,17 +218,21 @@ function renderStats() {
 
 function renderTable() {
   const p = d.profile;
+  const t = p.table; // paused match: its bet and length are locked
   $('bank-t').textContent = money(p.bankroll);
   const sl = $('bet-slider');
-  bet = betFromSlider(Number(sl.value), p.bankroll);
+  if (t) format = t.match.format;
+  bet = t ? t.bet : betFromSlider(Number(sl.value), p.bankroll);
   sl.style.setProperty('--p', `${Number(sl.value) / 10}%`);
-  sl.disabled = !!p.table || p.bankroll < 1;
+  sl.disabled = !!t || p.bankroll < 1;
+  $('scene').classList.toggle('locked', !!t);
   $('bet-num').textContent = money(bet);
   const swing = Math.floor(bet * TABLE_MULT[format]);
   $('win-amt').textContent = '+' + money(swing);
   $('lose-amt').textContent = '−' + money(swing);
   for (const b of document.querySelectorAll('[data-format]')) {
     const on = Number(b.dataset.format) === format;
+    b.disabled = !!t;
     b.setAttribute('aria-pressed', String(on));
     const p = b.querySelector('path:last-child');
     if (p) {
@@ -237,9 +241,10 @@ function renderTable() {
       p.setAttribute('stroke-width', on ? '3' : '2.2');
     }
   }
-  const paused = !!p.table;
-  $('table-play').disabled = !paused && bet < 1;
-  $('table-play').querySelector('span').textContent = paused ? 'Resume' : 'Play';
+  $('table-play').disabled = !t && bet < 1;
+  $('table-play').querySelector('span').textContent = t ? 'Resume' : 'Play';
+  $('table-new').hidden = !t;
+  $('forfeit-amt').textContent = '−' + money(swing);
   show('table');
 }
 
@@ -603,6 +608,12 @@ async function boot() {
     d.setMode('table');
     if (!d.active) d.startTable(bet, format);
     enterGame();
+  };
+  $('table-new').onclick = () => ($('forfeit').hidden = false);
+  $('forfeit-yes').onclick = () => {
+    d.forfeitTable();
+    $('forfeit').hidden = true;
+    renderTable();
   };
   for (const b of document.querySelectorAll('[data-go]'))
     b.onclick = () => ({ ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
