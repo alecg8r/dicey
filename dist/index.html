@@ -1,0 +1,1416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>$DICEY</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@400;700&family=Patrick+Hand&display=swap" rel="stylesheet">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+<style>
+/* Sketchbook look: paper, pencil lines that wobble, Cabin Sketch + Patrick Hand. */
+:root{--paper:#F6F1E7;--sheet:#FFFDF7;--ink:#2A2723;--pen:#5A544C;--soft:#6B655D;--good:#2F8A3D;--bad:#C81E3A;--hi:#FFD400}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:'Patrick Hand','Comic Sans MS',cursive;font-size:19px;overscroll-behavior:none}
+button,input{font:inherit;color:inherit}
+h1,h2,.num,.wordmark{font-family:'Cabin Sketch','Arial Black',sans-serif;font-weight:700;margin:0}
+[hidden]{display:none!important}
+#app{max-width:480px;height:100dvh;margin:0 auto;position:relative;overflow:hidden}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;padding:14px 16px 18px}
+/* a hand-drawn box: the border is a separate layer so text stays crisp */
+.sk{position:relative;isolation:isolate;background:none;border:0}
+.sk::before{content:"";position:absolute;inset:0;border:2.5px solid var(--pen);border-radius:255px 18px 225px 16px/16px 225px 18px 255px;background:var(--sheet);filter:url(#wob);z-index:-1;pointer-events:none}
+.sk>*{position:relative;z-index:1}
+.btn{min-height:52px;padding:8px 18px;font-family:'Cabin Sketch',sans-serif;font-weight:700;font-size:24px;cursor:pointer;transition:transform .08s}
+.btn:active:not(:disabled){transform:translateY(2px) scale(.98)}
+.btn:disabled{opacity:.42;cursor:default}
+.btn.go::before{background:#FFE98A}
+.btn.small{min-height:44px;font-size:19px;padding:4px 14px;font-family:'Patrick Hand',cursive;font-weight:400}
+.btn[aria-pressed="true"]::before{background:#FFE98A;border-width:3.5px}
+.btn:focus-visible{outline:3px dashed var(--pen);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="wob"><feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="7" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="5"/></filter></svg>
+<div id="app">
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.wordmark{font-size:44px;letter-spacing:1px;-webkit-text-stroke:1.2px var(--ink);paint-order:stroke fill}
+.bank{padding:6px 16px;text-align:right}
+.bank small{display:block;font-size:15px;color:var(--soft);line-height:1}
+.bank .num{font-size:27px;line-height:1.1}
+.card{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px}
+.card h2{font-size:29px}
+.card p{margin:0;color:var(--soft);line-height:1.25}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row .btn{flex:1}
+#ladder-steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:4px 8px;font-size:15px}
+#ladder-steps li{display:flex;flex-direction:column;line-height:1.1;color:var(--soft)}
+#ladder-steps b{font-family:'Cabin Sketch',sans-serif;font-size:16px}
+#ladder-steps .beat{text-decoration:line-through;opacity:.55}
+#ladder-steps .next{color:var(--ink)}
+#ladder-steps .next b{background:linear-gradient(transparent 55%,var(--hi) 55%)}
+.field{display:flex;align-items:center;gap:10px}
+.field label{font-size:21px}
+.field .sk{flex:1}
+#bet{width:100%;min-height:48px;border:0;background:none;padding:4px 14px;font-family:'Cabin Sketch',sans-serif;font-weight:700;font-size:26px;outline:none}
+#home{overflow-y:auto}
+</style>
+<section class="screen" id="home" hidden>
+  <div class="top">
+    <h1 class="wordmark" aria-label="$DICEY">$DICEY</h1>
+    <div class="sk bank"><div><small>bankroll</small><span class="num" id="bank-home">$0</span></div></div>
+  </div>
+  <div class="sk card">
+    <h2>The Ladder</h2>
+    <p><b id="ladder-title" style="color:var(--ink)"></b> <span id="ladder-info"></span></p>
+    <ol id="ladder-steps"></ol>
+    <button class="sk btn go" id="ladder-play"><span>Play</span></button>
+  </div>
+  <div class="sk card">
+    <h2>My Table</h2>
+    <div class="field"><label for="bet">Bet $</label><div class="sk"><input id="bet" type="number" inputmode="numeric" min="1" step="1"></div></div>
+    <div class="row">
+      <button class="sk btn small" data-frac="0.1"><span>10%</span></button>
+      <button class="sk btn small" data-frac="0.25"><span>25%</span></button>
+      <button class="sk btn small" data-frac="0.5"><span>Half</span></button>
+      <button class="sk btn small" data-frac="1"><span>All in</span></button>
+    </div>
+    <div class="row" role="group" aria-label="Match length">
+      <button class="sk btn small" data-format="1" aria-pressed="false"><span>1 game</span></button>
+      <button class="sk btn small" data-format="3" aria-pressed="true"><span>Best of 3</span></button>
+      <button class="sk btn small" data-format="5" aria-pressed="false"><span>Best of 5</span></button>
+    </div>
+    <p id="bet-info"></p>
+    <button class="sk btn go" id="table-play"><span>Play</span></button>
+  </div>
+  <div class="row">
+    <button class="sk btn small" data-open="rules"><span>How to score</span></button>
+    <button class="sk btn small" data-open="stats"><span>Stats</span></button>
+  </div>
+</section>
+
+<style>
+#game{gap:8px;padding-top:10px}
+.bar{display:flex;justify-content:space-between;align-items:center;color:var(--soft);font-size:17px}
+.side{display:flex;align-items:center;justify-content:space-between;padding:6px 16px;min-height:54px}
+.side .who{font-size:21px;display:flex;align-items:center;gap:8px}
+.side .num{font-size:34px;line-height:1}
+.side.turn::before{background:#FFF6C9;border-width:3.5px}
+.pips{display:inline-flex;gap:4px}
+.pips i{width:13px;height:13px;border:2px solid var(--pen);border-radius:50%}
+.pips i.won{background:var(--ink)}
+#table{flex:1;min-height:200px;position:relative;touch-action:manipulation}
+#table::before{border-radius:28px 22px 30px 20px/22px 30px 20px 28px;background:var(--sheet)}
+#table::after{content:"";position:absolute;left:5%;right:5%;top:17.5%;border-top:2px dashed var(--pen);opacity:.35;filter:url(#wob);pointer-events:none}
+.v3,.v2{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
+.die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid var(--pen);border-radius:24% 20% 26% 18%;background:var(--sheet);padding:0;cursor:pointer;display:grid;place-items:center;box-shadow:3px 4px 0 rgba(90,84,76,.2);transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
+.die2d span{font-family:'Cabin Sketch',sans-serif;font-weight:700;font-size:min(11vw,52px);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;line-height:1}
+.die2d.on{border-color:var(--ink);border-width:4px;background:#FFF6C9}
+.info{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:44px}
+#msg{flex:1;font-size:20px;line-height:1.15}
+#msg[data-tone=good]{color:var(--good)}#msg[data-tone=bad]{color:var(--bad)}
+.tp{text-align:right;line-height:1}
+.tp small{display:block;color:var(--soft);font-size:15px}
+.tp .num{font-size:30px}
+#last-turn{align-self:center;padding:0 10px;background:linear-gradient(transparent 55%,var(--hi) 55%);font-family:'Cabin Sketch',sans-serif;font-weight:700}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#btn-all{grid-column:1/-1}
+#mode-note{font-size:14px;color:var(--soft);text-align:center;margin:-4px 0 0}
+</style>
+<section class="screen" id="game" hidden>
+  <div class="bar"><span id="stake"></span><button class="sk btn small" data-open="rules"><span>How to score</span></button></div>
+  <div class="sk side" id="cpu-row"><div class="who"><span id="cpu-name">CPU</span><span class="pips" id="cpu-pips"></span></div><span class="num" id="cpu-score">0</span></div>
+  <div class="sk" id="table" aria-label="Dice table"></div>
+  <p id="mode-note" hidden>Flat dice mode: 3D dice couldn't start on this device.</p>
+  <span id="last-turn" hidden></span>
+  <div class="info"><div id="msg" aria-live="polite"></div><div class="tp"><small>this turn</small><span class="num" id="turn-points">0</span></div></div>
+  <div class="sk side" id="you-row"><div class="who"><span>You</span><span class="pips" id="you-pips"></span></div><span class="num" id="you-score">0</span></div>
+  <div class="actions">
+    <button class="sk btn small" id="btn-all" hidden><span>Select all scoring dice</span></button>
+    <button class="sk btn" id="btn-roll" disabled><span>Roll</span></button>
+    <button class="sk btn go" id="btn-bank" disabled><span>Bank</span></button>
+  </div>
+</section>
+
+<style>
+.veil{position:absolute;inset:0;z-index:20;background:rgba(246,241,231,.9);display:grid;place-items:center;padding:22px}
+.sheet{width:100%;max-width:400px;padding:22px 20px;display:flex;flex-direction:column;gap:12px;text-align:center}
+.sheet h2{font-size:38px}
+.sheet h2[data-tone=good]{color:var(--good)}.sheet h2[data-tone=bad]{color:var(--bad)}
+.sheet p{margin:0;font-size:21px;line-height:1.3}
+.rules{list-style:none;margin:0;padding:0;text-align:left;font-size:19px}
+.rules li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1.5px dashed rgba(90,84,76,.3)}
+.rules b{font-family:'Cabin Sketch',sans-serif;font-size:21px}
+.rules .f{font-family:'Cabin Sketch',sans-serif;font-weight:700;letter-spacing:2px}
+</style>
+<div class="veil" id="loading"><p class="wordmark" aria-label="Loading $DICEY">$DICEY</p></div>
+<div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
+  <div class="sk sheet"><h2 id="over-title"></h2><p id="over-detail"></p><button class="sk btn go" id="over-next"><span>Next game</span></button></div>
+</div>
+<div class="veil" id="rules" hidden role="dialog" aria-modal="true" aria-labelledby="rules-title">
+  <div class="sk sheet">
+    <h2 id="rules-title" style="font-size:30px">How to score</h2>
+    <ul class="rules">
+      <li><span class="f">$ D I C E Y</span><span>all six</span><b>1,000</b></li>
+      <li><span>Six of a kind</span><b>5,000</b></li>
+      <li><span class="f">D D D D</span><b>1,000</b></li>
+      <li><span class="f">$ $ $</span><b>600</b></li>
+      <li><span class="f">Y Y Y</span><b>500</b></li>
+      <li><span class="f">C C C</span><b>400</b></li>
+      <li><span class="f">I I I</span><span>or</span><span class="f">E E E</span><b>300</b></li>
+      <li><span>Each <span class="f">D</span></span><b>100</b></li>
+      <li><span>Each <span class="f">Y</span></span><b>50</b></li>
+    </ul>
+    <p style="font-size:18px;text-align:left;color:var(--soft)">Keep at least one scoring die, then roll the rest or bank. A roll with nothing loses the turn. You need 500 in one turn to open. First to 5,000, then the other player gets one last turn.</p>
+    <button class="sk btn" data-close="rules"><span>Got it</span></button>
+  </div>
+</div>
+<div class="veil" id="stats" hidden role="dialog" aria-modal="true" aria-labelledby="stats-title">
+  <div class="sk sheet"><h2 id="stats-title" style="font-size:30px">Stats</h2><p style="color:var(--soft)">Nothing here yet.</p><button class="sk btn" data-close="stats"><span>Close</span></button></div>
+</div>
+
+</div>
+<script type="module">// src/engine/dice.ts
+var FACES = ["$", "D", "I", "C", "E", "Y"];
+var cryptoRng = {
+  int(n) {
+    const limit = Math.floor(4294967296 / n) * n;
+    const buf = new Uint32Array(1);
+    for (;; ) {
+      globalThis.crypto.getRandomValues(buf);
+      if (buf[0] < limit)
+        return buf[0] % n;
+    }
+  }
+};
+function rand01(rng) {
+  return rng.int(1e6) / 1e6;
+}
+function rollDice(count, rng) {
+  return Array.from({ length: count }, () => FACES[rng.int(6)]);
+}
+// src/engine/scoring.ts
+var TRIPLE = { $: 600, D: 300, I: 300, C: 400, E: 300, Y: 500 };
+function counts(dice) {
+  const c = { $: 0, D: 0, I: 0, C: 0, E: 0, Y: 0 };
+  for (const f of dice)
+    c[f]++;
+  return c;
+}
+function scoreKeep(dice) {
+  if (dice.length === 0)
+    return null;
+  const c = counts(dice);
+  if (dice.length === 6) {
+    if (FACES.every((f) => c[f] === 1))
+      return 1000;
+    if (FACES.some((f) => c[f] === 6))
+      return 5000;
+  }
+  let total = 0;
+  for (const f of FACES) {
+    const k = c[f];
+    if (k === 0)
+      continue;
+    if (f === "D")
+      total += k >= 4 ? 1000 + 100 * (k - 4) : 100 * k;
+    else if (f === "Y")
+      total += k >= 3 ? 500 + 50 * (k - 3) : 50 * k;
+    else if (k === 3)
+      total += TRIPLE[f];
+    else
+      return null;
+  }
+  return total;
+}
+function keepOptions(roll) {
+  const seen = new Map;
+  const n = roll.length;
+  for (let mask = 1;mask < 1 << n; mask++) {
+    const indices = [];
+    for (let i = 0;i < n; i++)
+      if (mask & 1 << i)
+        indices.push(i);
+    const faces = indices.map((i) => roll[i]);
+    const points = scoreKeep(faces);
+    if (points === null)
+      continue;
+    const key = [...faces].sort().join("");
+    if (!seen.has(key))
+      seen.set(key, { indices, points });
+  }
+  return [...seen.values()];
+}
+function isBust(roll) {
+  const c = counts(roll);
+  if (c.D > 0 || c.Y > 0)
+    return false;
+  if (FACES.some((f) => c[f] >= 3))
+    return false;
+  if (roll.length === 6 && FACES.every((f) => c[f] === 1))
+    return false;
+  return true;
+}
+// src/engine/game.ts
+var TARGET = 5000;
+var OPENER = 500;
+function newGame(starter = 0) {
+  return {
+    scores: [0, 0],
+    onBoard: [false, false],
+    busts: [0, 0],
+    current: starter,
+    phase: "roll",
+    turnPoints: 0,
+    diceLeft: 6,
+    roll: null,
+    finalTurnBy: null,
+    winner: null,
+    log: []
+  };
+}
+var other = (s) => s === 0 ? 1 : 0;
+
+class IllegalMove extends Error {
+}
+function canBank(g) {
+  if (g.phase !== "decide")
+    return false;
+  if (!g.onBoard[g.current] && g.turnPoints < OPENER)
+    return false;
+  return true;
+}
+function roll(g, rng) {
+  if (g.phase !== "roll" && g.phase !== "decide")
+    throw new IllegalMove("not time to roll");
+  const dice = rollDice(g.diceLeft, rng);
+  const s = clone(g);
+  s.log.push({ t: "roll", seat: s.current, dice });
+  if (isBust(dice)) {
+    s.log.push({ t: "bust", seat: s.current, lost: s.turnPoints });
+    s.busts[s.current]++;
+    s.roll = dice;
+    return endTurn(s, false);
+  }
+  s.roll = dice;
+  s.phase = "keep";
+  return s;
+}
+function keep(g, indices) {
+  if (g.phase !== "keep" || !g.roll)
+    throw new IllegalMove("nothing to keep");
+  const uniq = [...new Set(indices)];
+  if (uniq.length !== indices.length || uniq.some((i) => i < 0 || i >= g.roll.length))
+    throw new IllegalMove("bad dice");
+  const dice = uniq.map((i) => g.roll[i]);
+  const points = scoreKeep(dice);
+  if (points === null)
+    throw new IllegalMove("every kept die must score");
+  const s = clone(g);
+  s.turnPoints += points;
+  s.diceLeft -= dice.length;
+  const hotDice = s.diceLeft === 0;
+  if (hotDice)
+    s.diceLeft = 6;
+  s.log.push({ t: "keep", seat: s.current, dice, points, hotDice });
+  s.roll = null;
+  s.phase = "decide";
+  return s;
+}
+function bank(g) {
+  if (!canBank(g))
+    throw new IllegalMove("cannot bank now");
+  const s = clone(g);
+  s.scores[s.current] += s.turnPoints;
+  s.onBoard[s.current] = true;
+  s.log.push({ t: "bank", seat: s.current, points: s.turnPoints, total: s.scores[s.current] });
+  return endTurn(s, true);
+}
+function endTurn(s, banked) {
+  const seat = s.current;
+  s.turnPoints = 0;
+  s.diceLeft = 6;
+  if (banked)
+    s.roll = null;
+  if (s.finalTurnBy !== null && seat !== s.finalTurnBy) {
+    const leader = s.finalTurnBy;
+    s.winner = s.scores[seat] > s.scores[leader] ? seat : leader;
+    s.phase = "over";
+    s.log.push({ t: "win", seat: s.winner });
+    return s;
+  }
+  if (s.finalTurnBy === null && s.scores[seat] >= TARGET) {
+    s.finalTurnBy = seat;
+    s.log.push({ t: "finalTurn", seat: other(seat) });
+  }
+  s.current = other(seat);
+  s.phase = "roll";
+  return s;
+}
+function clone(g) {
+  return {
+    ...g,
+    scores: [...g.scores],
+    onBoard: [...g.onBoard],
+    busts: [...g.busts],
+    roll: g.roll ? [...g.roll] : null,
+    log: [...g.log]
+  };
+}
+// src/engine/ai.ts
+var BASE = { 6: Infinity, 5: 2000, 4: 600, 3: 350, 2: 250, 1: 200 };
+var CONT = { 6: 400, 5: 290, 4: 210, 3: 150, 2: 110, 1: 70 };
+var lerp = (a, b, t) => a + (b - a) * t;
+function randomStyle(rng, opts = {}) {
+  const r = () => rand01(rng);
+  return {
+    risk: lerp(0.55, 1.9, r()),
+    pressure: r(),
+    hotNerve: r(),
+    openingPush: r(),
+    endgame: r(),
+    tilt: lerp(-1, 1, r()),
+    keepGreed: r(),
+    mistakes: opts.beatable ? lerp(0.03, 0.1, r()) : lerp(0, 0.03, r())
+  };
+}
+function chooseKeep(g, style, rng) {
+  const opts = keepOptions(g.roll);
+  if (opts.length === 1)
+    return opts[0];
+  if (rand01(rng) < style.mistakes)
+    return opts[rng.int(opts.length)];
+  const weight = lerp(0.6, 0.15, style.keepGreed);
+  let best = opts[0];
+  let bestV = -Infinity;
+  for (const o of opts) {
+    let left = g.diceLeft - o.indices.length;
+    if (left === 0)
+      left = 6;
+    const v = o.points + weight * CONT[left];
+    if (v > bestV) {
+      bestV = v;
+      best = o;
+    }
+  }
+  return best;
+}
+function shouldBank(g, style, rng) {
+  if (!canBank(g))
+    return false;
+  const me = g.current;
+  const them = me === 0 ? 1 : 0;
+  const mine = g.scores[me] + g.turnPoints;
+  const theirs = g.scores[them];
+  if (g.finalTurnBy === them)
+    return mine > theirs;
+  if (mine >= TARGET)
+    return true;
+  let threshold = BASE[g.diceLeft] * style.risk;
+  if (g.diceLeft === 6) {
+    const cap = lerp(1200, 4000, style.hotNerve);
+    threshold = g.turnPoints >= cap ? 0 : Infinity;
+  }
+  if (!g.onBoard[me])
+    threshold = Math.max(threshold, OPENER * lerp(1, 1.8, style.openingPush));
+  const gap = theirs - g.scores[me];
+  if (gap > 1500)
+    threshold *= 1 + style.pressure;
+  if (gap < -1500)
+    threshold *= 1 - style.pressure * 0.4;
+  if (theirs >= TARGET - 1000 && gap > 0)
+    threshold *= 1 + style.endgame;
+  if (g.busts[me] > 0)
+    threshold *= 1 + style.tilt * 0.25;
+  let bankIt = g.turnPoints >= threshold;
+  if (rand01(rng) < style.mistakes)
+    bankIt = !bankIt;
+  return bankIt;
+}
+// src/engine/career.ts
+var SAVE_VERSION = 1;
+var START_BANKROLL = 1e4;
+var BUY_INS = [1000, 5000, 20000, 75000, 250000, 1e6, 3000000, 1e7];
+var WIN_MULT = 2;
+var FIRST_WIN_BONUS = 3;
+var LOSS_REFUND = 0.5;
+var TABLE_MULT = { 1: 0.5, 3: 0.75, 5: 1 };
+
+class CareerError extends Error {
+}
+function newProfile(rng) {
+  return {
+    version: SAVE_VERSION,
+    bankroll: START_BANKROLL,
+    stage: 0,
+    stageStyles: BUY_INS.map(() => randomStyle(rng)),
+    active: null,
+    stats: {}
+  };
+}
+function newMatch(format, style, rng) {
+  return { format, wins: [0, 0], gamesPlayed: 0, game: newGame(rng.int(2)), cpuStyle: style, winner: null };
+}
+function startLadderMatch(p, rng) {
+  if (p.active)
+    throw new CareerError("a match is already in progress");
+  if (p.stage >= BUY_INS.length)
+    throw new CareerError("ladder complete");
+  const buyIn = BUY_INS[p.stage];
+  if (p.bankroll < buyIn)
+    throw new CareerError("not enough for the buy-in");
+  const s = structuredClone(p);
+  s.bankroll -= buyIn;
+  s.active = { kind: "ladder", stage: p.stage, buyIn, match: newMatch(3, p.stageStyles[p.stage], rng) };
+  return s;
+}
+function startTableMatch(p, bet, format, rng) {
+  if (p.active)
+    throw new CareerError("a match is already in progress");
+  if (!Number.isInteger(bet) || bet <= 0 || bet > p.bankroll)
+    throw new CareerError("bet must be 1 to your bankroll");
+  const s = structuredClone(p);
+  s.active = { kind: "table", bet, match: newMatch(format, randomStyle(rng, { beatable: true }), rng) };
+  return s;
+}
+function afterGame(p, rng) {
+  if (!p.active || p.active.match.game.phase !== "over")
+    return p;
+  const s = structuredClone(p);
+  const a = s.active;
+  const m = a.match;
+  const w = m.game.winner;
+  m.wins[w]++;
+  m.gamesPlayed++;
+  const need = (m.format + 1) / 2;
+  if (m.wins[0] < need && m.wins[1] < need) {
+    const loserOfLast = w === 0 ? 1 : 0;
+    m.game = newGame(loserOfLast);
+    if (a.kind === "table")
+      m.cpuStyle = randomStyle(rng, { beatable: true });
+    return s;
+  }
+  m.winner = m.wins[0] >= need ? 0 : 1;
+  const won = m.winner === 0;
+  if (a.kind === "ladder") {
+    if (won) {
+      s.bankroll += a.buyIn + a.buyIn * WIN_MULT + a.buyIn * FIRST_WIN_BONUS;
+      s.stage = a.stage + 1;
+    } else {
+      s.bankroll += Math.floor(a.buyIn * LOSS_REFUND);
+    }
+  } else {
+    const delta = Math.floor(a.bet * TABLE_MULT[m.format]);
+    s.bankroll = Math.max(0, s.bankroll + (won ? delta : -delta));
+  }
+  s.active = null;
+  return s;
+}
+// src/engine/save.ts
+var KEY = "dicey.save";
+function save(store, p) {
+  store.set(KEY, JSON.stringify(p));
+}
+function load(store) {
+  const raw = store.get(KEY);
+  if (!raw)
+    return null;
+  const p = JSON.parse(raw);
+  return migrate(p);
+}
+function migrate(p) {
+  if (p.version === SAVE_VERSION)
+    return p;
+  return { ...p, version: SAVE_VERSION };
+}
+function browserStorage() {
+  return {
+    get: (k) => {
+      try {
+        return globalThis.localStorage.getItem(k);
+      } catch {
+        return null;
+      }
+    },
+    set: (k, v) => {
+      try {
+        globalThis.localStorage.setItem(k, v);
+      } catch {}
+    }
+  };
+}
+// src/engine/controller.ts
+class Dicey {
+  store;
+  rng;
+  profile;
+  constructor(store, rng = cryptoRng) {
+    this.store = store;
+    this.rng = rng;
+    this.profile = load(store) ?? newProfile(rng);
+    this.commit(this.profile);
+  }
+  get game() {
+    return this.profile.active?.match.game ?? null;
+  }
+  get isPlayerTurn() {
+    const g = this.game;
+    return !!g && g.phase !== "over" && g.current === 0;
+  }
+  startLadder() {
+    this.commit(startLadderMatch(this.profile, this.rng));
+  }
+  startTable(bet, format) {
+    this.commit(startTableMatch(this.profile, bet, format, this.rng));
+  }
+  playerRoll() {
+    this.requirePlayer();
+    this.setGame(roll(this.game, this.rng));
+  }
+  playerKeep(indices) {
+    this.requirePlayer();
+    this.setGame(keep(this.game, indices));
+  }
+  playerBank() {
+    this.requirePlayer();
+    this.setGame(bank(this.game));
+  }
+  cpuStep() {
+    const g = this.game;
+    if (!g || g.phase === "over" || g.current !== 1)
+      return { t: "none" };
+    const style = this.profile.active.match.cpuStyle;
+    if (g.phase === "roll") {
+      this.setGame(roll(g, this.rng));
+      return { t: "roll" };
+    }
+    if (g.phase === "keep") {
+      const k = chooseKeep(g, style, this.rng);
+      this.setGame(keep(g, k.indices));
+      return { t: "keep", indices: k.indices };
+    }
+    if (shouldBank(g, style, this.rng)) {
+      this.setGame(bank(g));
+      return { t: "bank" };
+    }
+    this.setGame(roll(g, this.rng));
+    return { t: "roll" };
+  }
+  continueAfterGame() {
+    this.commit(afterGame(this.profile, this.rng));
+  }
+  setGame(g) {
+    const a = this.profile.active;
+    this.commit({ ...this.profile, active: { ...a, match: { ...a.match, game: g } } });
+  }
+  commit(p) {
+    this.profile = p;
+    save(this.store, p);
+  }
+  requirePlayer() {
+    if (!this.isPlayerTurn)
+      throw new Error("not the player's turn");
+  }
+}
+// src/app/theme.js
+var COLORS = { $: "#3FA34D", D: "#4FA8E0", I: "#8E6BD1", C: "#C81E3A", E: "#FF7A00", Y: "#FFD400" };
+var INK = "#2A2723";
+var PEN = "#5A544C";
+var PAPER = "#FFFDF7";
+
+// src/app/view2d.js
+var wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function create2D(table) {
+  const layer = document.createElement("div");
+  layer.className = "v2";
+  table.append(layer);
+  let roll = [];
+  let tray = [];
+  let selectable = false;
+  let onPick = null;
+  function make(face) {
+    const d = document.createElement("button");
+    d.type = "button";
+    d.className = "die2d";
+    d.setAttribute("aria-label", `${face} die`);
+    d.innerHTML = `<span style="color:${COLORS[face]}">${face}</span>`;
+    layer.append(d);
+    return d;
+  }
+  function place(d, x, y, rot, scale = 1) {
+    d.style.left = `${x}%`;
+    d.style.top = `${y}%`;
+    d.style.transform = `translate(-50%,-50%) rotate(${rot}deg) scale(${scale})`;
+  }
+  const trayAt = (d, i) => place(d, 13 + i * 14.8, 9, 0, 0.62);
+  return {
+    kind: "2d",
+    async throw(faces, from, instant) {
+      roll.forEach((d) => d && d.remove());
+      const n = faces.length;
+      const cols = n > 4 ? 3 : n > 1 ? 2 : 1;
+      const rows = Math.ceil(n / cols);
+      roll = faces.map((face, i) => {
+        const d = make(face);
+        d.onclick = () => selectable && onPick && onPick(i);
+        const x = (i % cols + 0.5) * (100 / cols) + (Math.random() * 10 - 5);
+        const y = 30 + (Math.floor(i / cols) + 0.5) * 58 / rows + (Math.random() * 6 - 3);
+        const rot = Math.random() * 50 - 25;
+        if (instant)
+          place(d, x, y, rot);
+        else {
+          place(d, 50 + (Math.random() * 30 - 15), from === "cpu" ? 10 : 108, rot + 500);
+          requestAnimationFrame(() => requestAnimationFrame(() => place(d, x, y, rot)));
+        }
+        return d;
+      });
+      await wait(instant ? 0 : 720);
+    },
+    setSelectable(on, cb) {
+      selectable = on;
+      onPick = cb;
+    },
+    setSelected(indices) {
+      roll.forEach((d, i) => d && d.classList.toggle("on", indices.includes(i)));
+    },
+    async keep(indices) {
+      for (const i of indices) {
+        const d = roll[i];
+        if (!d)
+          continue;
+        roll[i] = null;
+        d.classList.remove("on");
+        d.onclick = null;
+        trayAt(d, tray.length);
+        tray.push(d);
+      }
+      await wait(430);
+    },
+    placeTray(faces) {
+      for (const f of faces) {
+        const d = make(f);
+        trayAt(d, tray.length);
+        tray.push(d);
+      }
+    },
+    clearTray() {
+      tray.forEach((d) => d.remove());
+      tray = [];
+    },
+    clearAll() {
+      layer.replaceChildren();
+      roll = [];
+      tray = [];
+    }
+  };
+}
+
+// src/app/view3d.js
+var THREE_URL = "three";
+var ROUNDED_URL = "three/addons/geometries/RoundedBoxGeometry.js";
+var RAPIER_URL = "https://cdn.jsdelivr.net/npm/@dimforge/rapier3d-compat@0.12.0/rapier.es.js";
+var W = 3.2;
+var D = 4.2;
+var FAR = -D + 1.5;
+var TRAY_Z = -D + 0.65;
+var TRAY_SCALE = 0.72;
+var FACE_ORDER = ["D", "C", "$", "Y", "I", "E"];
+var AXES = [
+  [1, 0, 0],
+  [-1, 0, 0],
+  [0, 1, 0],
+  [0, -1, 0],
+  [0, 0, 1],
+  [0, 0, -1]
+];
+async function create3D(table, imp) {
+  const THREE = await imp(THREE_URL);
+  const { RoundedBoxGeometry } = await imp(ROUNDED_URL);
+  const RAPIER = (await imp(RAPIER_URL)).default;
+  await RAPIER.init();
+  try {
+    await document.fonts.load('700 100px "Cabin Sketch"');
+  } catch {}
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  const canvas = renderer.domElement;
+  canvas.className = "v3";
+  table.append(canvas);
+  const scene = new THREE.Scene;
+  scene.add(new THREE.AmbientLight(16777215, 2.35));
+  const sun = new THREE.DirectionalLight(16777215, 0.95);
+  sun.position.set(-3, 10, 4);
+  scene.add(sun);
+  const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  function resize() {
+    const w = table.clientWidth || 300;
+    const h = table.clientHeight || 300;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    const t = Math.tan(camera.fov * Math.PI / 360);
+    const d = Math.max((D + 0.5) / t, (W + 0.45) / (t * camera.aspect));
+    camera.position.set(0, d, d * 0.22);
+    camera.lookAt(0, 0, 0);
+    camera.updateProjectionMatrix();
+  }
+  resize();
+  new ResizeObserver(resize).observe(table);
+  function faceTexture(face) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 256;
+    const x = c.getContext("2d");
+    x.fillStyle = PAPER;
+    x.fillRect(0, 0, 256, 256);
+    x.strokeStyle = "rgba(107,101,93,0.28)";
+    x.lineWidth = 3;
+    x.lineCap = "round";
+    for (let i = 0;i < 6; i++) {
+      const o = 150 + i * 16 + Math.random() * 5;
+      x.beginPath();
+      x.moveTo(o, 236 + Math.random() * 4);
+      x.lineTo(o + 30, 200 + Math.random() * 6);
+      x.stroke();
+    }
+    x.font = '700 172px "Cabin Sketch", "Arial Black", sans-serif';
+    x.textAlign = "center";
+    x.textBaseline = "middle";
+    x.lineJoin = "round";
+    x.lineWidth = 9;
+    x.strokeStyle = INK;
+    x.strokeText(face, 128, 138);
+    x.fillStyle = COLORS[face];
+    x.fillText(face, 128, 138);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
+  const materials = FACE_ORDER.map((f) => new THREE.MeshLambertMaterial({ map: faceTexture(f) }));
+  const noise = (x, y, z, s) => Math.sin(x * 5.1 + s) * Math.sin(y * 4.3 + s * 1.7) * Math.sin(z * 4.7 + s * 0.6) + 0.5 * Math.sin(x * 9.3 + y * 7.1 + z * 8.2 + s * 2.3);
+  function wobbled(base, push, amp, seed) {
+    const g = base.clone();
+    const p = g.attributes.position;
+    const n = g.attributes.normal;
+    for (let i = 0;i < p.count; i++) {
+      const k = push + amp * noise(p.getX(i), p.getY(i), p.getZ(i), seed);
+      p.setXYZ(i, p.getX(i) + n.getX(i) * k, p.getY(i) + n.getY(i) * k, p.getZ(i) + n.getZ(i) * k);
+    }
+    p.needsUpdate = true;
+    return g;
+  }
+  const baseGeo = new RoundedBoxGeometry(1, 1, 1, 5, 0.16);
+  const dieGeo = wobbled(baseGeo, 0, 0.022, 1.3);
+  const hulls = [0, 1, 2].map((i) => wobbled(baseGeo, 0.05, 0.03, 4 + i * 2.9));
+  function shadowTexture() {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const x = c.getContext("2d");
+    x.beginPath();
+    x.arc(64, 64, 58, 0, Math.PI * 2);
+    x.clip();
+    x.strokeStyle = "rgba(90,84,76,0.55)";
+    x.lineWidth = 3;
+    for (let i = -128;i < 128; i += 9) {
+      x.beginPath();
+      x.moveTo(i, 128);
+      x.lineTo(i + 128, 0);
+      x.stroke();
+    }
+    return new THREE.CanvasTexture(c);
+  }
+  const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false });
+  const shadowGeo = new THREE.PlaneGeometry(1.7, 1.7);
+  function makeDie() {
+    const pivot = new THREE.Group;
+    const mesh = new THREE.Mesh(dieGeo, materials);
+    const hullMat = new THREE.MeshBasicMaterial({ color: PEN, side: THREE.BackSide });
+    const hull = new THREE.Mesh(hulls[0], hullMat);
+    mesh.add(hull);
+    pivot.add(mesh);
+    const shadow = new THREE.Mesh(shadowGeo, shadowMat);
+    shadow.rotation.x = -Math.PI / 2;
+    pivot.visible = shadow.visible = false;
+    scene.add(pivot, shadow);
+    return { pivot, mesh, hull, hullMat, shadow, face: "$", tween: null };
+  }
+  const pool = Array.from({ length: 6 }, makeDie);
+  let roll = [];
+  let tray = [];
+  const free = () => pool.filter((d) => !roll.includes(d) && !tray.includes(d));
+  const hide = (d) => {
+    d.pivot.visible = d.shadow.visible = false;
+    d.tween = null;
+    setSel(d, false);
+  };
+  function setSel(d, on) {
+    d.hullMat.color.set(on ? COLORS[d.face] : PEN);
+    d.hull.scale.setScalar(on ? 1.09 : 1);
+  }
+  const v = new THREE.Vector3;
+  const q = new THREE.Quaternion;
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  function simulate(n, from) {
+    const dir = from === "cpu" ? 1 : -1;
+    const z0 = from === "cpu" ? FAR + 0.9 : D - 0.9;
+    let best = null;
+    for (let attempt = 0;attempt < 10; attempt++) {
+      const world = new RAPIER.World({ x: 0, y: -45, z: 0 });
+      const fixed = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+      const wall = (hx, hy, hz, x, y, z) => world.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.7).setRestitution(0.35), fixed);
+      wall(20, 0.5, 20, 0, -0.5, 0);
+      wall(0.5, 12, D + 2, W + 0.5, 12, 0);
+      wall(0.5, 12, D + 2, -W - 0.5, 12, 0);
+      wall(W + 2, 12, 0.5, 0, 12, D + 0.5);
+      wall(W + 2, 12, 0.5, 0, 12, FAR - 0.5);
+      const bodies = [];
+      for (let i = 0;i < n; i++) {
+        q.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
+        const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation((i - (n - 1) / 2) * 1.02 + rnd(-0.1, 0.1), 1.3 + i % 2 * 1.25 + rnd(0, 0.5), z0 + rnd(-0.3, 0.3)).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinvel(rnd(-2.5, 2.5), rnd(0, 2.5), dir * rnd(9, 15)).setAngvel({ x: rnd(-18, 18), y: rnd(-18, 18), z: rnd(-18, 18) }).setCcdEnabled(true));
+        world.createCollider(RAPIER.ColliderDesc.roundCuboid(0.4, 0.4, 0.4, 0.1).setRestitution(0.32).setFriction(0.55).setDensity(1), body);
+        bodies.push(body);
+      }
+      const frames = [];
+      let calm = 0;
+      for (let step = 0;step < 480 && calm < 14; step++) {
+        world.step();
+        const f = new Float32Array(n * 7);
+        let moving = false;
+        bodies.forEach((b, i) => {
+          const t = b.translation();
+          const r = b.rotation();
+          f.set([t.x, t.y, t.z, r.x, r.y, r.z, r.w], i * 7);
+          const lv = b.linvel();
+          const av = b.angvel();
+          if (Math.hypot(lv.x, lv.y, lv.z) > 0.06 || Math.hypot(av.x, av.y, av.z) > 0.06)
+            moving = true;
+        });
+        frames.push(f);
+        calm = moving ? 0 : calm + 1;
+      }
+      world.free();
+      const last = frames[frames.length - 1];
+      const up = [];
+      let flat = calm >= 14;
+      for (let i = 0;i < n; i++) {
+        q.set(last[i * 7 + 3], last[i * 7 + 4], last[i * 7 + 5], last[i * 7 + 6]);
+        let bi = 0;
+        let bd = -2;
+        AXES.forEach((a, k) => {
+          const y = v.set(a[0], a[1], a[2]).applyQuaternion(q).y;
+          if (y > bd) {
+            bd = y;
+            bi = k;
+          }
+        });
+        up.push(bi);
+        if (bd < 0.985 || Math.abs(last[i * 7 + 1] - 0.5) > 0.07)
+          flat = false;
+      }
+      best = { frames, up };
+      if (flat)
+        break;
+    }
+    return best;
+  }
+  let play = null;
+  function apply(frames, idx) {
+    const f = frames[Math.min(idx, frames.length - 1)];
+    roll.forEach((d, i) => {
+      if (!d)
+        return;
+      d.pivot.position.set(f[i * 7], f[i * 7 + 1], f[i * 7 + 2]);
+      d.pivot.quaternion.set(f[i * 7 + 3], f[i * 7 + 4], f[i * 7 + 5], f[i * 7 + 6]);
+    });
+  }
+  let boil = 0;
+  function tick(now) {
+    requestAnimationFrame(tick);
+    if (play) {
+      const idx = Math.floor((now - play.t0) / 1000 * 60);
+      apply(play.frames, idx);
+      if (idx >= play.frames.length - 1) {
+        const done = play.done;
+        play = null;
+        done();
+      }
+    }
+    for (const d of pool) {
+      if (d.tween) {
+        const k = Math.min(1, (now - d.tween.t0) / d.tween.dur);
+        const e = 1 - Math.pow(1 - k, 3);
+        d.pivot.position.lerpVectors(d.tween.from, d.tween.to, e);
+        d.pivot.position.y += Math.sin(e * Math.PI) * 0.8;
+        d.pivot.scale.setScalar(d.tween.s0 + (d.tween.s1 - d.tween.s0) * e);
+        if (k >= 1)
+          d.tween = null;
+      }
+      if (d.pivot.visible) {
+        const h = Math.max(0, d.pivot.position.y - 0.5);
+        d.shadow.position.set(d.pivot.position.x + 0.14 + h * 0.12, 0.01, d.pivot.position.z + 0.16 + h * 0.12);
+        d.shadow.scale.setScalar(d.pivot.scale.x * (1 + h * 0.08));
+      }
+    }
+    const b = Math.floor(now / 190) % 3;
+    if (b !== boil) {
+      boil = b;
+      for (const d of pool)
+        d.hull.geometry = hulls[(b + pool.indexOf(d)) % 3];
+    }
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(tick);
+  let selectable = false;
+  let onPick = null;
+  const ray = new THREE.Raycaster;
+  canvas.addEventListener("pointerup", (ev) => {
+    if (!selectable || !onPick || play)
+      return;
+    const r = canvas.getBoundingClientRect();
+    const p = new THREE.Vector2((ev.clientX - r.left) / r.width * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(p, camera);
+    const live = roll.filter(Boolean);
+    const hit = ray.intersectObjects(live.map((d) => d.mesh), false)[0];
+    if (hit)
+      onPick(roll.findIndex((d) => d && d.mesh === hit.object));
+  });
+  const trayPos = (i) => new THREE.Vector3((i - 2.5) * 0.98, 0.5 * TRAY_SCALE, TRAY_Z);
+  return {
+    kind: "3d",
+    throw(faces, from, instant) {
+      roll.forEach((d) => d && hide(d));
+      roll = [];
+      const sim = simulate(faces.length, from);
+      const spare = free();
+      roll = faces.map((face, i) => {
+        const d = spare[i];
+        d.face = face;
+        d.pivot.scale.setScalar(1);
+        const want = AXES[FACE_ORDER.indexOf(face)];
+        const got = AXES[sim.up[i]];
+        d.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(...want), new THREE.Vector3(...got));
+        d.pivot.visible = d.shadow.visible = true;
+        return d;
+      });
+      if (instant) {
+        apply(sim.frames, sim.frames.length - 1);
+        return Promise.resolve();
+      }
+      apply(sim.frames, 0);
+      return new Promise((done) => {
+        play = { frames: sim.frames, t0: performance.now(), done };
+      });
+    },
+    setSelectable(on, cb) {
+      selectable = on;
+      onPick = cb;
+    },
+    setSelected(indices) {
+      roll.forEach((d, i) => d && setSel(d, indices.includes(i)));
+    },
+    keep(indices) {
+      for (const i of indices) {
+        const d = roll[i];
+        if (!d)
+          continue;
+        roll[i] = null;
+        setSel(d, false);
+        d.tween = { from: d.pivot.position.clone(), to: trayPos(tray.length), s0: 1, s1: TRAY_SCALE, t0: performance.now(), dur: 420 };
+        tray.push(d);
+      }
+      return new Promise((r) => setTimeout(r, 460));
+    },
+    placeTray(faces) {
+      const spare = free();
+      faces.forEach((face, i) => {
+        const d = spare[i];
+        if (!d)
+          return;
+        d.face = face;
+        d.pivot.quaternion.identity();
+        d.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(...AXES[FACE_ORDER.indexOf(face)]), new THREE.Vector3(0, 1, 0));
+        d.pivot.position.copy(trayPos(tray.length));
+        d.pivot.scale.setScalar(TRAY_SCALE);
+        d.pivot.visible = d.shadow.visible = true;
+        tray.push(d);
+      });
+    },
+    clearTray() {
+      tray.forEach(hide);
+      tray = [];
+    },
+    clearAll() {
+      play = null;
+      pool.forEach(hide);
+      roll = [];
+      tray = [];
+    }
+  };
+}
+
+// src/app/main.js
+var $ = (id) => document.getElementById(id);
+var wait2 = (ms) => new Promise((r) => setTimeout(r, ms));
+var money = (n) => "$" + Math.round(n).toLocaleString("en-US");
+var pts = (n) => n.toLocaleString("en-US");
+var imp = (u) => import(u);
+var d = new Dicey(browserStorage());
+var view = null;
+var busy = false;
+var selected = [];
+var format = 3;
+var lastRoll = (g) => g.log.findLast((e) => e.t === "roll").dice;
+function bustedLastRoll(g) {
+  const i = g.log.findLastIndex((e) => e.t === "roll");
+  return g.log.slice(i).some((e) => e.t === "bust");
+}
+function trayFaces(g) {
+  const out = [];
+  for (let i = g.log.length - 1;i >= 0; i--) {
+    const e = g.log[i];
+    if (e.t === "roll")
+      continue;
+    if (e.t !== "keep" || e.hotDice)
+      break;
+    out.unshift(...e.dice);
+  }
+  return out;
+}
+var cpuName = () => d.profile.active?.kind === "ladder" ? `Stage ${d.profile.active.stage + 1}` : "The House";
+function show(id) {
+  for (const s of document.querySelectorAll(".screen"))
+    s.hidden = s.id !== id;
+}
+function say(text, tone = "") {
+  const m = $("msg");
+  m.textContent = text;
+  m.dataset.tone = tone;
+}
+function renderHome() {
+  const p = d.profile;
+  $("bank-home").textContent = money(p.bankroll);
+  const done = p.stage >= BUY_INS.length;
+  $("ladder-steps").innerHTML = BUY_INS.map((b, i) => `<li class="${i < p.stage ? "beat" : i === p.stage ? "next" : ""}"><span>Stage ${i + 1}</span><b>${money(b)}</b></li>`).join("");
+  const buy = BUY_INS[p.stage];
+  $("ladder-title").textContent = done ? "Ladder complete" : `Stage ${p.stage + 1} of ${BUY_INS.length}`;
+  $("ladder-info").textContent = done ? "You beat every stage." : `Best of 3. Buy-in ${money(buy)}. Win ${money(buy * (WIN_MULT + FIRST_WIN_BONUS))}, lose ${money(buy * (1 - LOSS_REFUND))}.`;
+  $("ladder-play").disabled = done || p.bankroll < buy;
+  $("ladder-play").textContent = done ? "Done" : p.bankroll < buy ? `Need ${money(buy)}` : "Play";
+  const bet = $("bet");
+  bet.max = String(p.bankroll);
+  if (!bet.value || Number(bet.value) > p.bankroll)
+    bet.value = String(Math.max(0, Math.min(p.bankroll, Math.floor(p.bankroll * 0.25))));
+  renderBet();
+  show("home");
+}
+function renderBet() {
+  const p = d.profile;
+  const bet = Math.floor(Number($("bet").value) || 0);
+  const ok = bet >= 1 && bet <= p.bankroll;
+  const swing = Math.floor(bet * TABLE_MULT[format]);
+  $("bet-info").textContent = p.bankroll <= 0 ? "You're out of money." : ok ? `Win or lose ${money(swing)}.` : `Bet $1 to ${money(p.bankroll)}.`;
+  $("table-play").disabled = !ok;
+  for (const b of document.querySelectorAll("[data-format]"))
+    b.setAttribute("aria-pressed", String(Number(b.dataset.format) === format));
+}
+function renderHud() {
+  const g = d.game;
+  const a = d.profile.active;
+  if (!g || !a)
+    return;
+  const m = a.match;
+  $("cpu-name").textContent = cpuName();
+  $("cpu-score").textContent = pts(g.scores[1]);
+  $("you-score").textContent = pts(g.scores[0]);
+  $("cpu-row").classList.toggle("turn", g.phase !== "over" && g.current === 1);
+  $("you-row").classList.toggle("turn", g.phase !== "over" && g.current === 0);
+  const need = (m.format + 1) / 2;
+  const pips = (w) => m.format === 1 ? "" : Array.from({ length: need }, (_, i) => `<i class="${i < w ? "won" : ""}"></i>`).join("");
+  $("cpu-pips").innerHTML = pips(m.wins[1]);
+  $("you-pips").innerHTML = pips(m.wins[0]);
+  $("stake").textContent = a.kind === "ladder" ? `Buy-in ${money(a.buyIn)}` : `Bet ${money(a.bet)}`;
+  $("turn-points").textContent = pts(g.turnPoints + (g.current === 0 ? selPoints() ?? 0 : 0));
+  $("last-turn").hidden = g.finalTurnBy === null || g.phase === "over";
+  if (g.finalTurnBy !== null)
+    $("last-turn").textContent = `Last turn: beat ${pts(g.scores[g.finalTurnBy])}`;
+  renderButtons();
+}
+var selPoints = () => {
+  const g = d.game;
+  if (!g || g.phase !== "keep" || !selected.length)
+    return null;
+  return scoreKeep(selected.map((i) => g.roll[i]));
+};
+function renderButtons() {
+  const g = d.game;
+  const roll = $("btn-roll");
+  const bank = $("btn-bank");
+  const all = $("btn-all");
+  const mine = g && g.phase !== "over" && g.current === 0 && !busy;
+  roll.hidden = bank.hidden = false;
+  all.hidden = true;
+  if (!mine) {
+    roll.disabled = bank.disabled = true;
+    roll.textContent = "Roll";
+    bank.textContent = "Bank";
+    return;
+  }
+  if (g.phase === "roll") {
+    roll.disabled = false;
+    roll.textContent = "Roll";
+    bank.disabled = true;
+    bank.textContent = "Bank";
+    return;
+  }
+  const sp = g.phase === "keep" ? selPoints() : 0;
+  const valid = g.phase === "decide" || sp !== null;
+  const total = g.turnPoints + (sp ?? 0);
+  const left = g.phase === "keep" ? g.diceLeft - selected.length : g.diceLeft;
+  all.hidden = g.phase !== "keep";
+  roll.disabled = !valid;
+  roll.textContent = !valid ? "Pick scoring dice" : left === 0 || left === 6 ? "Hot dice! Roll 6" : `Roll ${left}`;
+  const opened = g.onBoard[0] || total >= OPENER;
+  bank.disabled = !valid || !opened;
+  bank.textContent = valid && !opened ? `Need ${OPENER} to open` : `Bank ${pts(total)}`;
+}
+function startPicking() {
+  selected = [];
+  view.setSelected([]);
+  view.setSelectable(true, (i) => {
+    if (busy)
+      return;
+    selected = selected.includes(i) ? selected.filter((x) => x !== i) : [...selected, i];
+    view.setSelected(selected);
+    renderHud();
+  });
+  say("Tap the dice you want to keep.");
+  renderHud();
+}
+async function commitKeep() {
+  const g = d.game;
+  if (g.phase !== "keep")
+    return;
+  const picks = selected;
+  selected = [];
+  view.setSelectable(false, null);
+  d.playerKeep(picks);
+  await view.keep(picks);
+  if (d.game.log.at(-1).hotDice) {
+    say("Hot dice! All six come back.", "good");
+    await wait2(900);
+    view.clearTray();
+  }
+}
+async function onRoll() {
+  if (busy || !d.isPlayerTurn)
+    return;
+  busy = true;
+  renderButtons();
+  await commitKeep();
+  d.playerRoll();
+  const g = d.game;
+  say("");
+  renderHud();
+  await view.throw(lastRoll(g), "player");
+  if (bustedLastRoll(g)) {
+    const lost = g.log.findLast((e) => e.t === "bust").lost;
+    say(lost ? `Bust! You lose ${pts(lost)}.` : "Bust!", "bad");
+    await wait2(1400);
+    view.clearAll();
+    busy = false;
+    return afterTurn();
+  }
+  busy = false;
+  startPicking();
+}
+async function onBank() {
+  if (busy || !d.isPlayerTurn)
+    return;
+  busy = true;
+  renderButtons();
+  await commitKeep();
+  const banked = d.game.turnPoints;
+  d.playerBank();
+  say(`You bank ${pts(banked)}.`, "good");
+  renderHud();
+  await wait2(900);
+  view.clearAll();
+  busy = false;
+  afterTurn();
+}
+function onSelectAll() {
+  const g = d.game;
+  if (busy || !g || g.phase !== "keep")
+    return;
+  const best = keepOptions(g.roll).reduce((a, b) => b.indices.length > a.indices.length || b.indices.length === a.indices.length && b.points > a.points ? b : a);
+  selected = [...best.indices];
+  view.setSelected(selected);
+  renderHud();
+}
+async function runCpu() {
+  busy = true;
+  renderHud();
+  const who = cpuName();
+  while (d.game && d.game.phase !== "over" && d.game.current === 1) {
+    const before = d.game;
+    if (before.phase === "roll") {
+      say(`${who} is rolling…`);
+      await wait2(650);
+    }
+    const act = d.cpuStep();
+    const g = d.game;
+    if (act.t === "roll") {
+      renderHud();
+      await view.throw(lastRoll(g), "cpu");
+      if (bustedLastRoll(g)) {
+        say(`${who} busts!`, "good");
+        await wait2(1400);
+        view.clearAll();
+      } else
+        await wait2(500);
+    } else if (act.t === "keep") {
+      const e = g.log.at(-1);
+      view.setSelected(act.indices);
+      say(`${who} keeps ${e.dice.join(" ")} for ${pts(e.points)}.`);
+      renderHud();
+      await wait2(900);
+      await view.keep(act.indices);
+      if (e.hotDice) {
+        say(`${who} has hot dice!`, "bad");
+        await wait2(800);
+        view.clearTray();
+      }
+      await wait2(350);
+    } else if (act.t === "bank") {
+      const e = g.log.findLast((x) => x.t === "bank");
+      say(`${who} banks ${pts(e.points)}.`, "bad");
+      renderHud();
+      await wait2(1100);
+      view.clearAll();
+    } else
+      break;
+  }
+  busy = false;
+  afterTurn();
+}
+function afterTurn() {
+  const g = d.game;
+  renderHud();
+  if (!g)
+    return;
+  if (g.phase === "over")
+    return gameOver();
+  if (g.current === 1)
+    return void runCpu();
+  if (g.phase === "roll")
+    say(g.finalTurnBy === 1 ? "Your last turn. Roll!" : "Your turn. Roll!");
+  else if (g.phase === "decide")
+    say("Roll again or bank?");
+}
+function gameOver() {
+  const g = d.game;
+  const a = d.profile.active;
+  const m = a.match;
+  const won = g.winner === 0;
+  const wins = [m.wins[0] + (won ? 1 : 0), m.wins[1] + (won ? 0 : 1)];
+  const need = (m.format + 1) / 2;
+  const matchDone = wins[0] >= need || wins[1] >= need;
+  let detail = `${pts(g.scores[0])} to ${pts(g.scores[1])}.`;
+  let title = won ? "You win the game" : `${cpuName()} wins the game`;
+  if (matchDone) {
+    const net = a.kind === "ladder" ? won ? a.buyIn * (WIN_MULT + FIRST_WIN_BONUS) : -a.buyIn * (1 - LOSS_REFUND) : (won ? 1 : -1) * Math.floor(a.bet * TABLE_MULT[m.format]);
+    title = won ? "You win!" : "You lose";
+    if (m.format > 1)
+      detail += ` Match ${wins[0]}-${wins[1]}.`;
+    detail += ` ${net >= 0 ? "+" : "-"}${money(Math.abs(net))}`;
+    if (won && a.kind === "ladder")
+      detail += a.stage + 1 < BUY_INS.length ? `. Stage ${a.stage + 2} unlocked.` : ". Ladder complete!";
+  } else
+    detail += ` Match ${wins[0]}-${wins[1]}, first to ${need}.`;
+  $("over-title").textContent = title;
+  $("over-title").dataset.tone = won ? "good" : "bad";
+  $("over-detail").textContent = detail;
+  $("over-next").textContent = matchDone ? "Back to menu" : "Next game";
+  $("over").hidden = false;
+  $("over-next").focus();
+}
+function onOverNext() {
+  $("over").hidden = true;
+  d.continueAfterGame();
+  view.clearAll();
+  if (d.profile.active)
+    enterGame();
+  else
+    renderHome();
+}
+function enterGame() {
+  show("game");
+  selected = [];
+  say("");
+  renderHud();
+  const g = d.game;
+  if (g.phase === "over")
+    return gameOver();
+  view.clearAll();
+  view.placeTray(trayFaces(g));
+  if (g.phase === "keep")
+    view.throw(g.roll, g.current === 0 ? "player" : "cpu", true);
+  if (g.current === 1)
+    return void runCpu();
+  if (g.phase === "keep")
+    startPicking();
+  else
+    afterTurn();
+}
+async function boot() {
+  const table = $("table");
+  show("game");
+  try {
+    view = await Promise.race([create3D(table, imp), new Promise((_, no) => setTimeout(() => no(new Error("3D timed out")), 15000))]);
+  } catch (err) {
+    console.warn("3D dice unavailable, using flat dice:", err);
+    table.querySelector("canvas")?.remove();
+    view = create2D(table);
+    $("mode-note").hidden = false;
+  }
+  $("loading").hidden = true;
+  $("btn-roll").onclick = onRoll;
+  $("btn-bank").onclick = onBank;
+  $("btn-all").onclick = onSelectAll;
+  $("over-next").onclick = onOverNext;
+  $("ladder-play").onclick = () => {
+    d.startLadder();
+    enterGame();
+  };
+  $("table-play").onclick = () => {
+    d.startTable(Math.floor(Number($("bet").value)), format);
+    enterGame();
+  };
+  $("bet").oninput = renderBet;
+  for (const b of document.querySelectorAll("[data-format]"))
+    b.onclick = () => {
+      format = Number(b.dataset.format);
+      renderBet();
+    };
+  for (const b of document.querySelectorAll("[data-frac]"))
+    b.onclick = () => {
+      $("bet").value = String(Math.max(1, Math.floor(d.profile.bankroll * Number(b.dataset.frac))));
+      renderBet();
+    };
+  for (const b of document.querySelectorAll("[data-open]"))
+    b.onclick = () => $(b.dataset.open).hidden = false;
+  for (const b of document.querySelectorAll("[data-close]"))
+    b.onclick = () => $(b.dataset.close).hidden = true;
+  if (d.profile.active)
+    enterGame();
+  else
+    renderHome();
+}
+for (const el of document.querySelectorAll(".wordmark"))
+  el.innerHTML = [..."$DICEY"].map((c) => `<span style="color:${COLORS[c]}">${c}</span>`).join("");
+boot();
+</script>
+</body>
+</html>
