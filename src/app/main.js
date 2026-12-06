@@ -14,6 +14,7 @@ import {
   WIN_MULT,
   FIRST_WIN_BONUS,
   LOSS_REFUND,
+  START_BANKROLL,
 } from '../engine/index.ts';
 import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
@@ -215,24 +216,37 @@ function betFromSlider(pos, br) {
   const unit = Math.max(1, 10 ** (Math.floor(Math.log10(Math.max(br, 1))) - 2));
   return Math.min(br, Math.round((br * pos) / 1000 / unit) * unit);
 }
+const shortMoney = (n) => {
+  const a = Math.abs(n);
+  const v = a >= 1e6 ? +(a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + 'M' : a >= 1e3 ? +(a / 1e3).toFixed(a >= 1e4 ? 0 : 1) + 'K' : String(Math.round(a));
+  return (n < 0 ? '−$' : '$') + v;
+};
+function drawChart(series) {
+  const W = 340, H = 200, top = 22;
+  const lo = Math.min(...series), hi = Math.max(...series);
+  const span = hi - lo || 1;
+  const xy = series.map((v, i) => [series.length < 2 ? W : (W * i) / (series.length - 1), top + (H - top) * (1 - (v - lo) / span)]);
+  if (series.length < 2) xy.unshift([0, xy[0][1]]);
+  const line = xy.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ');
+  $('chart-svg').innerHTML =
+    `<path d="${line} L${W} ${H} L0 ${H} Z" fill="#FFE98A" opacity=".5"/>` +
+    `<path d="${line}" stroke="#2A2723" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  $('chart-lo').textContent = shortMoney(series[0]);
+  $('chart-hi').textContent = shortMoney(series[series.length - 1]);
+}
 function renderStats() {
   const p = d.profile;
   const st = p.stats;
   const n = (k) => st[k] ?? 0;
   $('bank-s').textContent = money(p.bankroll);
-  $('win-rate').textContent = n('games') ? `${Math.round((n('gamesWon') / n('games')) * 100)}%` : '—';
-  $('win-sub').textContent = n('games') ? `${n('gamesWon')} of ${n('games')}` : '';
+  drawChart([START_BANKROLL, ...(p.history ?? [])]);
   const rows = [
-    [`${n('matchesWon')} / ${n('matches')}`, 'matches won'],
-    [`${Math.min(p.stage, BUY_INS.length)} / ${BUY_INS.length}`, 'ladder'],
+    [n('games') ? `${Math.round((n('gamesWon') / n('games')) * 100)}%` : '—', 'games won'],
+    [n('bestStreak'), 'best streak'],
     [pts(n('bestTurn')), 'best turn'],
-    [money(n('biggestWin')), 'biggest win'],
-    [n('bestStreak'), 'longest streak'],
-    [n('streak'), 'current streak'],
-    [n('hotDice'), 'hot dice'],
     [n('busts'), 'busts'],
-    [n('dicey'), '$DICEY rolls'],
-    [`${n('moneyWon') >= n('moneyLost') ? '+' : '−'}${money(Math.abs(n('moneyWon') - n('moneyLost')))}`, 'net winnings'],
+    [n('hotDice'), 'hot dice'],
+    [n('dicey'), '$DICEY'],
   ];
   $('stat-grid').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
   show('stats');
@@ -593,6 +607,7 @@ function wireHoldToRoll() {
 async function boot() {
   for (const b of document.querySelectorAll('.ink')) inkify(b);
   $('scene-art').innerHTML = TABLE_SCENE;
+  $('title-face').innerHTML = faceSvg(HOUSE, 64);
   for (const sv of document.querySelectorAll('.len svg'))
     sv.innerHTML = `<path d="${roughRect(78, 96, 10, 1.2)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".18"/><path d="${roughRect(78, 96, 10, 1.4)}" fill="#FFFDF7" stroke="#5A544C" stroke-width="2.2"/>`;
   drawFace(document.querySelector('#you-row .face'), '#FFE98A');
@@ -605,7 +620,9 @@ async function boot() {
     table.querySelector('canvas')?.remove();
     view = create2D(table);
   }
-  $('loading').hidden = true;
+  const title = $('loading');
+  title.classList.add('ready');
+  title.onclick = () => (title.hidden = true);
 
   wireHoldToRoll();
   $('btn-bank').onclick = onBank;

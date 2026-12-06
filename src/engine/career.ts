@@ -43,7 +43,16 @@ export interface Profile {
   stageStyles: Style[]; // fixed random style per stage
   ladder: ActiveMatch | null; // ladder match in progress (paused if you leave)
   table: ActiveMatch | null; // My Table match in progress (paused if you leave)
-  stats: Record<string, number>; // left blank for now
+  stats: Record<string, number>;
+  history?: number[]; // what you're worth after each match, for the stats chart
+}
+
+/** Bankroll plus any stake held in a paused match. */
+export function worth(p: Profile): number {
+  return p.bankroll + (p.ladder?.kind === 'ladder' ? p.ladder.buyIn : 0) + (p.table?.kind === 'table' ? p.table.bet : 0);
+}
+export function logWorth(p: Profile): void {
+  p.history = [...(p.history ?? []), worth(p)].slice(-300);
 }
 
 export class CareerError extends Error {}

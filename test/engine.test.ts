@@ -276,3 +276,12 @@ test('forfeiting a paused table match settles it as a loss', async () => {
   expect(d.profile.stats.moneyLost).toBe(750);
   expect(_forfeit(d.profile)).toBe(d.profile);
 });
+
+test('each settled match logs what you are worth', async () => {
+  const { Dicey } = await import('../src/engine/controller');
+  const { memoryStorage } = await import('../src/engine/save');
+  const d = new Dicey(memoryStorage());
+  d.startTable(1000, 1);
+  d.forfeitTable();
+  expect(d.profile.history).toEqual([10000 - 500]);
+});

@@ -7,6 +7,7 @@ import { OPPONENTS, chooseKeep, shouldBank } from './ai';
 import {
   afterGame,
   forfeitTable,
+  logWorth,
   TABLE_MULT,
   newProfile,
   startLadderMatch,
@@ -71,6 +72,7 @@ export class Dicey {
     st.moneyLost = (st.moneyLost ?? 0) + Math.floor(a.bet * TABLE_MULT[a.match.format]);
     st.streak = 0;
     after.stats = st;
+    logWorth(after);
     this.commit(after);
   }
 
@@ -129,6 +131,7 @@ export class Dicey {
         st.biggestWin = Math.max(st.biggestWin ?? 0, delta);
       } else add('moneyLost', -delta);
       after.stats = st;
+      logWorth(after);
     }
     this.commit(after);
   }

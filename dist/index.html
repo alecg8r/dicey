@@ -118,7 +118,7 @@ nav.tabs{display:flex;justify-content:space-around}
 
 <section class="screen" id="stats" hidden>
   <div class="head"><h1 style="font-size:34px">Stats</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-s">$0</b></div></div>
-  <div class="hero num"><b id="win-rate">—</b><span id="win-sub"></span></div>
+  <div id="chart"><svg id="chart-svg" viewBox="0 0 340 200" preserveAspectRatio="none" aria-hidden="true"></svg><b class="num" id="chart-lo"></b><b class="num" id="chart-hi"></b></div>
   <div id="stat-grid" class="num"></div>
   <nav class="tabs" aria-label="Main"><button class="hl" data-go="ladder">Ladder</button><button class="hl" data-go="table">My Table</button><button class="hl on" data-go="stats">Stats</button></nav>
 </section>
@@ -171,6 +171,25 @@ nav.tabs{display:flex;justify-content:space-around}
 <style>
 .veil{position:absolute;inset:0;z-index:20;background:rgba(246,241,231,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
 .veil h2{font-size:54px;line-height:1}
+#loading{background:var(--paper);gap:10px;cursor:pointer}
+.tdice{display:flex;gap:6px;margin-bottom:24px}
+.tdice i{font:700 34px 'Cabin Sketch',sans-serif;font-style:normal;width:48px;height:48px;display:grid;place-items:center;background:#FFFDF7;color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;border:2.5px solid var(--pen);border-radius:14px 10px 15px 9px/10px 15px 9px 14px;box-shadow:2px 4px 0 rgba(107,101,93,.18);transform:rotate(var(--r));animation:tumble .7s cubic-bezier(.3,1.5,.5,1) var(--d) both}
+@keyframes tumble{from{transform:translateY(-70vh) rotate(calc(var(--r) + 300deg));opacity:0}to{transform:rotate(var(--r));opacity:1}}
+.tword{font-size:76px;line-height:1;margin:0;animation:pop .4s ease-out .8s both}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+#title-face{height:66px;margin-top:40px}
+#tap{color:var(--soft);font-size:16px;margin:0;visibility:hidden}
+#loading.ready #tap{visibility:visible;animation:blink 1.6s ease-in-out infinite}
+@keyframes blink{50%{opacity:.35}}
+#stats{gap:10px}
+#chart{position:relative;height:clamp(200px,42dvh,360px);margin:6px 2px 4px}
+#chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+#chart b{position:absolute;font-size:20px}
+#chart-lo{left:0;top:0;color:var(--soft);font-size:16px!important}
+#chart-hi{right:0;top:-6px}
+#stat-grid{display:grid;grid-template-columns:repeat(3,1fr);row-gap:22px;margin:30px 0 auto;text-align:center}
+.stat b{display:block;font-size:40px;line-height:1}
+.stat span{display:block;font-family:var(--sans);font-weight:500;font-size:14px;color:var(--soft);margin-top:2px}
 .stamp{font-size:44px;padding:0 18px;border:4px solid currentColor;border-radius:10px 16px 8px 14px;transform:rotate(-6deg)}
 .fx{position:absolute;inset:0;z-index:4;pointer-events:none;display:grid;place-items:center}
 .fx svg{position:absolute;inset:0;width:100%;height:100%}
@@ -194,7 +213,7 @@ nav.tabs{display:flex;justify-content:space-around}
   <h2 id="forfeit-title">Forfeit?</h2><p class="num" id="forfeit-amt" style="font-size:34px;color:var(--bad)"></p>
   <button class="ink" id="forfeit-yes" style="min-width:200px"><span>Forfeit</span></button><button class="hl" data-close="forfeit">Keep playing</button>
 </div>
-<div class="veil" id="loading"><p class="wordmark" style="font-size:56px" aria-label="Loading $DICEY">$DICEY</p></div>
+<div class="veil" id="loading" aria-label="$DICEY"><div class="tdice" aria-hidden="true"><i style="--c:#3FA34D;--r:-14deg;--d:0s">$</i><i style="--c:#4FA8E0;--r:9deg;--d:.08s">D</i><i style="--c:#8E6BD1;--r:-6deg;--d:.16s">I</i><i style="--c:#C81E3A;--r:16deg;--d:.24s">C</i><i style="--c:#FF7A00;--r:-10deg;--d:.32s">E</i><i style="--c:#FFD400;--r:7deg;--d:.4s">Y</i></div><p class="wordmark tword" aria-hidden="true"><span style="color:#3FA34D">$</span><span style="color:#4FA8E0">D</span><span style="color:#8E6BD1">I</span><span style="color:#C81E3A">C</span><span style="color:#FF7A00">E</span><span style="color:#FFD400">Y</span></p><div id="title-face" aria-hidden="true"></div><p class="t" id="tap">tap to play</p></div>
 <div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
   <h2 id="over-title"></h2><p class="num t" id="over-score" style="font-size:18px;color:var(--soft)"></p><p class="stamp num" id="over-stamp" hidden></p>
   <button class="ink" id="over-next" style="min-width:200px"><span>Next</span></button>
@@ -490,6 +509,12 @@ var WIN_MULT = 2;
 var FIRST_WIN_BONUS = 3;
 var LOSS_REFUND = 0.5;
 var TABLE_MULT = { 1: 0.5, 3: 0.75, 5: 1 };
+function worth(p) {
+  return p.bankroll + (p.ladder?.kind === "ladder" ? p.ladder.buyIn : 0) + (p.table?.kind === "table" ? p.table.bet : 0);
+}
+function logWorth(p) {
+  p.history = [...p.history ?? [], worth(p)].slice(-300);
+}
 
 class CareerError extends Error {
 }
@@ -650,6 +675,7 @@ class Dicey {
     st.moneyLost = (st.moneyLost ?? 0) + Math.floor(a.bet * TABLE_MULT[a.match.format]);
     st.streak = 0;
     after.stats = st;
+    logWorth(after);
     this.commit(after);
   }
   playerRoll() {
@@ -704,6 +730,7 @@ class Dicey {
       } else
         add("moneyLost", -delta);
       after.stats = st;
+      logWorth(after);
     }
     this.commit(after);
   }
@@ -1443,24 +1470,36 @@ function betFromSlider(pos, br) {
   const unit = Math.max(1, 10 ** (Math.floor(Math.log10(Math.max(br, 1))) - 2));
   return Math.min(br, Math.round(br * pos / 1000 / unit) * unit);
 }
+var shortMoney = (n) => {
+  const a = Math.abs(n);
+  const v = a >= 1e6 ? +(a / 1e6).toFixed(a >= 1e7 ? 0 : 1) + "M" : a >= 1000 ? +(a / 1000).toFixed(a >= 1e4 ? 0 : 1) + "K" : String(Math.round(a));
+  return (n < 0 ? "−$" : "$") + v;
+};
+function drawChart(series) {
+  const W = 340, H = 200, top = 22;
+  const lo = Math.min(...series), hi = Math.max(...series);
+  const span = hi - lo || 1;
+  const xy = series.map((v, i) => [series.length < 2 ? W : W * i / (series.length - 1), top + (H - top) * (1 - (v - lo) / span)]);
+  if (series.length < 2)
+    xy.unshift([0, xy[0][1]]);
+  const line = xy.map(([x, y], i) => (i ? "L" : "M") + x.toFixed(1) + " " + y.toFixed(1)).join(" ");
+  $("chart-svg").innerHTML = `<path d="${line} L${W} ${H} L0 ${H} Z" fill="#FFE98A" opacity=".5"/><path d="${line}" stroke="#2A2723" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
+  $("chart-lo").textContent = shortMoney(series[0]);
+  $("chart-hi").textContent = shortMoney(series[series.length - 1]);
+}
 function renderStats() {
   const p = d.profile;
   const st = p.stats;
   const n = (k) => st[k] ?? 0;
   $("bank-s").textContent = money(p.bankroll);
-  $("win-rate").textContent = n("games") ? `${Math.round(n("gamesWon") / n("games") * 100)}%` : "—";
-  $("win-sub").textContent = n("games") ? `${n("gamesWon")} of ${n("games")}` : "";
+  drawChart([START_BANKROLL, ...p.history ?? []]);
   const rows = [
-    [`${n("matchesWon")} / ${n("matches")}`, "matches won"],
-    [`${Math.min(p.stage, BUY_INS.length)} / ${BUY_INS.length}`, "ladder"],
+    [n("games") ? `${Math.round(n("gamesWon") / n("games") * 100)}%` : "—", "games won"],
+    [n("bestStreak"), "best streak"],
     [pts(n("bestTurn")), "best turn"],
-    [money(n("biggestWin")), "biggest win"],
-    [n("bestStreak"), "longest streak"],
-    [n("streak"), "current streak"],
-    [n("hotDice"), "hot dice"],
     [n("busts"), "busts"],
-    [n("dicey"), "$DICEY rolls"],
-    [`${n("moneyWon") >= n("moneyLost") ? "+" : "−"}${money(Math.abs(n("moneyWon") - n("moneyLost")))}`, "net winnings"]
+    [n("hotDice"), "hot dice"],
+    [n("dicey"), "$DICEY"]
   ];
   $("stat-grid").innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join("");
   show("stats");
@@ -1825,6 +1864,7 @@ async function boot() {
   for (const b of document.querySelectorAll(".ink"))
     inkify(b);
   $("scene-art").innerHTML = TABLE_SCENE;
+  $("title-face").innerHTML = faceSvg(HOUSE, 64);
   for (const sv of document.querySelectorAll(".len svg"))
     sv.innerHTML = `<path d="${roughRect(78, 96, 10, 1.2)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".18"/><path d="${roughRect(78, 96, 10, 1.4)}" fill="#FFFDF7" stroke="#5A544C" stroke-width="2.2"/>`;
   drawFace(document.querySelector("#you-row .face"), "#FFE98A");
@@ -1837,7 +1877,9 @@ async function boot() {
     table.querySelector("canvas")?.remove();
     view = create2D(table);
   }
-  $("loading").hidden = true;
+  const title = $("loading");
+  title.classList.add("ready");
+  title.onclick = () => title.hidden = true;
   wireHoldToRoll();
   $("btn-bank").onclick = onBank;
   $("btn-all").onclick = onTakeAll;
