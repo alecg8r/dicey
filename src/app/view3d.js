@@ -282,7 +282,9 @@ export async function create3D(table, imp) {
         d.shadow.scale.setScalar(d.pivot.scale.x * (1 + h * 0.08));
       }
     }
-    const b = Math.floor(now / 190) % 3;
+    // Pencil "boil" only while dice move; at rest the lines hold still.
+    const moving = !!play || pool.some((d) => d.tween);
+    const b = moving ? Math.floor(now / 190) % 3 : 0;
     if (b !== boil) {
       boil = b;
       for (const d of pool) d.hull.geometry = hulls[(b + pool.indexOf(d)) % 3];
