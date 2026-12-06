@@ -26,7 +26,7 @@ function career(seed: number, me: Style, cap = 800) {
   let games = 0;
   while (d.profile.stage < BUY_INS.length && games < cap) {
     const p = d.profile;
-    if (!p.active) {
+    if (!p.ladder && !p.table) {
       if (p.bankroll <= 0) return { done: false, games, broke: true };
       if (p.bankroll >= BUY_INS[p.stage]) d.startLadder();
       else d.startTable(Math.max(1, Math.floor(p.bankroll * 0.25)), 5);

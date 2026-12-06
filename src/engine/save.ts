@@ -9,7 +9,7 @@ export interface Storage {
   set(key: string, value: string): void;
 }
 
-const KEY = 'dicey.save';
+const KEY = 'dicey.save.v2'; // new key: earlier test progress is cleared
 
 export function save(store: Storage, p: Profile): void {
   store.set(KEY, JSON.stringify(p));
@@ -23,10 +23,10 @@ export function load(store: Storage): Profile | null {
 }
 
 /** Upgrades old saves so progress survives app updates. */
-function migrate(p: Profile): Profile {
+function migrate(p: Profile): Profile | null {
   if (p.version === SAVE_VERSION) return p;
-  // Future versions add steps here, oldest first.
-  return { ...p, version: SAVE_VERSION };
+  // Future versions add upgrade steps here, oldest first.
+  return null;
 }
 
 export function memoryStorage(): Storage {

@@ -3,15 +3,17 @@
 // Ladder: 8 stages, best of 3. Pay the buy-in up front.
 //   Win  -> buy-in back + 2x buy-in + 3x first-win bonus, move to next stage.
 //   Lose -> half the buy-in back; rechallenge when ready.
-// My Table: any bet up to the whole bankroll; 1 game / best of 3 / best of 5.
-//   Win or lose 50% / 75% / 100% of the bet.
+// My Table: any bet up to the whole bankroll, held until the match ends;
+//   1 game / best of 3 / best of 5 win or lose 50% / 75% / 100% of the bet.
+// The ladder and My Table each keep their own match in progress, so either
+// can be left mid-game and resumed while the other is played. One bankroll.
 // Seat 0 is always the player, seat 1 the CPU.
 
 import { type Rng } from './dice';
 import { randomStyle, type Style } from './ai';
 import { newGame, type GameState, type Seat } from './game';
 
-export const SAVE_VERSION = 1;
+export const SAVE_VERSION = 2;
 export const START_BANKROLL = 10_000;
 export const BUY_INS = [1_000, 5_000, 20_000, 75_000, 250_000, 1_000_000, 3_000_000, 10_000_000];
 export const WIN_MULT = 2;
@@ -29,6 +31,7 @@ export interface Match {
   winner: Seat | null;
 }
 
+export type Mode = 'ladder' | 'table';
 export type ActiveMatch =
   | { kind: 'ladder'; stage: number; buyIn: number; match: Match }
   | { kind: 'table'; bet: number; match: Match };
@@ -38,7 +41,8 @@ export interface Profile {
   bankroll: number;
   stage: number; // next ladder stage to beat, 0..7; 8 = ladder done
   stageStyles: Style[]; // fixed random style per stage
-  active: ActiveMatch | null; // a match in progress (paused if the app closes)
+  ladder: ActiveMatch | null; // ladder match in progress (paused if you leave)
+  table: ActiveMatch | null; // My Table match in progress (paused if you leave)
   stats: Record<string, number>; // left blank for now
 }
 
@@ -50,7 +54,8 @@ export function newProfile(rng: Rng): Profile {
     bankroll: START_BANKROLL,
     stage: 0,
     stageStyles: BUY_INS.map(() => randomStyle(rng)),
-    active: null,
+    ladder: null,
+    table: null,
     stats: {},
   };
 }
@@ -60,21 +65,22 @@ function newMatch(format: Format, style: Style, rng: Rng): Match {
 }
 
 export function startLadderMatch(p: Profile, rng: Rng): Profile {
-  if (p.active) throw new CareerError('a match is already in progress');
+  if (p.ladder) throw new CareerError('a ladder match is already in progress');
   if (p.stage >= BUY_INS.length) throw new CareerError('ladder complete');
   const buyIn = BUY_INS[p.stage];
   if (p.bankroll < buyIn) throw new CareerError('not enough for the buy-in');
   const s = structuredClone(p);
   s.bankroll -= buyIn;
-  s.active = { kind: 'ladder', stage: p.stage, buyIn, match: newMatch(3, p.stageStyles[p.stage], rng) };
+  s.ladder = { kind: 'ladder', stage: p.stage, buyIn, match: newMatch(3, p.stageStyles[p.stage], rng) };
   return s;
 }
 
 export function startTableMatch(p: Profile, bet: number, format: Format, rng: Rng): Profile {
-  if (p.active) throw new CareerError('a match is already in progress');
+  if (p.table) throw new CareerError('a table match is already in progress');
   if (!Number.isInteger(bet) || bet <= 0 || bet > p.bankroll) throw new CareerError('bet must be 1 to your bankroll');
   const s = structuredClone(p);
-  s.active = { kind: 'table', bet, match: newMatch(format, randomStyle(rng, { beatable: true }), rng) };
+  s.bankroll -= bet; // held until the match ends
+  s.table = { kind: 'table', bet, match: newMatch(format, randomStyle(rng, { beatable: true }), rng) };
   return s;
 }
 
@@ -82,10 +88,11 @@ export function startTableMatch(p: Profile, bet: number, format: Format, rng: Rn
  * Call after each finished game. Starts the next game of the match, or
  * settles the match and pays out.
  */
-export function afterGame(p: Profile, rng: Rng): Profile {
-  if (!p.active || p.active.match.game.phase !== 'over') return p;
+export function afterGame(p: Profile, mode: Mode, rng: Rng): Profile {
+  const cur = p[mode];
+  if (!cur || cur.match.game.phase !== 'over') return p;
   const s = structuredClone(p);
-  const a = s.active!;
+  const a = s[mode]!;
   const m = a.match;
   const w = m.game.winner!;
   m.wins[w]++;
@@ -108,8 +115,8 @@ export function afterGame(p: Profile, rng: Rng): Profile {
     }
   } else {
     const delta = Math.floor(a.bet * TABLE_MULT[m.format]);
-    s.bankroll = Math.max(0, s.bankroll + (won ? delta : -delta));
+    s.bankroll += a.bet + (won ? delta : -delta);
   }
-  s.active = null;
+  s[mode] = null;
   return s;
 }

@@ -428,7 +428,7 @@ function shouldBank(g, style, rng) {
   return bankIt;
 }
 // src/engine/career.ts
-var SAVE_VERSION = 1;
+var SAVE_VERSION = 2;
 var START_BANKROLL = 1e4;
 var BUY_INS = [1000, 5000, 20000, 75000, 250000, 1e6, 3000000, 1e7];
 var WIN_MULT = 2;
@@ -444,7 +444,8 @@ function newProfile(rng) {
     bankroll: START_BANKROLL,
     stage: 0,
     stageStyles: BUY_INS.map(() => randomStyle(rng)),
-    active: null,
+    ladder: null,
+    table: null,
     stats: {}
   };
 }
@@ -452,8 +453,8 @@ function newMatch(format, style, rng) {
   return { format, wins: [0, 0], gamesPlayed: 0, game: newGame(rng.int(2)), cpuStyle: style, winner: null };
 }
 function startLadderMatch(p, rng) {
-  if (p.active)
-    throw new CareerError("a match is already in progress");
+  if (p.ladder)
+    throw new CareerError("a ladder match is already in progress");
   if (p.stage >= BUY_INS.length)
     throw new CareerError("ladder complete");
   const buyIn = BUY_INS[p.stage];
@@ -461,23 +462,25 @@ function startLadderMatch(p, rng) {
     throw new CareerError("not enough for the buy-in");
   const s = structuredClone(p);
   s.bankroll -= buyIn;
-  s.active = { kind: "ladder", stage: p.stage, buyIn, match: newMatch(3, p.stageStyles[p.stage], rng) };
+  s.ladder = { kind: "ladder", stage: p.stage, buyIn, match: newMatch(3, p.stageStyles[p.stage], rng) };
   return s;
 }
 function startTableMatch(p, bet, format, rng) {
-  if (p.active)
-    throw new CareerError("a match is already in progress");
+  if (p.table)
+    throw new CareerError("a table match is already in progress");
   if (!Number.isInteger(bet) || bet <= 0 || bet > p.bankroll)
     throw new CareerError("bet must be 1 to your bankroll");
   const s = structuredClone(p);
-  s.active = { kind: "table", bet, match: newMatch(format, randomStyle(rng, { beatable: true }), rng) };
+  s.bankroll -= bet;
+  s.table = { kind: "table", bet, match: newMatch(format, randomStyle(rng, { beatable: true }), rng) };
   return s;
 }
-function afterGame(p, rng) {
-  if (!p.active || p.active.match.game.phase !== "over")
+function afterGame(p, mode, rng) {
+  const cur = p[mode];
+  if (!cur || cur.match.game.phase !== "over")
     return p;
   const s = structuredClone(p);
-  const a = s.active;
+  const a = s[mode];
   const m = a.match;
   const w = m.game.winner;
   m.wins[w]++;
@@ -501,13 +504,13 @@ function afterGame(p, rng) {
     }
   } else {
     const delta = Math.floor(a.bet * TABLE_MULT[m.format]);
-    s.bankroll = Math.max(0, s.bankroll + (won ? delta : -delta));
+    s.bankroll += a.bet + (won ? delta : -delta);
   }
-  s.active = null;
+  s[mode] = null;
   return s;
 }
 // src/engine/save.ts
-var KEY = "dicey.save";
+var KEY = "dicey.save.v2";
 function save(store, p) {
   store.set(KEY, JSON.stringify(p));
 }
@@ -521,7 +524,7 @@ function load(store) {
 function migrate(p) {
   if (p.version === SAVE_VERSION)
     return p;
-  return { ...p, version: SAVE_VERSION };
+  return null;
 }
 function browserStorage() {
   return {
@@ -544,23 +547,32 @@ class Dicey {
   store;
   rng;
   profile;
+  mode = "ladder";
   constructor(store, rng = cryptoRng) {
     this.store = store;
     this.rng = rng;
     this.profile = load(store) ?? newProfile(rng);
     this.commit(this.profile);
   }
+  get active() {
+    return this.profile[this.mode];
+  }
   get game() {
-    return this.profile.active?.match.game ?? null;
+    return this.active?.match.game ?? null;
   }
   get isPlayerTurn() {
     const g = this.game;
     return !!g && g.phase !== "over" && g.current === 0;
   }
+  setMode(mode) {
+    this.mode = mode;
+  }
   startLadder() {
+    this.mode = "ladder";
     this.commit(startLadderMatch(this.profile, this.rng));
   }
   startTable(bet, format) {
+    this.mode = "table";
     this.commit(startTableMatch(this.profile, bet, format, this.rng));
   }
   playerRoll() {
@@ -579,7 +591,7 @@ class Dicey {
     const g = this.game;
     if (!g || g.phase === "over" || g.current !== 1)
       return { t: "none" };
-    const style = this.profile.active.match.cpuStyle;
+    const style = this.active.match.cpuStyle;
     if (g.phase === "roll") {
       this.setGame(roll(g, this.rng));
       return { t: "roll" };
@@ -597,11 +609,11 @@ class Dicey {
     return { t: "roll" };
   }
   continueAfterGame() {
-    this.commit(afterGame(this.profile, this.rng));
+    this.commit(afterGame(this.profile, this.mode, this.rng));
   }
   setGame(g) {
-    const a = this.profile.active;
-    this.commit({ ...this.profile, active: { ...a, match: { ...a.match, game: g } } });
+    const a = this.active;
+    this.commit({ ...this.profile, [this.mode]: { ...a, match: { ...a.match, game: g } } });
   }
   commit(p) {
     this.profile = p;
@@ -1120,7 +1132,7 @@ function trayFaces(g) {
   }
   return out;
 }
-var cpuName = () => d.profile.active?.kind === "ladder" ? `Stage ${d.profile.active.stage + 1}` : "The House";
+var cpuName = () => d.active?.kind === "ladder" ? `Stage ${d.active.stage + 1}` : "The House";
 function show(id) {
   for (const s of document.querySelectorAll(".screen"))
     s.hidden = s.id !== id;
@@ -1158,7 +1170,11 @@ function renderLadder() {
   const buy = BUY_INS[p.stage];
   $("next-label").textContent = done ? "Done" : `Stage ${p.stage + 1} · ${short(buy)}`;
   $("next-label").style.color = !done && p.bankroll < buy ? "var(--bad)" : "";
-  $("ladder-play").disabled = done || p.bankroll < buy;
+  const paused = !!p.ladder;
+  $("ladder-play").disabled = !paused && (done || p.bankroll < buy);
+  $("ladder-play").querySelector("span").textContent = paused ? "Resume" : "Play";
+  if (paused)
+    $("next-label").style.color = "";
   show("ladder");
 }
 function renderTable() {
@@ -1171,7 +1187,9 @@ function renderTable() {
   $("lose-amt").textContent = "−" + money(swing);
   for (const b of document.querySelectorAll("[data-format]"))
     b.classList.toggle("on", Number(b.dataset.format) === format);
-  $("table-play").disabled = bet < 1;
+  const paused = !!p.table;
+  $("table-play").disabled = !paused && bet < 1;
+  $("table-play").querySelector("span").textContent = paused ? `Resume · ${money(p.table.bet)}` : "Play";
   show("table");
 }
 var selPoints = () => {
@@ -1182,7 +1200,7 @@ var selPoints = () => {
 };
 function renderHud() {
   const g = d.game;
-  const a = d.profile.active;
+  const a = d.active;
   if (!g || !a)
     return;
   const m = a.match;
@@ -1413,7 +1431,7 @@ function afterTurn() {
 }
 function gameOver() {
   const g = d.game;
-  const a = d.profile.active;
+  const a = d.active;
   const m = a.match;
   const won = g.winner === 0;
   const wins = [m.wins[0] + (won ? 1 : 0), m.wins[1] + (won ? 0 : 1)];
@@ -1434,12 +1452,11 @@ function gameOver() {
 }
 function onOverNext() {
   $("over").hidden = true;
-  const kind = d.profile.active?.kind;
   d.continueAfterGame();
   view.clearAll();
-  if (d.profile.active)
+  if (d.active)
     enterGame();
-  else if (kind === "table")
+  else if (d.mode === "table")
     renderTable();
   else
     renderLadder();
@@ -1509,14 +1526,21 @@ async function boot() {
   $("btn-bank").onclick = onBank;
   $("btn-all").onclick = onTakeAll;
   $("over-next").onclick = onOverNext;
-  $("btn-back").onclick = () => d.profile.active?.kind === "table" ? renderTable() : renderLadder();
+  $("btn-back").onclick = () => {
+    if (busy)
+      return;
+    view.clearAll();
+    d.mode === "table" ? renderTable() : renderLadder();
+  };
   $("ladder-play").onclick = () => {
-    if (!d.profile.active)
+    d.setMode("ladder");
+    if (!d.active)
       d.startLadder();
     enterGame();
   };
   $("table-play").onclick = () => {
-    if (!d.profile.active)
+    d.setMode("table");
+    if (!d.active)
       d.startTable(bet, format);
     enterGame();
   };
@@ -1542,10 +1566,7 @@ async function boot() {
     b.onclick = () => $(b.dataset.open).hidden = false;
   for (const b of document.querySelectorAll("[data-close]"))
     b.onclick = () => $(b.dataset.close).hidden = true;
-  if (d.profile.active)
-    enterGame();
-  else
-    renderLadder();
+  renderLadder();
 }
 for (const el of document.querySelectorAll(".wordmark"))
   el.innerHTML = [..."$DICEY"].map((c) => `<span style="color:${COLORS[c]}">${c}</span>`).join("");

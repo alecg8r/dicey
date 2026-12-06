@@ -94,7 +94,7 @@ function trayFaces(g) {
   }
   return out;
 }
-const cpuName = () => (d.profile.active?.kind === 'ladder' ? `Stage ${d.profile.active.stage + 1}` : 'The House');
+const cpuName = () => (d.active?.kind === 'ladder' ? `Stage ${d.active.stage + 1}` : 'The House');
 
 // ---------- screens ----------
 function show(id) {
@@ -128,7 +128,10 @@ function renderLadder() {
   const buy = BUY_INS[p.stage];
   $('next-label').textContent = done ? 'Done' : `Stage ${p.stage + 1} · ${short(buy)}`;
   $('next-label').style.color = !done && p.bankroll < buy ? 'var(--bad)' : '';
-  $('ladder-play').disabled = done || p.bankroll < buy;
+  const paused = !!p.ladder;
+  $('ladder-play').disabled = !paused && (done || p.bankroll < buy);
+  $('ladder-play').querySelector('span').textContent = paused ? 'Resume' : 'Play';
+  if (paused) $('next-label').style.color = '';
   show('ladder');
 }
 
@@ -141,7 +144,9 @@ function renderTable() {
   $('win-amt').textContent = '+' + money(swing);
   $('lose-amt').textContent = '−' + money(swing);
   for (const b of document.querySelectorAll('[data-format]')) b.classList.toggle('on', Number(b.dataset.format) === format);
-  $('table-play').disabled = bet < 1;
+  const paused = !!p.table;
+  $('table-play').disabled = !paused && bet < 1;
+  $('table-play').querySelector('span').textContent = paused ? `Resume · ${money(p.table.bet)}` : 'Play';
   show('table');
 }
 
@@ -153,7 +158,7 @@ const selPoints = () => {
 
 function renderHud() {
   const g = d.game;
-  const a = d.profile.active;
+  const a = d.active;
   if (!g || !a) return;
   const m = a.match;
   $('cpu-name').textContent = cpuName();
@@ -383,7 +388,7 @@ function afterTurn() {
 // ---------- end of game / match ----------
 function gameOver() {
   const g = d.game;
-  const a = d.profile.active;
+  const a = d.active;
   const m = a.match;
   const won = g.winner === 0;
   const wins = [m.wins[0] + (won ? 1 : 0), m.wins[1] + (won ? 0 : 1)];
@@ -410,11 +415,10 @@ function gameOver() {
 
 function onOverNext() {
   $('over').hidden = true;
-  const kind = d.profile.active?.kind;
   d.continueAfterGame();
   view.clearAll();
-  if (d.profile.active) enterGame();
-  else if (kind === 'table') renderTable();
+  if (d.active) enterGame();
+  else if (d.mode === 'table') renderTable();
   else renderLadder();
 }
 
@@ -477,13 +481,19 @@ async function boot() {
   $('btn-bank').onclick = onBank;
   $('btn-all').onclick = onTakeAll;
   $('over-next').onclick = onOverNext;
-  $('btn-back').onclick = () => (d.profile.active?.kind === 'table' ? renderTable() : renderLadder());
+  $('btn-back').onclick = () => {
+    if (busy) return;
+    view.clearAll();
+    d.mode === 'table' ? renderTable() : renderLadder();
+  };
   $('ladder-play').onclick = () => {
-    if (!d.profile.active) d.startLadder();
+    d.setMode('ladder');
+    if (!d.active) d.startLadder();
     enterGame();
   };
   $('table-play').onclick = () => {
-    if (!d.profile.active) d.startTable(bet, format);
+    d.setMode('table');
+    if (!d.active) d.startTable(bet, format);
     enterGame();
   };
   for (const b of document.querySelectorAll('[data-go]'))
@@ -507,8 +517,7 @@ async function boot() {
   for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => ($(b.dataset.open).hidden = false);
   for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => ($(b.dataset.close).hidden = true);
 
-  if (d.profile.active) enterGame();
-  else renderLadder();
+  renderLadder();
 }
 
 for (const el of document.querySelectorAll('.wordmark'))

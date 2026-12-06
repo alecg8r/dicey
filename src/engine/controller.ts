@@ -10,6 +10,8 @@ import {
   startLadderMatch,
   startTableMatch,
   type Format,
+  type Mode,
+  type ActiveMatch,
   type Profile,
 } from './career';
 import { load, save, type Storage } from './save';
@@ -18,6 +20,8 @@ export type CpuAction = { t: 'roll' } | { t: 'keep'; indices: number[] } | { t: 
 
 export class Dicey {
   profile: Profile;
+  /** Which mode's match the game screen is showing. */
+  mode: Mode = 'ladder';
 
   constructor(
     private store: Storage,
@@ -27,8 +31,12 @@ export class Dicey {
     this.commit(this.profile);
   }
 
+  get active(): ActiveMatch | null {
+    return this.profile[this.mode];
+  }
+
   get game(): GameState | null {
-    return this.profile.active?.match.game ?? null;
+    return this.active?.match.game ?? null;
   }
 
   get isPlayerTurn(): boolean {
@@ -37,10 +45,16 @@ export class Dicey {
   }
 
   // ---- menus ----
+  /** Open a mode: resumes its paused match if there is one. */
+  setMode(mode: Mode): void {
+    this.mode = mode;
+  }
   startLadder(): void {
+    this.mode = 'ladder';
     this.commit(startLadderMatch(this.profile, this.rng));
   }
   startTable(bet: number, format: Format): void {
+    this.mode = 'table';
     this.commit(startTableMatch(this.profile, bet, format, this.rng));
   }
 
@@ -62,7 +76,7 @@ export class Dicey {
   cpuStep(): CpuAction {
     const g = this.game;
     if (!g || g.phase === 'over' || g.current !== 1) return { t: 'none' };
-    const style = this.profile.active!.match.cpuStyle;
+    const style = this.active!.match.cpuStyle;
     if (g.phase === 'roll') {
       this.setGame(roll(g, this.rng));
       return { t: 'roll' };
@@ -82,12 +96,12 @@ export class Dicey {
 
   /** Call when the game-over screen is dismissed: next game or payout. */
   continueAfterGame(): void {
-    this.commit(afterGame(this.profile, this.rng));
+    this.commit(afterGame(this.profile, this.mode, this.rng));
   }
 
   private setGame(g: GameState): void {
-    const a = this.profile.active!;
-    this.commit({ ...this.profile, active: { ...a, match: { ...a.match, game: g } } });
+    const a = this.active!;
+    this.commit({ ...this.profile, [this.mode]: { ...a, match: { ...a.match, game: g } } });
   }
 
   private commit(p: Profile): void {

@@ -170,10 +170,10 @@ describe('career', () => {
     let p = startLadderMatch(newProfile(rng), rng);
     expect(p.bankroll).toBe(9_000);
     for (let i = 0; i < 2; i++) {
-      p.active!.match.game = { ...p.active!.match.game, phase: 'over', winner: 0 };
-      p = afterGame(p, rng);
+      p.ladder!.match.game = { ...p.ladder!.match.game, phase: 'over', winner: 0 };
+      p = afterGame(p, 'ladder', rng);
     }
-    expect(p.active).toBeNull();
+    expect(p.ladder).toBeNull();
     expect(p.bankroll).toBe(9_000 + 6 * 1_000);
     expect(p.stage).toBe(1);
   });
@@ -182,8 +182,8 @@ describe('career', () => {
     const rng = seededRng(2);
     let p = startLadderMatch(newProfile(rng), rng);
     for (let i = 0; i < 2; i++) {
-      p.active!.match.game = { ...p.active!.match.game, phase: 'over', winner: 1 };
-      p = afterGame(p, rng);
+      p.ladder!.match.game = { ...p.ladder!.match.game, phase: 'over', winner: 1 };
+      p = afterGame(p, 'ladder', rng);
     }
     expect(p.bankroll).toBe(9_500);
     expect(p.stage).toBe(0);
@@ -201,8 +201,8 @@ describe('career', () => {
       let p = startTableMatch(newProfile(rng), 10_000, format, rng);
       const need = (format + 1) / 2;
       for (let i = 0; i < need; i++) {
-        p.active!.match.game = { ...p.active!.match.game, phase: 'over', winner: 0 };
-        p = afterGame(p, rng);
+        p.table!.match.game = { ...p.table!.match.game, phase: 'over', winner: 0 };
+        p = afterGame(p, 'table', rng);
       }
       expect(p.bankroll).toBe(10_000 + 10_000 * mult);
     }
@@ -212,8 +212,8 @@ describe('career', () => {
     const rng = seededRng(9);
     let p = startTableMatch(newProfile(rng), 10_000, 5, rng);
     for (let i = 0; i < 3; i++) {
-      p.active!.match.game = { ...p.active!.match.game, phase: 'over', winner: 1 };
-      p = afterGame(p, rng);
+      p.table!.match.game = { ...p.table!.match.game, phase: 'over', winner: 1 };
+      p = afterGame(p, 'table', rng);
     }
     expect(p.bankroll).toBe(0);
   });
@@ -222,6 +222,24 @@ describe('career', () => {
     const p = newProfile(seededRng(5));
     expect(p.stageStyles.length).toBe(BUY_INS.length);
     expect(new Set(p.stageStyles.map((s) => s.risk)).size).toBe(BUY_INS.length);
+  });
+});
+
+describe('two modes', () => {
+  test('ladder and My Table keep separate paused matches', () => {
+    const store = memoryStorage();
+    const rng = seededRng(11);
+    const a = new Dicey(store, rng);
+    a.startLadder();
+    const ladderGame = JSON.stringify(a.game);
+    a.startTable(2_000, 3);
+    expect(a.mode).toBe('table');
+    expect(a.profile.bankroll).toBe(10_000 - 1_000 - 2_000);
+    a.setMode('ladder');
+    expect(JSON.stringify(a.game)).toBe(ladderGame);
+    const b = new Dicey(store, rng);
+    expect(b.profile.ladder).not.toBeNull();
+    expect(b.profile.table).not.toBeNull();
   });
 });
 
