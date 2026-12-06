@@ -198,7 +198,7 @@ function renderStats() {
   const n = (k) => st[k] ?? 0;
   $('bank-s').textContent = money(p.bankroll);
   $('win-rate').textContent = n('games') ? `${Math.round((n('gamesWon') / n('games')) * 100)}%` : '—';
-  $('win-sub').innerHTML = `win rate<br>${n('gamesWon')} of ${n('games')} games`;
+  $('win-sub').textContent = n('games') ? `${n('gamesWon')} of ${n('games')}` : '';
   const rows = [
     [`${n('matchesWon')} / ${n('matches')}`, 'matches won'],
     [`${Math.min(p.stage, BUY_INS.length)} / ${BUY_INS.length}`, 'ladder'],
@@ -229,7 +229,7 @@ function renderTable() {
   for (const b of document.querySelectorAll('[data-format]')) b.classList.toggle('on', Number(b.dataset.format) === format);
   const paused = !!p.table;
   $('table-play').disabled = !paused && bet < 1;
-  $('table-play').querySelector('span').textContent = paused ? `Resume · ${money(p.table.bet)}` : 'Play';
+  $('table-play').querySelector('span').textContent = paused ? 'Resume' : 'Play';
   show('table');
 }
 
@@ -266,7 +266,7 @@ function renderHud() {
   drawBar($('cpu-bar'), g.scores[1], g.current === 1 ? g.turnPoints : 0);
   drawBar($('you-bar'), g.scores[0], g.current === 0 ? g.turnPoints + sp : 0);
   $('last').hidden = g.finalTurnBy === null || g.phase === 'over';
-  if (g.finalTurnBy !== null) $('last').textContent = `Last turn · beat ${pts(g.scores[g.finalTurnBy])}`;
+  if (g.finalTurnBy !== null) $('last').textContent = `Beat ${pts(g.scores[g.finalTurnBy])}`;
   renderButtons();
 }
 

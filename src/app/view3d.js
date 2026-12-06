@@ -48,6 +48,7 @@ export async function create3D(table, imp) {
   sun.position.set(-3, 10, 4);
   scene.add(sun);
   const camera = new THREE.PerspectiveCamera(40, 1, 0.1, 100);
+  const camBase = new THREE.Vector3();
 
   function resize() {
     const w = table.clientWidth || 300;
@@ -58,6 +59,7 @@ export async function create3D(table, imp) {
     const d = Math.max((D + 0.5) / t, (W + 0.45) / (t * camera.aspect));
     camera.position.set(0, d, d * 0.22);
     camera.lookAt(0, 0, 0);
+    camBase.copy(camera.position);
     camera.updateProjectionMatrix();
   }
   resize();
@@ -147,7 +149,7 @@ export async function create3D(table, imp) {
     shadow.rotation.x = -Math.PI / 2;
     pivot.visible = shadow.visible = false;
     scene.add(pivot, shadow);
-    return { pivot, mesh, hull, hullMat, shadow, face: '$', tween: null };
+    return { pivot, mesh, hull, hullMat, shadow, face: '$', tween: null, sel: false, lift: 0 };
   }
   const pool = Array.from({ length: 6 }, makeDie);
   let roll = []; // dice of the current throw, by roll index (null once kept)
@@ -159,6 +161,7 @@ export async function create3D(table, imp) {
     setSel(d, false);
   };
   function setSel(d, on) {
+    d.sel = on;
     d.hullMat.color.set(on ? COLORS[d.face] : PEN);
     d.hull.scale.setScalar(on ? 1.09 : 1);
   }
@@ -170,66 +173,76 @@ export async function create3D(table, imp) {
 
   function simulate(n, from) {
     const dir = from === 'cpu' ? 1 : -1;
-    const z0 = from === 'cpu' ? FAR + 0.9 : D - 0.9;
+    const z0 = from === 'cpu' ? FAR + 0.6 : D - 0.6;
     let best = null;
     for (let attempt = 0; attempt < 10; attempt++) {
-      const world = new RAPIER.World({ x: 0, y: -45, z: 0 });
+      const world = new RAPIER.World({ x: 0, y: -42, z: 0 });
       const fixed = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-      const wall = (hx, hy, hz, x, y, z) =>
+      const wall = (hx, hy, hz, x, y, z, bounce) =>
         world.createCollider(
-          RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.7).setRestitution(0.35),
+          RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setFriction(0.6).setRestitution(bounce),
           fixed,
         );
-      wall(20, 0.5, 20, 0, -0.5, 0);
-      wall(0.5, 12, D + 2, W + 0.5, 12, 0);
-      wall(0.5, 12, D + 2, -W - 0.5, 12, 0);
-      wall(W + 2, 12, 0.5, 0, 12, D + 0.5);
-      wall(W + 2, 12, 0.5, 0, 12, FAR - 0.5);
+      wall(20, 0.5, 20, 0, -0.5, 0, 0.28); // felt-ish table: a little bounce, not much
+      wall(0.5, 12, D + 2, W + 0.5, 12, 0, 0.45); // rails kick back harder
+      wall(0.5, 12, D + 2, -W - 0.5, 12, 0, 0.45);
+      wall(W + 2, 12, 0.5, 0, 12, D + 0.5, 0.45);
+      wall(W + 2, 12, 0.5, 0, 12, FAR - 0.5, 0.45);
       const bodies = [];
+      const spread = Math.min(1.05, (2 * W - 1.4) / Math.max(1, n - 1));
       for (let i = 0; i < n; i++) {
         q.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
+        const speed = rnd(10, 14);
         const body = world.createRigidBody(
           RAPIER.RigidBodyDesc.dynamic()
-            .setTranslation((i - (n - 1) / 2) * 1.02 + rnd(-0.1, 0.1), 1.3 + (i % 2) * 1.25 + rnd(0, 0.5), z0 + rnd(-0.3, 0.3))
+            .setTranslation((i - (n - 1) / 2) * spread + rnd(-0.12, 0.12), 0.9 + rnd(0, 0.6) + (i % 2) * 0.5, z0 + rnd(-0.25, 0.25))
             .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
-            .setLinvel(rnd(-2.5, 2.5), rnd(0, 2.5), dir * rnd(9, 15))
-            .setAngvel({ x: rnd(-18, 18), y: rnd(-18, 18), z: rnd(-18, 18) })
+            .setLinvel(rnd(-1.8, 1.8), rnd(3, 5.5), dir * speed)
+            // Tumble forward like a real throw (spin about the x axis), plus some wobble.
+            .setAngvel({ x: dir * rnd(10, 22), y: rnd(-8, 8), z: rnd(-8, 8) })
+            .setLinearDamping(0.12)
+            .setAngularDamping(0.35)
             .setCcdEnabled(true),
         );
         world.createCollider(
-          RAPIER.ColliderDesc.roundCuboid(0.4, 0.4, 0.4, 0.1).setRestitution(0.32).setFriction(0.55).setDensity(1),
+          RAPIER.ColliderDesc.roundCuboid(0.4, 0.4, 0.4, 0.1).setRestitution(0.3).setFriction(0.5).setDensity(1.2),
           body,
         );
         bodies.push(body);
       }
       const frames = [];
+      const impacts = [];
+      const vy = new Array(n).fill(0);
       let calm = 0;
-      for (let step = 0; step < 480 && calm < 14; step++) {
+      for (let step = 0; step < 480 && calm < 12; step++) {
         world.step();
         const f = new Float32Array(n * 7);
         let moving = false;
-        bodies.forEach((b, i) => {
-          const t = b.translation();
-          const r = b.rotation();
-          f.set([t.x, t.y, t.z, r.x, r.y, r.z, r.w], i * 7);
-          const lv = b.linvel();
-          const av = b.angvel();
-          if (Math.hypot(lv.x, lv.y, lv.z) > 0.06 || Math.hypot(av.x, av.y, av.z) > 0.06) moving = true;
+        let hit = 0;
+        bodies.forEach((bd, i) => {
+          const t = bd.translation();
+          const rq = bd.rotation();
+          f.set([t.x, t.y, t.z, rq.x, rq.y, rq.z, rq.w], i * 7);
+          const lv = bd.linvel();
+          const av = bd.angvel();
+          if (vy[i] < -5 && lv.y > -1) hit = Math.max(hit, -vy[i]); // a hard landing
+          vy[i] = lv.y;
+          if (Math.hypot(lv.x, lv.y, lv.z) > 0.05 || Math.hypot(av.x, av.y, av.z) > 0.05) moving = true;
         });
+        if (hit) impacts.push([frames.length, Math.min(1, hit / 14)]);
         frames.push(f);
         calm = moving ? 0 : calm + 1;
       }
       world.free();
-      // Which local axis ended pointing up, and is every die lying flat?
       const last = frames[frames.length - 1];
       const up = [];
-      let flat = calm >= 14;
+      let flat = calm >= 12;
       for (let i = 0; i < n; i++) {
         q.set(last[i * 7 + 3], last[i * 7 + 4], last[i * 7 + 5], last[i * 7 + 6]);
         let bi = 0;
         let bd = -2;
-        AXES.forEach((a, k) => {
-          const y = v.set(a[0], a[1], a[2]).applyQuaternion(q).y;
+        AXES.forEach((ax, k) => {
+          const y = v.set(ax[0], ax[1], ax[2]).applyQuaternion(q).y;
           if (y > bd) {
             bd = y;
             bi = k;
@@ -238,30 +251,43 @@ export async function create3D(table, imp) {
         up.push(bi);
         if (bd < 0.985 || Math.abs(last[i * 7 + 1] - 0.5) > 0.07) flat = false;
       }
-      best = { frames, up };
-      if (flat) break; // otherwise a die is cocked or stacked: throw again
+      best = { frames, up, impacts };
+      if (flat) break;
     }
     return best;
   }
 
   // ---- playback ----
   let play = null;
-  function apply(frames, idx) {
-    const f = frames[Math.min(idx, frames.length - 1)];
+  const qa = new THREE.Quaternion();
+  const qb = new THREE.Quaternion();
+  function apply(frames, at) {
+    const last = frames.length - 1;
+    const i0 = Math.min(Math.floor(at), last);
+    const i1 = Math.min(i0 + 1, last);
+    const k = Math.min(1, Math.max(0, at - i0));
+    const f0 = frames[i0];
+    const f1 = frames[i1];
     roll.forEach((d, i) => {
       if (!d) return;
-      d.pivot.position.set(f[i * 7], f[i * 7 + 1], f[i * 7 + 2]);
-      d.pivot.quaternion.set(f[i * 7 + 3], f[i * 7 + 4], f[i * 7 + 5], f[i * 7 + 6]);
+      const o = i * 7;
+      d.pivot.position.set(f0[o] + (f1[o] - f0[o]) * k, f0[o + 1] + (f1[o + 1] - f0[o + 1]) * k, f0[o + 2] + (f1[o + 2] - f0[o + 2]) * k);
+      qa.set(f0[o + 3], f0[o + 4], f0[o + 5], f0[o + 6]);
+      qb.set(f1[o + 3], f1[o + 4], f1[o + 5], f1[o + 6]);
+      d.pivot.quaternion.slerpQuaternions(qa, qb, k);
     });
   }
+  // Small camera kick on hard landings.
+  let shake = 0;
 
   let boil = 0;
   function tick(now) {
     requestAnimationFrame(tick);
     if (play) {
-      const idx = Math.floor(((now - play.t0) / 1000) * 60);
-      apply(play.frames, idx);
-      if (idx >= play.frames.length - 1) {
+      const at = ((now - play.t0) / 1000) * 60;
+      apply(play.frames, at);
+      while (play.impacts.length && play.impacts[0][0] <= at) shake = Math.max(shake, 0.05 + 0.1 * play.impacts.shift()[1]);
+      if (at >= play.frames.length - 1) {
         const done = play.done;
         play = null;
         done();
@@ -285,6 +311,22 @@ export async function create3D(table, imp) {
     // Pencil "boil" only while dice move; at rest the lines hold still.
     const moving = !!play || pool.some((d) => d.tween);
     const b = moving ? Math.floor(now / 190) % 3 : 0;
+    // Selected dice float up a touch; let go and they settle back.
+    for (const d of pool) {
+      const target = d.sel ? 0.22 : 0;
+      d.lift += (target - d.lift) * 0.25;
+      if (d.pivot.visible) {
+        v.set(0, d.lift, 0).applyQuaternion(qa.copy(d.pivot.quaternion).invert());
+        d.mesh.position.copy(v);
+      }
+    }
+    if (shake > 0.002) {
+      camera.position.set(camBase.x + (Math.random() - 0.5) * shake, camBase.y + (Math.random() - 0.5) * shake * 0.5, camBase.z + (Math.random() - 0.5) * shake);
+      shake *= 0.82;
+    } else if (shake) {
+      shake = 0;
+      camera.position.copy(camBase);
+    }
     if (b !== boil) {
       boil = b;
       for (const d of pool) d.hull.geometry = hulls[(b + pool.indexOf(d)) % 3];
@@ -333,7 +375,7 @@ export async function create3D(table, imp) {
       }
       apply(sim.frames, 0);
       return new Promise((done) => {
-        play = { frames: sim.frames, t0: performance.now(), done };
+        play = { frames: sim.frames, impacts: [...sim.impacts], t0: performance.now(), done };
       });
     },
     setSelectable(on, cb) {

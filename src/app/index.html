@@ -76,14 +76,14 @@ nav.tabs{display:flex;justify-content:space-around}
 .swing{display:flex;justify-content:space-around;font-size:32px}
 </style>
 <section class="screen" id="ladder" hidden>
-  <div class="head"><h1 class="wordmark" aria-label="$DICEY">$DICEY</h1><div class="bank"><small>bankroll</small><b class="num" id="bank-l">$0</b></div></div>
+  <div class="head"><h1 class="wordmark" aria-label="$DICEY">$DICEY</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-l">$0</b></div></div>
   <div id="path" aria-label="The ladder"></div>
   <div class="go"><b id="next-label"></b><button class="ink" id="ladder-play"><span>Play</span></button></div>
   <nav class="tabs" aria-label="Main"><button class="hl on" data-go="ladder">Ladder</button><button class="hl" data-go="table">My Table</button><button class="hl" data-go="stats">Stats</button></nav>
 </section>
 
 <section class="screen" id="table" hidden>
-  <div class="head"><h1 style="font-size:34px">My Table</h1><div class="bank"><small>bankroll</small><b class="num" id="bank-t">$0</b></div></div>
+  <div class="head"><h1 style="font-size:34px">My Table</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-t">$0</b></div></div>
   <div style="flex:1;display:flex;flex-direction:column;justify-content:center;gap:18px">
     <div id="bet-num" class="num" aria-live="polite">$0</div>
     <input id="bet-slider" type="range" min="0" max="1000" step="1" value="250" aria-label="Bet amount">
@@ -104,8 +104,8 @@ nav.tabs{display:flex;justify-content:space-around}
 .stat span{font-family:var(--sans);font-size:13px;color:var(--soft);font-weight:500}
 </style>
 <section class="screen" id="stats" hidden>
-  <div class="head"><h1 style="font-size:34px">Stats</h1><div class="bank"><small>bankroll</small><b class="num" id="bank-s">$0</b></div></div>
-  <div class="hero num"><b id="win-rate">—</b><span id="win-sub">win rate<br>0 games</span></div>
+  <div class="head"><h1 style="font-size:34px">Stats</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-s">$0</b></div></div>
+  <div class="hero num"><b id="win-rate">—</b><span id="win-sub"></span></div>
   <div id="stat-grid" class="num"></div>
   <nav class="tabs" aria-label="Main"><button class="hl" data-go="ladder">Ladder</button><button class="hl" data-go="table">My Table</button><button class="hl on" data-go="stats">Stats</button></nav>
 </section>
@@ -173,8 +173,9 @@ nav.tabs{display:flex;justify-content:space-around}
 .rules span:not(.f){font-family:var(--sans);font-size:17px;font-weight:500}
 </style>
 <div class="veil" id="opp" hidden role="dialog" aria-modal="true" aria-label="Opponent">
+  <button data-close="opp" aria-label="Close" style="position:absolute;top:14px;right:14px;width:44px;height:44px;font-size:30px;line-height:1">×</button>
   <div id="opp-card" class="opp"></div>
-  <div style="display:flex;gap:18px;align-items:center"><button class="hl" data-close="opp">Close</button><button class="ink" id="opp-play" style="min-width:170px"><span>Play</span></button></div>
+  <button class="ink" id="opp-play" style="min-width:190px"><span>Play</span></button>
 </div>
 <div class="veil" id="loading"><p class="wordmark" style="font-size:56px" aria-label="Loading $DICEY">$DICEY</p></div>
 <div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
