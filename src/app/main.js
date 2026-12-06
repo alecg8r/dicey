@@ -140,6 +140,31 @@ function oppCard(i, st) {
   const label = `${st === 'lock' ? `Stage ${i + 1}` : OPPONENTS[i].name}, ${short(BUY_INS[i])}${st === 'beat' ? ', beaten' : st === 'lock' ? ', locked' : ''}`;
   return `<div class="opp ${st}" role="img" aria-label="${label}" style="width:${w}px;height:${h}px">${art}<div class="in">${inner}</div>${st === 'beat' ? '<b class="beatstamp">BEAT</b>' : ''}</div>`;
 }
+function showOpp(i) {
+  const p = d.profile;
+  const st = i < p.stage ? 'beat' : i === p.stage ? 'next' : 'lock';
+  const o = OPPONENTS[i];
+  const buy = BUY_INS[i];
+  const w = 260;
+  const h = 330;
+  const bg = st === 'next' ? '#FFE98A' : st === 'lock' ? '#EDE6D8' : '#FFFDF7';
+  let hatch = '';
+  if (st === 'lock') for (let x = 30; x < w + 60; x += 12) hatch += `M${x} 4 L${x - 60} ${h - 4} `;
+  const shape = roughRect(w, h, 16, 2);
+  const art = `<svg class="cardbg" viewBox="-4 -4 ${w + 8} ${h + 8}" aria-hidden="true"><path d="${roughRect(w, h, 16, 2)}" transform="translate(3 4)" fill="#6B655D" fill-opacity=".16"/><path d="${shape}" fill="${bg}" stroke="#5A544C" stroke-width="2.6"/>${hatch ? `<clipPath id="clbig"><path d="${shape}"/></clipPath><path d="${hatch}" stroke="#5A544C" stroke-opacity=".22" stroke-width="1.6" clip-path="url(#clbig)"/>` : ''}</svg>`;
+  const inner =
+    st === 'lock'
+      ? `${LOCK.replace('width="20" height="22"', 'width="54" height="60"')}<span class="big-amt">${short(buy)}</span>`
+      : `${faceSvg(FACES[i], 150)}<span class="big-nm">${o.name}</span><span class="big-vibe">${o.vibe}</span><span class="big-amt">${short(buy)}</span>`;
+  $('opp-card').innerHTML = `${art}<div class="in">${inner}</div>${st === 'beat' ? '<b class="beatstamp" style="font-size:26px">BEAT</b>' : ''}`;
+  $('opp-card').style.transform = `rotate(${TILT[i] / 2}deg)`;
+  const play = $('opp-play');
+  const paused = !!p.ladder;
+  play.hidden = st !== 'next';
+  play.disabled = !paused && p.bankroll < buy;
+  play.querySelector('span').textContent = paused ? 'Resume' : p.bankroll < buy ? `Need ${short(buy)}` : 'Play';
+  $('opp').hidden = false;
+}
 function renderLadder() {
   const p = d.profile;
   $('bank-l').textContent = money(p.bankroll);
@@ -147,9 +172,10 @@ function renderLadder() {
   let html = `<svg class="trail" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${line}" fill="none" stroke="#5A544C" stroke-width="2.5" stroke-dasharray="1 9" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>`;
   TRAIL.forEach(([x, y], i) => {
     const st = i < p.stage ? 'beat' : i === p.stage ? 'next' : 'lock';
-    html += `<div class="spot" style="left:${x}%;top:${y}%;transform:translate(-50%,0) rotate(${TILT[i]}deg);z-index:${st === 'next' ? 3 : 1}">${oppCard(i, st)}</div>`;
+    html += `<button type="button" class="spot" data-opp="${i}" style="left:${x}%;top:${y}%;transform:translate(-50%,0) rotate(${TILT[i]}deg);z-index:${st === 'next' ? 3 : 1}">${oppCard(i, st)}</button>`;
   });
   $('path').innerHTML = html;
+  for (const b of $('path').querySelectorAll('[data-opp]')) b.onclick = () => showOpp(Number(b.dataset.opp));
   const done = p.stage >= BUY_INS.length;
   const buy = BUY_INS[p.stage];
   $('next-label').textContent = !done && !p.ladder && p.bankroll < buy ? `Need ${short(buy)}` : '';
@@ -524,6 +550,13 @@ async function boot() {
     if (busy) return;
     view.clearAll();
     d.mode === 'table' ? renderTable() : renderLadder();
+  };
+  $('opp').onclick = (ev) => {
+    if (ev.target === $('opp')) $('opp').hidden = true;
+  };
+  $('opp-play').onclick = () => {
+    $('opp').hidden = true;
+    $('ladder-play').click();
   };
   $('ladder-play').onclick = () => {
     d.setMode('ladder');

@@ -54,6 +54,12 @@ nav.tabs{display:flex;justify-content:space-around}
 .opp.next .amt{font-size:26px}
 .opp.beat .amt{color:var(--soft);text-decoration:line-through}
 .opp.lock .amt{color:var(--soft);font-size:17px}
+.spot{border:0;background:none;padding:0;cursor:pointer}
+#opp-card{width:260px;height:330px}
+#opp-card .in{gap:4px}
+.big-nm{font-size:40px;line-height:1}
+.big-vibe{font-size:22px;color:var(--soft);font-weight:400}
+.big-amt{font-size:34px;line-height:1.1}
 .beatstamp{position:absolute;right:4px;top:6px;transform:rotate(-12deg);border:2.5px solid var(--good);color:var(--good);font-size:17px;padding:0 5px;border-radius:6px 9px 5px 8px;line-height:1.1}
 .go{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .go b{font-size:28px}
@@ -153,6 +159,10 @@ nav.tabs{display:flex;justify-content:space-around}
 .rules li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1.5px dashed var(--line)}
 .rules .f{font-family:'Cabin Sketch',sans-serif;letter-spacing:2px}
 </style>
+<div class="veil" id="opp" hidden role="dialog" aria-modal="true" aria-label="Opponent">
+  <div id="opp-card" class="opp"></div>
+  <div style="display:flex;gap:18px;align-items:center"><button class="hl" data-close="opp">Close</button><button class="ink" id="opp-play" style="min-width:170px"><span>Play</span></button></div>
+</div>
 <div class="veil" id="loading"><p class="wordmark" style="font-size:56px" aria-label="Loading $DICEY">$DICEY</p></div>
 <div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
   <h2 id="over-title"></h2><p class="num" id="over-score" style="font-size:26px;color:var(--soft);font-weight:400"></p><p class="stamp num" id="over-stamp" hidden></p>
