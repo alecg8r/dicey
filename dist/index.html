@@ -66,12 +66,44 @@ nav.tabs{display:flex;justify-content:space-around}
 .go{display:flex;align-items:center;justify-content:space-between;gap:12px}
 .go b{font-size:28px}
 .row{display:flex;justify-content:center;gap:16px}
+#home{align-items:center;text-align:center}
+#home .head{align-self:stretch}
+.logo{margin:auto 0 0;display:flex;flex-direction:column;align-items:center}
+.logo .tdice{gap:8px;margin:0 0 14px}
+.logo .tdice i{width:50px;height:50px}
+.lword{display:flex;gap:8px;margin:0;font-size:72px;line-height:1}
+.lword span{width:50px;text-align:center}
+#home-play{margin:56px 0 0}
+.hlinks{gap:56px;margin:26px 0 auto}
+.back{width:44px;height:44px;font-size:40px;line-height:1}
+#pick{gap:18px}
+.pcard{display:flex;align-items:center;gap:14px;text-align:left;background:#FFFDF7;border:3px solid var(--ink);border-radius:24px 16px 26px 14px/16px 26px 14px 24px;padding:18px 16px;box-shadow:3px 5px 0 rgba(107,101,93,.18);transform:rotate(-1.2deg)}
+.pcard.felt{background:#DCE6D2;transform:rotate(1.2deg)}
+.pcard:first-of-type{margin-top:auto}.pcard:last-of-type{margin-bottom:auto}
+.pf{flex:none;width:96px}.pf svg{width:100%;height:auto;display:block}
+.pt{display:flex;flex-direction:column;gap:4px}
+.pt b{font-size:42px;line-height:1}
+.pt .t{color:var(--soft);font-size:14px}
+.dots{display:flex;gap:6px;margin-top:4px}
+.dots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink)}.dots i.b{background:var(--ink)}.dots i.n{background:var(--hi)}
+.tag{align-self:flex-start;background:var(--hi);border:2px solid var(--ink);border-radius:12px;padding:0 9px;font-size:16px;margin-top:4px}.tag:empty{display:none}
 </style>
+<section class="screen" id="home" hidden>
+  <div class="head"><span></span><div class="bank" aria-label="Bankroll"><b class="num" id="bank-h">$0</b></div></div>
+  <div class="logo" aria-label="DICEY"><div class="tdice" aria-hidden="true"><i style="--c:#4FA8E0;--r:-8deg;--d:0s">D</i><i style="--c:#8E6BD1;--r:6deg;--d:0.08s">I</i><i style="--c:#C81E3A;--r:-4deg;--d:0.16s">C</i><i style="--c:#FF7A00;--r:9deg;--d:0.24s">E</i><i style="--c:#FFD400;--r:-6deg;--d:0.32s">Y</i></div><p class="wordmark lword" aria-hidden="true"><span style="color:#4FA8E0">D</span><span style="color:#8E6BD1">I</span><span style="color:#C81E3A">C</span><span style="color:#FF7A00">E</span><span style="color:#FFD400">Y</span></p></div>
+  <button class="ink" id="home-play" style="min-width:270px;min-height:88px;font-size:48px"><span>Play</span></button>
+  <div class="row hlinks"><button class="hl" data-go="stats">Stats</button><button class="hl" data-open="rules">Rules</button></div>
+</section>
+<section class="screen" id="pick" hidden>
+  <div class="head"><button class="back" data-go="home" aria-label="Home">‹</button><div class="bank"><b class="num" id="bank-p">$0</b></div></div>
+  <button type="button" class="pcard" data-go="ladder"><span class="pf" id="pick-face"></span><span class="pt"><b>Ladder</b><span class="t" id="pick-sub"></span><span class="dots" id="pick-dots"></span><span class="tag" id="pick-tag"></span></span></button>
+  <button type="button" class="pcard felt" data-go="table"><span class="pf" id="pick-hface"></span><span class="pt"><b>My Table</b><span class="t">any bet · 1 · 3 · 5</span><span class="tag" id="pick-ttag"></span></span></button>
+</section>
 <section class="screen" id="ladder" hidden>
   <div class="head"><h1 class="wordmark" aria-label="$DICEY">$DICEY</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-l">$0</b></div></div>
   <div id="path" aria-label="The ladder"></div>
   <div class="go"><b id="next-label"></b><button class="ink" id="ladder-play"><span>Play</span></button></div>
-  <nav class="tabs" aria-label="Main"><button class="hl on" data-go="ladder">Ladder</button><button class="hl" data-go="table">My Table</button><button class="hl" data-go="stats">Stats</button></nav>
+  <nav class="tabs" aria-label="Main"><button class="hl" data-go="pick">‹ Back</button></nav>
 </section>
 
 <style>
@@ -113,14 +145,14 @@ nav.tabs{display:flex;justify-content:space-around}
     <div class="swing num"><span id="win-amt" style="color:var(--good)">+$0</span><span id="lose-amt" style="color:var(--bad)">−$0</span></div>
   </div>
   <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><button class="ink" id="table-play" style="min-width:240px"><span>Play</span></button><button class="hl" id="table-new" hidden>New game</button></div>
-  <nav class="tabs" aria-label="Main"><button class="hl" data-go="ladder">Ladder</button><button class="hl on" data-go="table">My Table</button><button class="hl" data-go="stats">Stats</button></nav>
+  <nav class="tabs" aria-label="Main"><button class="hl" data-go="pick">‹ Back</button></nav>
 </section>
 
 <section class="screen" id="stats" hidden>
   <div class="head"><h1 style="font-size:34px">Stats</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-s">$0</b></div></div>
   <div id="chart"><svg id="chart-svg" viewBox="0 0 340 200" preserveAspectRatio="none" aria-hidden="true"></svg><b class="num" id="chart-lo"></b><b class="num" id="chart-hi"></b></div>
   <div id="stat-grid" class="num"></div>
-  <nav class="tabs" aria-label="Main"><button class="hl" data-go="ladder">Ladder</button><button class="hl" data-go="table">My Table</button><button class="hl on" data-go="stats">Stats</button></nav>
+  <nav class="tabs" aria-label="Main"><button class="hl" data-go="home">‹ Home</button></nav>
 </section>
 
 <style>
@@ -175,9 +207,8 @@ nav.tabs{display:flex;justify-content:space-around}
 .tdice{display:flex;gap:6px;margin-bottom:24px}
 .tdice i{font:700 34px 'Cabin Sketch',sans-serif;font-style:normal;width:48px;height:48px;display:grid;place-items:center;background:#FFFDF7;color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;border:2.5px solid var(--pen);border-radius:14px 10px 15px 9px/10px 15px 9px 14px;box-shadow:2px 4px 0 rgba(107,101,93,.18);transform:rotate(var(--r));animation:tumble .7s cubic-bezier(.3,1.5,.5,1) var(--d) both}
 @keyframes tumble{from{transform:translateY(-70vh) rotate(calc(var(--r) + 300deg));opacity:0}to{transform:rotate(var(--r));opacity:1}}
-.tword{font-size:76px;line-height:1;margin:0;animation:pop .4s ease-out .8s both}
+#loading .lword{animation:pop .4s ease-out .5s both}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
-#title-face{height:66px;margin-top:40px}
 #tap{color:var(--soft);font-size:16px;margin:0;visibility:hidden}
 #loading.ready #tap{visibility:visible;animation:blink 1.6s ease-in-out infinite}
 @keyframes blink{50%{opacity:.35}}
@@ -213,7 +244,7 @@ nav.tabs{display:flex;justify-content:space-around}
   <h2 id="forfeit-title">Forfeit?</h2><p class="num" id="forfeit-amt" style="font-size:34px;color:var(--bad)"></p>
   <button class="ink" id="forfeit-yes" style="min-width:200px"><span>Forfeit</span></button><button class="hl" data-close="forfeit">Keep playing</button>
 </div>
-<div class="veil" id="loading" aria-label="$DICEY"><div class="tdice" aria-hidden="true"><i style="--c:#3FA34D;--r:-14deg;--d:0s">$</i><i style="--c:#4FA8E0;--r:9deg;--d:.08s">D</i><i style="--c:#8E6BD1;--r:-6deg;--d:.16s">I</i><i style="--c:#C81E3A;--r:16deg;--d:.24s">C</i><i style="--c:#FF7A00;--r:-10deg;--d:.32s">E</i><i style="--c:#FFD400;--r:7deg;--d:.4s">Y</i></div><p class="wordmark tword" aria-hidden="true"><span style="color:#3FA34D">$</span><span style="color:#4FA8E0">D</span><span style="color:#8E6BD1">I</span><span style="color:#C81E3A">C</span><span style="color:#FF7A00">E</span><span style="color:#FFD400">Y</span></p><div id="title-face" aria-hidden="true"></div><p class="t" id="tap">tap to play</p></div>
+<div class="veil" id="loading" aria-label="Loading DICEY"><div class="logo"><div class="tdice" aria-hidden="true"><i style="--c:#4FA8E0;--r:-8deg;--d:0s">D</i><i style="--c:#8E6BD1;--r:6deg;--d:0.08s">I</i><i style="--c:#C81E3A;--r:-4deg;--d:0.16s">C</i><i style="--c:#FF7A00;--r:9deg;--d:0.24s">E</i><i style="--c:#FFD400;--r:-6deg;--d:0.32s">Y</i></div><p class="wordmark lword" aria-hidden="true"><span style="color:#4FA8E0">D</span><span style="color:#8E6BD1">I</span><span style="color:#C81E3A">C</span><span style="color:#FF7A00">E</span><span style="color:#FFD400">Y</span></p></div></div>
 <div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
   <h2 id="over-title"></h2><p class="num t" id="over-score" style="font-size:18px;color:var(--soft)"></p><p class="stamp num" id="over-stamp" hidden></p>
   <button class="ink" id="over-next" style="min-width:200px"><span>Next</span></button>
@@ -1422,6 +1453,23 @@ function showOpp(i) {
   play.querySelector("span").textContent = paused ? "Resume" : p.bankroll < buy ? `Need ${short(buy)}` : "Play";
   $("opp").hidden = false;
 }
+function renderHome() {
+  $("bank-h").textContent = money(d.profile.bankroll);
+  show("home");
+}
+function renderPick() {
+  const p = d.profile;
+  $("bank-p").textContent = money(p.bankroll);
+  const done = p.stage >= BUY_INS.length;
+  const lad = p.ladder;
+  const i = lad ? lad.stage : Math.min(p.stage, OPPONENTS.length - 1);
+  $("pick-face").innerHTML = faceSvg(FACES2[i], 96);
+  $("pick-sub").textContent = done && !lad ? "all 8 beaten" : `${OPPONENTS[i].name} · ${short(BUY_INS[i])}`;
+  $("pick-dots").innerHTML = BUY_INS.map((_, k) => `<i class="${k < p.stage ? "b" : k === p.stage && !done ? "n" : ""}"></i>`).join("");
+  $("pick-tag").textContent = lad ? `paused · ${lad.match.wins[0]}–${lad.match.wins[1]}` : "";
+  $("pick-ttag").textContent = p.table ? `paused · ${p.table.match.wins[0]}–${p.table.match.wins[1]}` : "";
+  show("pick");
+}
 function renderLadder() {
   const p = d.profile;
   $("bank-l").textContent = money(p.bankroll);
@@ -1864,7 +1912,6 @@ async function boot() {
   for (const b of document.querySelectorAll(".ink"))
     inkify(b);
   $("scene-art").innerHTML = TABLE_SCENE;
-  $("title-face").innerHTML = faceSvg(HOUSE, 64);
   for (const sv of document.querySelectorAll(".len svg"))
     sv.innerHTML = `<path d="${roughRect(78, 96, 10, 1.2)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".18"/><path d="${roughRect(78, 96, 10, 1.4)}" fill="#FFFDF7" stroke="#5A544C" stroke-width="2.2"/>`;
   drawFace(document.querySelector("#you-row .face"), "#FFE98A");
@@ -1877,9 +1924,7 @@ async function boot() {
     table.querySelector("canvas")?.remove();
     view = create2D(table);
   }
-  const title = $("loading");
-  title.classList.add("ready");
-  title.onclick = () => title.hidden = true;
+  setTimeout(() => $("loading").hidden = true, 900);
   wireHoldToRoll();
   $("btn-bank").onclick = onBank;
   $("btn-all").onclick = onTakeAll;
@@ -1898,6 +1943,8 @@ async function boot() {
     $("opp").hidden = true;
     $("ladder-play").click();
   };
+  $("home-play").onclick = renderPick;
+  $("pick-hface").innerHTML = faceSvg(HOUSE, 96);
   $("ladder-play").onclick = () => {
     d.setMode("ladder");
     if (!d.active)
@@ -1917,7 +1964,7 @@ async function boot() {
     renderTable();
   };
   for (const b of document.querySelectorAll("[data-go]"))
-    b.onclick = () => ({ ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
+    b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
   $("bet-slider").oninput = () => {
     snapSlider();
     renderTable();
@@ -1931,10 +1978,10 @@ async function boot() {
     b.onclick = () => $(b.dataset.open).hidden = false;
   for (const b of document.querySelectorAll("[data-close]"))
     b.onclick = () => $(b.dataset.close).hidden = true;
-  renderLadder();
+  renderHome();
 }
-for (const el of document.querySelectorAll(".wordmark"))
-  el.innerHTML = [..."$DICEY"].map((c) => `<span style="color:${COLORS[c]}">${c}</span>`).join("");
+for (const el of document.querySelectorAll(".wordmark:not(.lword)"))
+  el.innerHTML = [..."DICEY"].map((c) => `<span style="color:${COLORS[c]}">${c}</span>`).join("");
 boot();
 </script>
 </body>

@@ -167,6 +167,25 @@ function showOpp(i) {
   play.querySelector('span').textContent = paused ? 'Resume' : p.bankroll < buy ? `Need ${short(buy)}` : 'Play';
   $('opp').hidden = false;
 }
+function renderHome() {
+  $('bank-h').textContent = money(d.profile.bankroll);
+  show('home');
+}
+
+function renderPick() {
+  const p = d.profile;
+  $('bank-p').textContent = money(p.bankroll);
+  const done = p.stage >= BUY_INS.length;
+  const lad = p.ladder;
+  const i = lad ? lad.stage : Math.min(p.stage, OPPONENTS.length - 1);
+  $('pick-face').innerHTML = faceSvg(FACES[i], 96);
+  $('pick-sub').textContent = done && !lad ? 'all 8 beaten' : `${OPPONENTS[i].name} · ${short(BUY_INS[i])}`;
+  $('pick-dots').innerHTML = BUY_INS.map((_, k) => `<i class="${k < p.stage ? 'b' : k === p.stage && !done ? 'n' : ''}"></i>`).join('');
+  $('pick-tag').textContent = lad ? `paused · ${lad.match.wins[0]}–${lad.match.wins[1]}` : '';
+  $('pick-ttag').textContent = p.table ? `paused · ${p.table.match.wins[0]}–${p.table.match.wins[1]}` : '';
+  show('pick');
+}
+
 function renderLadder() {
   const p = d.profile;
   $('bank-l').textContent = money(p.bankroll);
@@ -607,7 +626,6 @@ function wireHoldToRoll() {
 async function boot() {
   for (const b of document.querySelectorAll('.ink')) inkify(b);
   $('scene-art').innerHTML = TABLE_SCENE;
-  $('title-face').innerHTML = faceSvg(HOUSE, 64);
   for (const sv of document.querySelectorAll('.len svg'))
     sv.innerHTML = `<path d="${roughRect(78, 96, 10, 1.2)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".18"/><path d="${roughRect(78, 96, 10, 1.4)}" fill="#FFFDF7" stroke="#5A544C" stroke-width="2.2"/>`;
   drawFace(document.querySelector('#you-row .face'), '#FFE98A');
@@ -620,9 +638,7 @@ async function boot() {
     table.querySelector('canvas')?.remove();
     view = create2D(table);
   }
-  const title = $('loading');
-  title.classList.add('ready');
-  title.onclick = () => (title.hidden = true);
+  setTimeout(() => ($('loading').hidden = true), 900);
 
   wireHoldToRoll();
   $('btn-bank').onclick = onBank;
@@ -640,6 +656,8 @@ async function boot() {
     $('opp').hidden = true;
     $('ladder-play').click();
   };
+  $('home-play').onclick = renderPick;
+  $('pick-hface').innerHTML = faceSvg(HOUSE, 96);
   $('ladder-play').onclick = () => {
     d.setMode('ladder');
     if (!d.active) d.startLadder();
@@ -657,7 +675,7 @@ async function boot() {
     renderTable();
   };
   for (const b of document.querySelectorAll('[data-go]'))
-    b.onclick = () => ({ ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
+    b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
   $('bet-slider').oninput = () => {
     snapSlider();
     renderTable();
@@ -670,10 +688,10 @@ async function boot() {
   for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => ($(b.dataset.open).hidden = false);
   for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => ($(b.dataset.close).hidden = true);
 
-  renderLadder();
+  renderHome();
 }
 
-for (const el of document.querySelectorAll('.wordmark'))
-  el.innerHTML = [...'$DICEY'].map((c) => `<span style="color:${COLORS[c]}">${c}</span>`).join('');
+for (const el of document.querySelectorAll('.wordmark:not(.lword)'))
+  el.innerHTML = [...'DICEY'].map((c) => `<span style="color:${COLORS[c]}">${c}</span>`).join('');
 
 boot();
