@@ -39,16 +39,17 @@ export function startIntro(veil, targets) {
     el.style.cssText = `--c:${COLORS[ch]};width:${W}px;height:${W}px;font-size:42px;transform:translateY(-200px)`;
     layer.append(sh, el);
 
-    const k = [1, 2, 1, 2, 1][i]; // tumbles along the floor
-    const R = k * W;
+    // Every die travels the same path shape and the left one goes first, so a
+    // later die always trails its neighbour and they never overlap.
+    const R = 1.5 * W; // tumbles along the floor
     const a3 = 0.45 * W; // second, small hop
     const a2 = 0.85 * W; // first bounce
     const a1 = 1.3 * W; // the drop
-    const tf = rnd(400, 460);
-    const t1 = rnd(290, 340);
+    const tf = 430;
+    const t1 = 320;
     const t2 = 170;
-    const tr = Math.min(1350, (2 * R) / (a3 / t2)); // roll eases out from the hop's speed
-    const delay = i * 120 + rnd(0, 50);
+    const tr = (2 * R) / (a3 / t2); // roll eases out from the hop's speed
+    const delay = i * 140;
     return {
       el, sh, R, a1, a2, a3, tf, t1, t2, tr, delay,
       tx: left + i * (W + GAP) + s,
@@ -56,6 +57,7 @@ export function startIntro(veil, targets) {
       y0: -W * rnd(1.4, 2.4),
       h1: W * rnd(0.75, 0.95),
       h2: W * rnd(0.16, 0.24),
+      spin: rnd(1.2, 2),
       end: delay + tf + t1 + t2 + tr + 240,
     };
   });
@@ -64,7 +66,7 @@ export function startIntro(veil, targets) {
   // dir = -1: thrown from the right, every die rolls left into its slot.
   const dir = -1;
   const angle = (d, dist) =>
-    dist <= d.R ? d.aEnd - dir * (dist / W) * 90 : d.aEnd - dir * (d.R / W) * 90 - dir * ((dist - d.R) / W) * 90 * 1.5;
+    dist <= d.R ? d.aEnd - dir * (dist / W) * 90 : d.aEnd - dir * (d.R / W) * 90 - dir * ((dist - d.R) / W) * 90 * d.spin;
 
   function pose(d, t) {
     let dist, y, sy = 1;
