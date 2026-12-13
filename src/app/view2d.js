@@ -1,7 +1,7 @@
 // Flat sketch dice. Used only when the 3D table can't start on a device, so
 // the game is always playable. Same interface as view3d.
 
-import { COLORS } from './theme.js';
+import { letterSvg } from './letters.js';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -19,7 +19,7 @@ export function create2D(table) {
     d.type = 'button';
     d.className = 'die2d';
     d.setAttribute('aria-label', `${face} die`);
-    d.innerHTML = `<span style="color:${COLORS[face]}">${face}</span>`;
+    d.innerHTML = letterSvg(face);
     layer.append(d);
     return d;
   }

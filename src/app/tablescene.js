@@ -3,6 +3,7 @@
 // The bet number, chalk line and length cards sit on top of the felt, so its
 // footprint (x 30-360, y 212-624) must stay put.
 import { pen, darken } from './sketch.js';
+import { letterAt } from './letters.js';
 
 const INK = '#2A2723', PEN = '#5A544C', PAPER = '#FFFDF7';
 const C = { $: '#3FA34D', D: '#4FA8E0', I: '#8E6BD1', R: '#C81E3A', Y: '#FFD400' };
@@ -43,7 +44,7 @@ function scene() {
     const sq = roundRect(p, -h, -h, h, h, 11).map(([a, b]) => [x + a * k - b * s, y + a * s + b * k]);
     p.shape(sq.map(([a, b]) => [a + 3, b + 5]), { fill: '#3E2A1A', line: false, op: 0.22 });
     p.shape(sq, { fill: PAPER, line: PEN, w: 2.8, amp: 0.9 });
-    p.raw(`<text x="${x}" y="${y + 13}" transform="rotate(${rot} ${x} ${y})" text-anchor="middle" font-family="'Cabin Sketch', cursive" font-weight="700" font-size="40" fill="${col}" stroke="${INK}" stroke-width="1.6" paint-order="stroke fill">${letter}</text>`);
+    p.raw(letterAt(letter, x, y, 52, rot, col));
   };
   die(74, 176, -12, '$', C.$);
   die(316, 180, 10, 'D', C.D);

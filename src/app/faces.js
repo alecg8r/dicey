@@ -2,6 +2,7 @@
 // Flat color under a wobbly pencil outline, drawn by sketch.js. Coordinates are
 // 0-100; each portrait is a head and shoulders bust framed by faceSvg.
 import { pen, darken } from './sketch.js';
+import { letterAt } from './letters.js';
 
 const INK = '#2A2723';
 const PEN = '#5A544C';
@@ -196,7 +197,7 @@ function table() {
     const sq = [[-9, -9], [9, -9], [9, 9], [-9, 9]].map(([a, b]) => [x + a * k - b * s, y + a * s + b * k]);
     p.shape(sq.map(([a, b]) => [a + 1.5, b + 2]), { fill: '#3E5E3A', line: false, op: 0.35 });
     p.shape(sq, { fill: PAPER, line: PEN, w: 2.2, amp: 0.3 });
-    p.raw(`<text x="${x}" y="${y + 5.5}" transform="rotate(${rot} ${x} ${y})" text-anchor="middle" font-family="'Cabin Sketch', cursive" font-weight="700" font-size="16" fill="${col}">${letter}</text>`);
+    p.raw(letterAt(letter, x, y, 20, rot, col));
   };
   die(60, 56, -10, '$', C.$);
   die(77, 64, 12, 'D', C.D);

@@ -6,6 +6,7 @@
 // face the engine rolled. Throw strength and angle never change an outcome.
 
 import { COLORS, INK, PEN, PAPER } from './theme.js';
+import { drawLetter } from './letters.js';
 
 const THREE_URL = 'three';
 const ROUNDED_URL = 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -32,9 +33,6 @@ export async function create3D(table, imp) {
   const { RoundedBoxGeometry } = await imp(ROUNDED_URL);
   const RAPIER = (await imp(RAPIER_URL)).default;
   await RAPIER.init();
-  try {
-    await document.fonts.load('700 100px "Cabin Sketch"');
-  } catch {}
 
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -72,25 +70,7 @@ export async function create3D(table, imp) {
     const x = c.getContext('2d');
     x.fillStyle = PAPER;
     x.fillRect(0, 0, 256, 256);
-    x.strokeStyle = 'rgba(107,101,93,0.28)';
-    x.lineWidth = 3;
-    x.lineCap = 'round';
-    for (let i = 0; i < 6; i++) {
-      const o = 150 + i * 16 + Math.random() * 5;
-      x.beginPath();
-      x.moveTo(o, 236 + Math.random() * 4);
-      x.lineTo(o + 30, 200 + Math.random() * 6);
-      x.stroke();
-    }
-    x.font = '700 172px "Cabin Sketch", "Arial Black", sans-serif';
-    x.textAlign = 'center';
-    x.textBaseline = 'middle';
-    x.lineJoin = 'round';
-    x.lineWidth = 9;
-    x.strokeStyle = INK;
-    x.strokeText(face, 128, 138);
-    x.fillStyle = COLORS[face];
-    x.fillText(face, 128, 138);
+    drawLetter(x, face, 0, 0, 256);
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;

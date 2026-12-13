@@ -5,12 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>$DICEY</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Gaegu:wght@400;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Gaegu:wght@400;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
 /* Sketchbook: paper, pencil. One shared style for every screen.
    Gaegu: titles, names, numbers, money, buttons.  --sans (Quicksand): small regular text only, always .t.
-   Cabin Sketch: dice letters.  No boxes: cards and buttons are drawn shapes, not CSS borders. */
+   Dice letters: Retro Slab, baked to paths in letters.js.  No boxes: cards and buttons are drawn shapes, not CSS borders. */
 :root{--sans:'Quicksand','Nunito',system-ui,sans-serif;--paper:#F6F1E7;--card:#FFFDF7;--ink:#2A2723;--pen:#5A544C;--soft:#6B655D;--line:#CFC7B8;--good:#2F8A3D;--bad:#C81E3A;--hi:#FFE98A;
   --f-hero:54px;--f-title:34px;--f-num:38px;--f-btn:30px;--f-link:26px;--f-body:22px;--t-body:17px;--t-small:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -177,7 +177,7 @@ h1,h2,p{margin:0}
 #dice::after{content:"";position:absolute;left:4%;right:4%;top:17%;border-top:2px dashed var(--line);pointer-events:none}
 .v3,.v2{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
 .die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid var(--pen);border-radius:24% 20% 26% 18%;background:var(--card);padding:0;display:grid;place-items:center;box-shadow:3px 4px 0 rgba(90,84,76,.2);transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
-.die2d span{font-family:'Cabin Sketch',sans-serif;font-weight:700;font-size:min(11vw,52px);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;line-height:1}
+.die2d .lt,.tdice .lt,.idie .lt{width:100%;height:100%;display:block;pointer-events:none}
 .die2d.on{border-color:var(--ink);border-width:4px;background:#FFF6C9}
 #turn{position:absolute;left:0;right:0;bottom:2px;text-align:center;line-height:1;z-index:2;pointer-events:none}
 #turn b{font-size:70px}
@@ -209,7 +209,7 @@ h1,h2,p{margin:0}
 .veil>.x{position:absolute;top:14px;right:14px;margin:0}
 #loading{background:var(--paper);gap:10px;cursor:pointer}
 .tdice{display:flex;gap:6px;margin-bottom:24px}
-.tdice i,.idie{font:700 34px 'Cabin Sketch',sans-serif;font-style:normal;width:48px;height:48px;display:grid;place-items:center;background:var(--card);color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;border:2.5px solid var(--pen);border-radius:14px 10px 15px 9px/10px 15px 9px 14px;box-shadow:2px 4px 0 rgba(107,101,93,.18)}
+.tdice i,.idie{font-style:normal;overflow:hidden;width:48px;height:48px;display:grid;place-items:center;background:var(--card);border:2.5px solid var(--pen);border-radius:14px 10px 15px 9px/10px 15px 9px 14px;box-shadow:2px 4px 0 rgba(107,101,93,.18)}
 .tdice i{transform:rotate(var(--r))}
 #loading{transition:background-color .45s ease}
 #loading.out{background-color:transparent;pointer-events:none}
@@ -243,7 +243,7 @@ h1,h2,p{margin:0}
 .fly{position:absolute;z-index:6;font-size:46px;color:var(--good);pointer-events:none;transition:transform .75s cubic-bezier(.5,0,.3,1),opacity .75s}
 .rules{list-style:none;margin:0;padding:0;width:100%;max-width:340px;text-align:left;font-size:24px}
 .rules li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1.5px dashed var(--line)}
-.rules .f{font-family:'Cabin Sketch',sans-serif;letter-spacing:2px;-webkit-text-stroke:1px var(--ink);paint-order:stroke fill}
+.rules .f{display:inline-flex;align-items:center;gap:1px;line-height:1}.rules .f .lf{width:1.15em;height:1.15em;display:block}.rules .f .gap{width:.3em}
 .rules li>span:not(.f){align-self:center}
 </style>
 <div class="veil" id="opp" hidden role="dialog" aria-modal="true" aria-label="Opponent">

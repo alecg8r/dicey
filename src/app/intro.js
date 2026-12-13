@@ -4,6 +4,7 @@
 // centre by s·(|cos φ|+|sin φ|), so it tumbles corner over corner like a real one.
 
 import { COLORS } from './theme.js';
+import { letterSvg } from './letters.js';
 
 const LETTERS = ['D', 'I', 'C', 'E', 'Y'];
 const W = 58; // die size, matches the home logo
@@ -36,7 +37,7 @@ export function startIntro(veil, targets) {
     sh.style.opacity = '0';
     const el = document.createElement('i');
     el.className = 'idie';
-    el.textContent = ch;
+    el.innerHTML = letterSvg(ch);
     el.style.cssText = `--c:${COLORS[ch]};width:${W}px;height:${W}px;font-size:42px;transform:translateY(-200px)`;
     layer.append(sh, el);
 
@@ -129,7 +130,7 @@ export function startIntro(veil, targets) {
     else requestAnimationFrame(frame);
   }
 
-  const fontReady = Promise.race([document.fonts?.load("700 42px 'Cabin Sketch'") ?? Promise.resolve(), new Promise((r) => setTimeout(r, 1200))]);
+  const fontReady = Promise.resolve(); // letters are baked paths, nothing to wait for
   if (reduced) {
     skipped = true;
     fontReady.then(() => requestAnimationFrame(frame));

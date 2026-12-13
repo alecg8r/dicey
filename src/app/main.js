@@ -19,6 +19,7 @@ import {
 import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
 import { COLORS } from './theme.js';
+import { letterSvg } from './letters.js';
 import { FACES, HOUSE, YOU, faceSvg } from './faces.js';
 import { TABLE_SCENE } from './tablescene.js';
 import { startIntro } from './intro.js';
@@ -700,13 +701,14 @@ function wireHoldToRoll() {
 }
 
 async function boot() {
+  for (const i of document.querySelectorAll('.tdice i')) i.innerHTML = letterSvg(i.textContent.trim());
   const intro = startIntro($('loading'), [...document.querySelectorAll('#logo-dice i')]);
   for (const b of document.querySelectorAll('.ink')) inkify(b);
   for (const b of document.querySelectorAll('.back')) b.innerHTML = ICON_BACK;
   for (const b of document.querySelectorAll('.x')) b.innerHTML = ICON_X;
   for (const b of document.querySelectorAll('.pcard')) b.insertAdjacentHTML('afterbegin', cardArt(b.dataset.card));
   for (const f of document.querySelectorAll('.rules .f'))
-    f.innerHTML = [...f.textContent].map((c) => (COLORS[c] ? `<span style="color:${COLORS[c]}">${c}</span>` : c)).join('');
+    f.innerHTML = [...f.textContent].map((c) => (COLORS[c] ? letterSvg(c, 'lf', true) : c === ' ' ? '<i class="gap"></i>' : c)).join('');
   $('scene-art').innerHTML = TABLE_SCENE;
   for (const sv of document.querySelectorAll('.len svg'))
     sv.innerHTML = `<path d="${roughRect(78, 96, 10, 1.2)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".18"/><path d="${roughRect(78, 96, 10, 1.4)}" fill="#FFFDF7" stroke="#5A544C" stroke-width="2.2"/>`;
