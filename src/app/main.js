@@ -234,7 +234,7 @@ function renderLadder() {
 
 // Slider position 0..1000 -> a round bet; the far right is exactly all in.
 // Chalk line on the felt: notches at 10 / 25 / 50 / all, and the slider snaps to them.
-const NOTCHES = [0, 100, 250, 500, 1000];
+const NOTCHES = [100, 250, 500, 1000]; // no $0 notch: the slider starts at 5%
 const wob = (x0, x1, y, amp, n, seed) => {
   let d = '';
   for (let i = 0; i <= n; i++) {

@@ -110,16 +110,16 @@ h1,h2,p{margin:0}
 </section>
 
 <style>
-#scene{position:relative;width:min(100%,calc((100dvh - 250px) * 390 / 630));aspect-ratio:390/630;margin:0 auto}
+#scene{position:relative;width:min(100%,calc((100dvh - 250px) * 390 / 550));aspect-ratio:390/550;margin:0 auto}
 #scene>svg{position:absolute;inset:0;width:100%;height:100%}
-#bet-num{position:absolute;left:0;right:0;top:44%;text-align:center;font-size:clamp(44px,13vw,64px);line-height:1}
-.lens{position:absolute;left:10%;right:10%;top:72%;height:16%;display:flex;justify-content:space-between}
+#bet-num{position:absolute;left:0;right:0;top:35.9%;text-align:center;font-size:clamp(44px,13vw,64px);line-height:1}
+.lens{position:absolute;left:10%;right:10%;top:67.9%;height:18.3%;display:flex;justify-content:space-between}
 .len{position:relative;width:29%;height:100%;padding:0}
 .len svg{position:absolute;inset:0;width:100%;height:100%}
 .len b{position:relative;display:block;font-size:40px;line-height:1}
 .len small{position:relative;display:block;margin-top:2px}
 .len:nth-child(1){transform:rotate(-6deg)}.len:nth-child(3){transform:rotate(6deg)}
-#chalk{position:absolute;left:16.4%;right:16.4%;top:63.5%;height:44px;transform:translateY(-50%)}
+#chalk{position:absolute;left:16.4%;right:16.4%;top:58.2%;height:44px;transform:translateY(-50%)}
 #chalk svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
 #bet-slider{position:absolute;left:-28px;right:-28px;width:calc(100% + 56px);top:0;height:100%;-webkit-appearance:none;appearance:none;background:transparent;margin:0;touch-action:none}
 #bet-slider::-webkit-slider-runnable-track{height:44px;background:transparent}
@@ -137,14 +137,14 @@ h1,h2,p{margin:0}
   <div class="head"><button class="back" data-go="pick" aria-label="Back"></button><h1>My Table</h1><b class="bank num" id="bank-t" aria-label="Bankroll">$0</b></div>
   <div class="mid">
     <div id="scene">
-      <svg id="scene-art" viewBox="0 20 390 630" aria-hidden="true"></svg>
+      <svg id="scene-art" viewBox="0 100 390 550" aria-hidden="true"></svg>
       <div id="bet-num" class="num" aria-live="polite">$0</div>
       <div class="lens" role="group" aria-label="Match length">
         <button class="len" data-format="1" aria-label="1 game"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>1</b><small class="t">game</small></button>
         <button class="len" data-format="3" aria-label="Best of 3"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>3</b><small class="t">best of</small></button>
         <button class="len" data-format="5" aria-label="Best of 5"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>5</b><small class="t">best of</small></button>
       </div>
-      <div id="chalk"><svg id="chalk-art" viewBox="0 0 262 44" preserveAspectRatio="none" aria-hidden="true"></svg><input id="bet-slider" type="range" min="0" max="1000" step="1" value="250" aria-label="Bet amount"></div>
+      <div id="chalk"><svg id="chalk-art" viewBox="0 0 262 44" preserveAspectRatio="none" aria-hidden="true"></svg><input id="bet-slider" type="range" min="50" max="1000" step="1" value="250" aria-label="Bet amount"></div>
     </div>
     <div class="swing num"><span id="win-amt" style="color:var(--good)">+$0</span><span id="lose-amt" style="color:var(--bad)">−$0</span></div>
   </div>
