@@ -3649,6 +3649,25 @@ async function boot() {
   renderHome();
   await intro.finish();
   refillMoment();
+  window.__LAB?.({
+    get view() {
+      return view;
+    },
+    bustFx,
+    hotFx,
+    lastTurnFx,
+    bankFx,
+    show,
+    wait: wait2,
+    sfx,
+    setLooks(o) {
+      Object.assign(looks, o);
+      applyLooks();
+    },
+    get looks() {
+      return looks;
+    }
+  });
 }
 boot();
 </script>

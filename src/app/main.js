@@ -974,6 +974,9 @@ async function boot() {
   renderHome();
   await intro.finish();
   refillMoment();
+  // The animation board (a separate page) drives the moments through this.
+  window.__LAB?.({ get view() { return view; }, bustFx, hotFx, lastTurnFx, bankFx, show, wait, sfx,
+    setLooks(o) { Object.assign(looks, o); applyLooks(); }, get looks() { return looks; } });
 }
 
 boot();
