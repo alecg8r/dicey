@@ -128,6 +128,14 @@ function roughRect(w, h, r = 12, amp = 1.5) {
   return 'M' + p.map((q) => q.map((v) => v.toFixed(1)).join(' ')).join(' L') + ' Z';
 }
 const oppFace = (i, size, dim = false) => faceSvg(FACES[i], size, dim);
+// Shared pencil icons for every back and close button.
+const ICON_BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.2 2.8 L5.1 10.2 L12.8 17.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_X = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.2 3.8 L16.1 16.3 M15.8 3.9 L3.9 16.1" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+// Drawn card behind a pick-screen button: same pencil card as the ladder, stretched to fit.
+function cardArt(fill) {
+  const w = 400, h = 150;
+  return `<svg class="cardbg" viewBox="-4 -4 ${w + 8} ${h + 8}" preserveAspectRatio="none" aria-hidden="true"><path d="${roughRect(w, h, 18, 2)}" transform="translate(3 5)" fill="#6B655D" fill-opacity=".16"/><path d="${roughRect(w, h, 18, 2)}" fill="${fill}" stroke="#2A2723" stroke-width="2.6" vector-effect="non-scaling-stroke"/></svg>`;
+}
 function oppCard(i, st) {
   const [w, h] = st === 'next' ? [116, 138] : [80, 98];
   const bg = st === 'next' ? '#FFE98A' : st === 'lock' ? '#EDE6D8' : '#FFFDF7';
@@ -140,7 +148,7 @@ function oppCard(i, st) {
       ? `${LOCK}<span class="amt">${short(BUY_INS[i])}</span>`
       : `${oppFace(i, Math.round(w * 0.6), st === 'beat')}${st === 'next' ? `<span class="nm">${OPPONENTS[i].name}</span>` : ''}<span class="amt">${short(BUY_INS[i])}</span>`;
   const label = `${st === 'lock' ? `Stage ${i + 1}` : OPPONENTS[i].name}, ${short(BUY_INS[i])}${st === 'beat' ? ', beaten' : st === 'lock' ? ', locked' : ''}`;
-  return `<div class="opp ${st}" role="img" aria-label="${label}" style="width:${w}px;height:${h}px">${art}<div class="in">${inner}</div>${st === 'beat' ? '<b class="beatstamp">BEAT</b>' : ''}</div>`;
+  return `<div class="opp ${st}" role="img" aria-label="${label}" style="width:${w}px;height:${h}px">${art}<div class="in">${inner}</div>${st === 'beat' ? '<b class="beatstamp stamp">BEAT</b>' : ''}</div>`;
 }
 function showOpp(i) {
   const p = d.profile;
@@ -157,8 +165,8 @@ function showOpp(i) {
   const inner =
     st === 'lock'
       ? `${LOCK.replace('width="20" height="22"', 'width="54" height="60"')}<span class="big-amt">${short(buy)}</span>`
-      : `${faceSvg(FACES[i], 150)}<span class="big-nm">${o.name}</span><span class="big-vibe">${o.vibe}</span><span class="big-amt">${short(buy)}</span>`;
-  $('opp-card').innerHTML = `${art}<div class="in">${inner}</div>${st === 'beat' ? '<b class="beatstamp" style="font-size:26px">BEAT</b>' : ''}`;
+      : `${faceSvg(FACES[i], 150)}<span class="big-nm">${o.name}</span><span class="t lg">${o.vibe}</span><span class="big-amt">${short(buy)}</span>`;
+  $('opp-card').innerHTML = `${art}<div class="in">${inner}</div>${st === 'beat' ? '<b class="beatstamp stamp" style="font-size:26px">BEAT</b>' : ''}`;
   $('opp-card').style.transform = `rotate(${TILT[i] / 2}deg)`;
   const play = $('opp-play');
   const paused = !!p.ladder;
@@ -181,8 +189,8 @@ function renderPick() {
   $('pick-face').innerHTML = faceSvg(FACES[i], 96);
   $('pick-sub').textContent = done && !lad ? 'all 8 beaten' : `${OPPONENTS[i].name} · ${short(BUY_INS[i])}`;
   $('pick-dots').innerHTML = BUY_INS.map((_, k) => `<i class="${k < p.stage ? 'b' : k === p.stage && !done ? 'n' : ''}"></i>`).join('');
-  $('pick-tag').textContent = lad ? `paused · ${lad.match.wins[0]}–${lad.match.wins[1]}` : '';
-  $('pick-ttag').textContent = p.table ? `paused · ${p.table.match.wins[0]}–${p.table.match.wins[1]}` : '';
+  $('pick-tag').textContent = lad ? `paused ${lad.match.wins[0]}–${lad.match.wins[1]}` : '';
+  $('pick-ttag').textContent = p.table ? `paused ${p.table.match.wins[0]}–${p.table.match.wins[1]}` : '';
   show('pick');
 }
 
@@ -200,7 +208,6 @@ function renderLadder() {
   const done = p.stage >= BUY_INS.length;
   const buy = BUY_INS[p.stage];
   $('next-label').textContent = !done && !p.ladder && p.bankroll < buy ? `Need ${short(buy)}` : '';
-  $('next-label').style.color = 'var(--bad)';
   const paused = !!p.ladder;
   $('ladder-play').disabled = !paused && (done || p.bankroll < buy);
   $('ladder-play').querySelector('span').textContent = paused ? 'Resume' : 'Play';
@@ -243,8 +250,9 @@ const shortMoney = (n) => {
 function drawChart(series) {
   const W = 340, H = 200, top = 22;
   const lo = Math.min(...series), hi = Math.max(...series);
-  const span = hi - lo || 1;
-  const xy = series.map((v, i) => [series.length < 2 ? W : (W * i) / (series.length - 1), top + (H - top) * (1 - (v - lo) / span)]);
+  const span = hi - lo;
+  const y = (v) => (span ? top + (H - top) * (1 - (v - lo) / span) : top + (H - top) / 2);
+  const xy = series.map((v, i) => [series.length < 2 ? W : (W * i) / (series.length - 1), y(v)]);
   if (series.length < 2) xy.unshift([0, xy[0][1]]);
   const line = xy.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ');
   $('chart-svg').innerHTML =
@@ -267,7 +275,7 @@ function renderStats() {
     [n('hotDice'), 'hot dice'],
     [n('dicey'), '$DICEY'],
   ];
-  $('stat-grid').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span>${l}</span></div>`).join('');
+  $('stat-grid').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span class="t lg">${l}</span></div>`).join('');
   show('stats');
 }
 
@@ -625,6 +633,11 @@ function wireHoldToRoll() {
 
 async function boot() {
   for (const b of document.querySelectorAll('.ink')) inkify(b);
+  for (const b of document.querySelectorAll('.back')) b.innerHTML = ICON_BACK;
+  for (const b of document.querySelectorAll('.x')) b.innerHTML = ICON_X;
+  for (const b of document.querySelectorAll('.pcard')) b.insertAdjacentHTML('afterbegin', cardArt(b.dataset.card));
+  for (const f of document.querySelectorAll('.rules .f'))
+    f.innerHTML = [...f.textContent].map((c) => (COLORS[c] ? `<span style="color:${COLORS[c]}">${c}</span>` : c)).join('');
   $('scene-art').innerHTML = TABLE_SCENE;
   for (const sv of document.querySelectorAll('.len svg'))
     sv.innerHTML = `<path d="${roughRect(78, 96, 10, 1.2)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".18"/><path d="${roughRect(78, 96, 10, 1.4)}" fill="#FFFDF7" stroke="#5A544C" stroke-width="2.2"/>`;
@@ -690,8 +703,5 @@ async function boot() {
 
   renderHome();
 }
-
-for (const el of document.querySelectorAll('.wordmark:not(.lword)'))
-  el.innerHTML = [...'DICEY'].map((c) => `<span style="color:${COLORS[c]}">${c}</span>`).join('');
 
 boot();

@@ -5,14 +5,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>$DICEY</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Gaegu:wght@400;700&family=Nunito:wght@500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cabin+Sketch:wght@700&family=Gaegu:wght@400;700&family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
-/* Sketchbook: paper, pencil. Gaegu for headings, numbers and buttons; Nunito for regular text;
-   Cabin Sketch for dice + wordmark. No boxes. */
-:root{--sans:'Nunito',system-ui,sans-serif;--paper:#F6F1E7;--ink:#2A2723;--pen:#5A544C;--soft:#6B655D;--line:#CFC7B8;--good:#2F8A3D;--bad:#C81E3A;--hi:#FFE98A}
+/* Sketchbook: paper, pencil. One shared style for every screen.
+   Gaegu: titles, names, numbers, money, buttons.  --sans (Quicksand): small regular text only, always .t.
+   Cabin Sketch: dice letters + wordmark.  No boxes: cards and buttons are drawn shapes, not CSS borders. */
+:root{--sans:'Quicksand','Nunito',system-ui,sans-serif;--paper:#F6F1E7;--card:#FFFDF7;--ink:#2A2723;--pen:#5A544C;--soft:#6B655D;--line:#CFC7B8;--good:#2F8A3D;--bad:#C81E3A;--hi:#FFE98A;
+  --f-hero:54px;--f-title:34px;--f-num:38px;--f-btn:30px;--f-link:26px;--f-body:22px;--t-body:17px;--t-small:14px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:'Gaegu','Comic Sans MS',cursive;font-size:21px;font-weight:700;overscroll-behavior:none}
+html,body{margin:0;height:100%;background:var(--paper);color:var(--ink);font-family:'Gaegu','Comic Sans MS',cursive;font-size:var(--f-body);font-weight:700;overscroll-behavior:none}
 button,input{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 button:disabled{opacity:.38;cursor:default}
 button:focus-visible{outline:3px dashed var(--pen);outline-offset:3px}
@@ -22,16 +24,31 @@ h1,h2,p{margin:0}
 .wordmark{font-family:'Cabin Sketch',sans-serif;font-weight:700;letter-spacing:1px;-webkit-text-stroke:1px var(--ink);paint-order:stroke fill}
 #app{max-width:480px;height:100dvh;margin:0 auto;position:relative;overflow:hidden}
 .screen{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:12px 18px 18px}
+/* one header on every screen: back chevron, title, bankroll */
+.head{display:flex;align-items:center;gap:6px;min-height:52px}
+.head h1{flex:1;font-size:var(--f-title);line-height:1}
+.back,.x{flex:none;width:44px;height:44px;display:grid;place-items:center;margin-left:-8px}
+.back svg,.x svg{width:22px;height:22px;overflow:visible}
+.bank{margin-left:auto;font-size:32px;line-height:1}
+/* bottom action area, same on every screen */
+.foot{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:6px}
+.need{color:var(--bad);font-size:var(--f-body);min-height:1.1em}
 /* ink blob button: the dark shape is an SVG drawn behind the label */
-.ink{position:relative;min-height:64px;padding:0 26px;color:var(--paper);font-size:28px;touch-action:none}
+.ink{position:relative;min-height:66px;min-width:220px;padding:0 28px;color:var(--paper);font-size:var(--f-btn);touch-action:none}
+.ink.xl{min-width:270px;min-height:88px;font-size:48px}
 .ink>svg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .ink>span{position:relative}
 .ink:active:not(:disabled){transform:translateY(2px)}
 .ink.holding{animation:shake .09s linear infinite alternate}
 @keyframes shake{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
-.hl{min-height:48px;padding:2px 6px;font-size:26px}
-.hl.on,.hl:active:not(:disabled){background:linear-gradient(transparent 52%,var(--hi) 52%,var(--hi) 88%,transparent 88%)}
-.t{font-family:var(--sans);font-weight:500}
+.hl{min-height:48px;padding:2px 6px;font-size:var(--f-link)}
+.hl.on,.hl:active:not(:disabled),.mark{background:linear-gradient(transparent 52%,var(--hi) 52%,var(--hi) 88%,transparent 88%)}
+/* the only regular-text style */
+.t{font-family:var(--sans);font-weight:600;font-size:var(--t-small);color:var(--soft);line-height:1.25}
+.t.lg{font-size:var(--t-body)}
+.t.dark{color:var(--ink)}
+/* stamps: only for results (BEAT, match money, BUST) */
+.stamp{display:inline-block;padding:0 14px;border:4px solid currentColor;border-radius:10px 16px 8px 14px;transform:rotate(-8deg);line-height:1.15}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -39,15 +56,9 @@ h1,h2,p{margin:0}
 <div id="app">
 
 <style>
-.head{display:flex;justify-content:space-between;align-items:center;min-height:48px}
-.head .wordmark{font-size:40px}
-.bank{text-align:right;line-height:1}
-.bank small{display:block;font-family:var(--sans);font-size:13px;color:var(--soft);font-weight:500;margin-bottom:2px}
-.bank b{font-size:32px}
-nav.tabs{display:flex;justify-content:space-around}
 #path{position:relative;flex:1;min-height:320px}
 #path .trail{position:absolute;inset:0;width:100%;height:100%}
-.spot{position:absolute}
+.spot{position:absolute;border:0;background:none;padding:0;cursor:pointer}
 .opp{position:relative}
 .opp .cardbg{position:absolute;left:-4px;top:-4px;width:calc(100% + 8px);height:calc(100% + 8px)}
 .opp .in{position:relative;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
@@ -56,16 +67,11 @@ nav.tabs{display:flex;justify-content:space-around}
 .opp.next .amt{font-size:26px}
 .opp.beat .amt{color:var(--soft);text-decoration:line-through}
 .opp.lock .amt{color:var(--soft);font-size:17px}
-.spot{border:0;background:none;padding:0;cursor:pointer}
 #opp-card{width:260px;height:330px}
 #opp-card .in{gap:4px}
 .big-nm{font-size:40px;line-height:1}
-.big-vibe{font-family:var(--sans);font-size:16px;color:var(--soft);font-weight:500}
 .big-amt{font-size:34px;line-height:1.1}
-.beatstamp{position:absolute;right:4px;top:6px;transform:rotate(-12deg);border:2.5px solid var(--good);color:var(--good);font-size:17px;padding:0 5px;border-radius:6px 9px 5px 8px;line-height:1.1}
-.go{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.go b{font-size:28px}
-.row{display:flex;justify-content:center;gap:16px}
+.beatstamp{position:absolute;right:2px;top:6px;color:var(--good);font-size:17px;padding:0 6px;border-width:2.5px;transform:rotate(-12deg)}
 #home{align-items:center;text-align:center}
 #home .head{align-self:stretch}
 .logo{margin:auto 0 0;display:flex;flex-direction:column;align-items:center}
@@ -74,36 +80,36 @@ nav.tabs{display:flex;justify-content:space-around}
 .lword{display:flex;gap:8px;margin:0;font-size:72px;line-height:1}
 .lword span{width:50px;text-align:center}
 #home-play{margin:56px 0 0}
-.hlinks{gap:56px;margin:26px 0 auto}
-.back{width:44px;height:44px;font-size:40px;line-height:1}
-#pick{gap:18px}
-.pcard{display:flex;align-items:center;gap:14px;text-align:left;background:#FFFDF7;border:3px solid var(--ink);border-radius:24px 16px 26px 14px/16px 26px 14px 24px;padding:18px 16px;box-shadow:3px 5px 0 rgba(107,101,93,.18);transform:rotate(-1.2deg)}
-.pcard.felt{background:#DCE6D2;transform:rotate(1.2deg)}
-.pcard:first-of-type{margin-top:auto}.pcard:last-of-type{margin-bottom:auto}
+.hlinks{display:flex;justify-content:center;gap:56px;margin:26px 0 auto}
+#pick .cards{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px}
+.pcard{position:relative;display:flex;align-items:center;gap:14px;text-align:left;padding:22px 20px;transform:rotate(-1.2deg)}
+.pcard.felt{transform:rotate(1.2deg)}
+.pcard>svg.cardbg{position:absolute;left:-4px;top:-4px;width:calc(100% + 8px);height:calc(100% + 8px);z-index:0}
+.pcard>span{position:relative}
 .pf{flex:none;width:96px}.pf svg{width:100%;height:auto;display:block}
 .pt{display:flex;flex-direction:column;gap:4px}
 .pt b{font-size:42px;line-height:1}
-.pt .t{color:var(--soft);font-size:14px}
 .dots{display:flex;gap:6px;margin-top:4px}
 .dots i{width:11px;height:11px;border-radius:50%;border:2px solid var(--ink)}.dots i.b{background:var(--ink)}.dots i.n{background:var(--hi)}
-.tag{align-self:flex-start;background:var(--hi);border:2px solid var(--ink);border-radius:12px;padding:0 9px;font-size:16px;margin-top:4px}.tag:empty{display:none}
+.paused{align-self:flex-start;font-size:19px;padding:0 4px;margin-top:2px}.paused:empty{display:none}
 </style>
 <section class="screen" id="home" hidden>
-  <div class="head"><span></span><div class="bank" aria-label="Bankroll"><b class="num" id="bank-h">$0</b></div></div>
+  <div class="head"><b class="bank num" id="bank-h" aria-label="Bankroll">$0</b></div>
   <div class="logo" aria-label="DICEY"><div class="tdice" aria-hidden="true"><i style="--c:#4FA8E0;--r:-8deg;--d:0s">D</i><i style="--c:#8E6BD1;--r:6deg;--d:0.08s">I</i><i style="--c:#C81E3A;--r:-4deg;--d:0.16s">C</i><i style="--c:#FF7A00;--r:9deg;--d:0.24s">E</i><i style="--c:#FFD400;--r:-6deg;--d:0.32s">Y</i></div><p class="wordmark lword" aria-hidden="true"><span style="color:#4FA8E0">D</span><span style="color:#8E6BD1">I</span><span style="color:#C81E3A">C</span><span style="color:#FF7A00">E</span><span style="color:#FFD400">Y</span></p></div>
-  <button class="ink" id="home-play" style="min-width:270px;min-height:88px;font-size:48px"><span>Play</span></button>
-  <div class="row hlinks"><button class="hl" data-go="stats">Stats</button><button class="hl" data-open="rules">Rules</button></div>
+  <button class="ink xl" id="home-play"><span>Play</span></button>
+  <div class="hlinks"><button class="hl" data-go="stats">Stats</button><button class="hl" data-open="rules">Rules</button></div>
 </section>
 <section class="screen" id="pick" hidden>
-  <div class="head"><button class="back" data-go="home" aria-label="Home">‹</button><div class="bank"><b class="num" id="bank-p">$0</b></div></div>
-  <button type="button" class="pcard" data-go="ladder"><span class="pf" id="pick-face"></span><span class="pt"><b>Ladder</b><span class="t" id="pick-sub"></span><span class="dots" id="pick-dots"></span><span class="tag" id="pick-tag"></span></span></button>
-  <button type="button" class="pcard felt" data-go="table"><span class="pf" id="pick-hface"></span><span class="pt"><b>My Table</b><span class="t">any bet · 1 · 3 · 5</span><span class="tag" id="pick-ttag"></span></span></button>
+  <div class="head"><button class="back" data-go="home" aria-label="Home"></button><b class="bank num" id="bank-p" aria-label="Bankroll">$0</b></div>
+  <div class="cards">
+  <button type="button" class="pcard" data-go="ladder" data-card="#FFFDF7"><span class="pf" id="pick-face"></span><span class="pt"><b>Ladder</b><span class="t lg" id="pick-sub"></span><span class="dots" id="pick-dots"></span><span class="paused mark" id="pick-tag"></span></span></button>
+  <button type="button" class="pcard felt" data-go="table" data-card="#DCE6D2"><span class="pf" id="pick-hface"></span><span class="pt"><b>My Table</b><span class="paused mark" id="pick-ttag"></span></span></button>
+  </div>
 </section>
 <section class="screen" id="ladder" hidden>
-  <div class="head"><h1 class="wordmark" aria-label="$DICEY">$DICEY</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-l">$0</b></div></div>
+  <div class="head"><button class="back" data-go="pick" aria-label="Back"></button><h1>Ladder</h1><b class="bank num" id="bank-l" aria-label="Bankroll">$0</b></div>
   <div id="path" aria-label="The ladder"></div>
-  <div class="go"><b id="next-label"></b><button class="ink" id="ladder-play"><span>Play</span></button></div>
-  <nav class="tabs" aria-label="Main"><button class="hl" data-go="pick">‹ Back</button></nav>
+  <div class="foot"><b class="need" id="next-label"></b><button class="ink" id="ladder-play"><span>Play</span></button></div>
 </section>
 
 <style>
@@ -114,7 +120,7 @@ nav.tabs{display:flex;justify-content:space-around}
 .len{position:relative;width:29%;height:100%;padding:0}
 .len svg{position:absolute;inset:0;width:100%;height:100%}
 .len b{position:relative;display:block;font-size:40px;line-height:1}
-.len small{position:relative;display:block;font-family:var(--sans);font-size:12px;color:var(--soft);font-weight:600}
+.len small{position:relative;display:block;margin-top:2px}
 .len:nth-child(1){transform:rotate(-6deg)}.len:nth-child(3){transform:rotate(6deg)}
 #chalk{position:absolute;left:16.4%;right:16.4%;top:63.5%;height:44px;transform:translateY(-50%)}
 #chalk svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
@@ -127,44 +133,43 @@ nav.tabs{display:flex;justify-content:space-around}
 #chalk.off{opacity:.4}
 .len:disabled{opacity:.45}
 #scene.locked .len[aria-pressed=true]{opacity:1}
-.swing{display:flex;justify-content:space-between;padding:0 10%;font-family:var(--sans);font-size:20px}
+.swing{display:flex;justify-content:space-between;padding:0 10%;font-size:28px;line-height:1}
+#table .mid{flex:1;display:flex;flex-direction:column;justify-content:center}
 </style>
 <section class="screen" id="table" hidden>
-  <div class="head"><h1 style="font-size:34px">My Table</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-t">$0</b></div></div>
-  <div style="flex:1;display:flex;flex-direction:column;justify-content:center">
+  <div class="head"><button class="back" data-go="pick" aria-label="Back"></button><h1>My Table</h1><b class="bank num" id="bank-t" aria-label="Bankroll">$0</b></div>
+  <div class="mid">
     <div id="scene">
       <svg id="scene-art" viewBox="0 20 390 630" aria-hidden="true"></svg>
       <div id="bet-num" class="num" aria-live="polite">$0</div>
       <div class="lens" role="group" aria-label="Match length">
-        <button class="len" data-format="1" aria-label="1 game"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>1</b><small>game</small></button>
-        <button class="len" data-format="3" aria-label="Best of 3"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>3</b><small>best of</small></button>
-        <button class="len" data-format="5" aria-label="Best of 5"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>5</b><small>best of</small></button>
+        <button class="len" data-format="1" aria-label="1 game"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>1</b><small class="t">game</small></button>
+        <button class="len" data-format="3" aria-label="Best of 3"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>3</b><small class="t">best of</small></button>
+        <button class="len" data-format="5" aria-label="Best of 5"><svg viewBox="-4 -4 86 104" preserveAspectRatio="none" aria-hidden="true"></svg><b>5</b><small class="t">best of</small></button>
       </div>
       <div id="chalk"><svg id="chalk-art" viewBox="0 0 262 44" preserveAspectRatio="none" aria-hidden="true"></svg><input id="bet-slider" type="range" min="0" max="1000" step="1" value="250" aria-label="Bet amount"></div>
     </div>
     <div class="swing num"><span id="win-amt" style="color:var(--good)">+$0</span><span id="lose-amt" style="color:var(--bad)">−$0</span></div>
   </div>
-  <div style="display:flex;flex-direction:column;align-items:center;gap:6px"><button class="ink" id="table-play" style="min-width:240px"><span>Play</span></button><button class="hl" id="table-new" hidden>New game</button></div>
-  <nav class="tabs" aria-label="Main"><button class="hl" data-go="pick">‹ Back</button></nav>
+  <div class="foot"><button class="ink" id="table-play"><span>Play</span></button><button class="hl" id="table-new" hidden>New game</button></div>
 </section>
 
 <section class="screen" id="stats" hidden>
-  <div class="head"><h1 style="font-size:34px">Stats</h1><div class="bank" aria-label="Bankroll"><b class="num" id="bank-s">$0</b></div></div>
+  <div class="head"><button class="back" data-go="home" aria-label="Home"></button><h1>Stats</h1><b class="bank num" id="bank-s" aria-label="Bankroll">$0</b></div>
   <div id="chart"><svg id="chart-svg" viewBox="0 0 340 200" preserveAspectRatio="none" aria-hidden="true"></svg><b class="num" id="chart-lo"></b><b class="num" id="chart-hi"></b></div>
   <div id="stat-grid" class="num"></div>
-  <nav class="tabs" aria-label="Main"><button class="hl" data-go="home">‹ Home</button></nav>
 </section>
 
 <style>
 #game{gap:4px;padding-top:6px}
 .top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
-.top button{width:44px;height:44px;display:grid;place-items:center;font-size:28px}
-.top span{color:var(--soft);font-family:var(--sans);font-size:15px;font-weight:500}
+#stake{color:var(--soft);font-size:24px}
+.top>button:last-child{width:44px;height:44px;display:grid;place-items:center;font-size:30px;margin-right:-8px}
 .pl{display:flex;align-items:center;gap:12px;padding:2px}
 .pl .mid{flex:1;display:flex;flex-direction:column;gap:2px}
 .pl .line1{display:flex;justify-content:space-between;align-items:baseline}
 .pl .nm{font-size:24px;display:flex;align-items:center;gap:8px}
-.pl .sc{font-size:38px;line-height:1;transition:color .3s}
+.pl .sc{font-size:var(--f-num);line-height:1;transition:color .3s}
 .pl .sc.bump{color:var(--good)}
 .pl.turn .nm{background:linear-gradient(transparent 55%,var(--hi) 55%,var(--hi) 90%,transparent 90%)}
 .pips{display:inline-flex;gap:4px}
@@ -174,54 +179,52 @@ nav.tabs{display:flex;justify-content:space-around}
 #dice{flex:1;min-height:200px;position:relative;touch-action:manipulation}
 #dice::after{content:"";position:absolute;left:4%;right:4%;top:17%;border-top:2px dashed var(--line);pointer-events:none}
 .v3,.v2{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
-.die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid var(--pen);border-radius:24% 20% 26% 18%;background:#FFFDF7;padding:0;display:grid;place-items:center;box-shadow:3px 4px 0 rgba(90,84,76,.2);transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
+.die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid var(--pen);border-radius:24% 20% 26% 18%;background:var(--card);padding:0;display:grid;place-items:center;box-shadow:3px 4px 0 rgba(90,84,76,.2);transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
 .die2d span{font-family:'Cabin Sketch',sans-serif;font-weight:700;font-size:min(11vw,52px);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;line-height:1}
 .die2d.on{border-color:var(--ink);border-width:4px;background:#FFF6C9}
 #turn{position:absolute;left:0;right:0;bottom:2px;text-align:center;line-height:1;z-index:2;pointer-events:none}
 #turn b{font-size:70px}
 #turn em{font-style:normal;font-size:30px;color:var(--good)}
-#btn-all{position:absolute;right:2px;top:2px;z-index:3;font-size:20px;min-height:44px}
-#tip{position:absolute;left:0;right:0;top:44%;text-align:center;z-index:3;font-family:var(--sans);font-size:16px;color:var(--soft);pointer-events:none;transition:opacity .4s}
+#btn-all{position:absolute;right:2px;top:2px;z-index:3;font-size:var(--f-body);min-height:44px}
+#tip{position:absolute;left:0;right:0;top:44%;text-align:center;z-index:3;pointer-events:none;transition:opacity .4s}
 .acts{display:flex;align-items:center;gap:12px;padding-top:4px}
 .acts .ink{flex:1}
 #btn-bank{min-width:120px}
-#last{font-family:var(--sans);font-size:15px;text-align:center;color:var(--bad)}
+#last{text-align:center;color:var(--bad)}
 </style>
 <section class="screen" id="game" hidden>
-  <div class="top"><button id="btn-back" aria-label="Back to menu"><svg width="22" height="22" viewBox="0 0 20 20" aria-hidden="true"><path d="M13 3 L5 10 L13 17" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span id="stake" class="num"></span><button data-open="rules" aria-label="How to score">?</button></div>
-  <div class="pl" id="cpu-row"><span id="cpu-face" style="flex:none;width:44px;height:44px"></span><div class="mid"><div class="line1"><span class="nm"><span id="cpu-name">Stage 1</span><span class="pips" id="cpu-pips"></span><small id="cpu-vibe" class="t" style="font-size:13px;color:var(--soft)"></small></span><span class="sc num" id="cpu-score">0</span></div><svg class="bar" id="cpu-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
+  <div class="top"><button class="back" id="btn-back" aria-label="Back to menu"></button><span id="stake" class="num"></span><button data-open="rules" aria-label="How to score">?</button></div>
+  <div class="pl" id="cpu-row"><span id="cpu-face" style="flex:none;width:44px;height:44px"></span><div class="mid"><div class="line1"><span class="nm"><span id="cpu-name">Stage 1</span><span class="pips" id="cpu-pips"></span><small id="cpu-vibe" class="t"></small></span><span class="sc num" id="cpu-score">0</span></div><svg class="bar" id="cpu-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
   <div id="dice" aria-label="Dice table">
     <button id="btn-all" hidden>take all</button>
-    <div id="tip"></div>
+    <div id="tip" class="t lg"></div>
     <div id="turn" class="num"><b id="turn-points">0</b><em id="turn-plus"></em></div>
   </div>
-  <p id="last" hidden></p>
+  <p id="last" class="t lg" hidden></p>
   <div class="pl" id="you-row"><svg class="face" width="44" height="44" viewBox="0 0 52 52" aria-hidden="true"></svg><div class="mid"><div class="line1"><span class="nm">You<span class="pips" id="you-pips"></span></span><span class="sc num" id="you-score">0</span></div><svg class="bar" id="you-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
   <div class="acts"><button class="ink" id="btn-roll" disabled><span>Hold to roll</span></button><button class="hl" id="btn-bank" disabled>Bank</button></div>
 </section>
 
 <style>
 .veil{position:absolute;inset:0;z-index:20;background:rgba(246,241,231,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;text-align:center}
-.veil h2{font-size:54px;line-height:1}
+.veil h2{font-size:var(--f-hero);line-height:1}
+.veil>.x{position:absolute;top:14px;right:14px;margin:0}
 #loading{background:var(--paper);gap:10px;cursor:pointer}
 .tdice{display:flex;gap:6px;margin-bottom:24px}
-.tdice i{font:700 34px 'Cabin Sketch',sans-serif;font-style:normal;width:48px;height:48px;display:grid;place-items:center;background:#FFFDF7;color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;border:2.5px solid var(--pen);border-radius:14px 10px 15px 9px/10px 15px 9px 14px;box-shadow:2px 4px 0 rgba(107,101,93,.18);transform:rotate(var(--r));animation:tumble .7s cubic-bezier(.3,1.5,.5,1) var(--d) both}
+.tdice i{font:700 34px 'Cabin Sketch',sans-serif;font-style:normal;width:48px;height:48px;display:grid;place-items:center;background:var(--card);color:var(--c);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;border:2.5px solid var(--pen);border-radius:14px 10px 15px 9px/10px 15px 9px 14px;box-shadow:2px 4px 0 rgba(107,101,93,.18);transform:rotate(var(--r));animation:tumble .7s cubic-bezier(.3,1.5,.5,1) var(--d) both}
 @keyframes tumble{from{transform:translateY(-70vh) rotate(calc(var(--r) + 300deg));opacity:0}to{transform:rotate(var(--r));opacity:1}}
 #loading .lword{animation:pop .4s ease-out .5s both}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
-#tap{color:var(--soft);font-size:16px;margin:0;visibility:hidden}
-#loading.ready #tap{visibility:visible;animation:blink 1.6s ease-in-out infinite}
-@keyframes blink{50%{opacity:.35}}
 #stats{gap:10px}
 #chart{position:relative;height:clamp(200px,42dvh,360px);margin:6px 2px 4px}
 #chart svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-#chart b{position:absolute;font-size:20px}
-#chart-lo{left:0;top:0;color:var(--soft);font-size:16px!important}
-#chart-hi{right:0;top:-6px}
+#chart b{position:absolute;top:-8px;font-size:24px;line-height:1}
+#chart-lo{left:0;color:var(--soft)}
+#chart-hi{right:0}
 #stat-grid{display:grid;grid-template-columns:repeat(3,1fr);row-gap:22px;margin:30px 0 auto;text-align:center}
-.stat b{display:block;font-size:40px;line-height:1}
-.stat span{display:block;font-family:var(--sans);font-weight:500;font-size:14px;color:var(--soft);margin-top:2px}
-.stamp{font-size:44px;padding:0 18px;border:4px solid currentColor;border-radius:10px 16px 8px 14px;transform:rotate(-6deg)}
+.stat b{display:block;font-size:var(--f-num);line-height:1}
+.stat span{display:block;margin-top:4px}
+#over-stamp{font-size:44px}
 .fx{position:absolute;inset:0;z-index:4;pointer-events:none;display:grid;place-items:center}
 .fx svg{position:absolute;inset:0;width:100%;height:100%}
 .fx .word{position:relative;font-size:58px;padding:0 16px;border:4px solid currentColor;border-radius:10px 16px 8px 14px;background:rgba(246,241,231,.85);transform:rotate(-10deg);animation:pop .35s cubic-bezier(.2,1.6,.4,1) both}
@@ -232,27 +235,27 @@ nav.tabs{display:flex;justify-content:space-around}
 .fly{position:absolute;z-index:6;font-size:46px;color:var(--good);pointer-events:none;transition:transform .75s cubic-bezier(.5,0,.3,1),opacity .75s}
 .rules{list-style:none;margin:0;padding:0;width:100%;max-width:340px;text-align:left;font-size:24px}
 .rules li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1.5px dashed var(--line)}
-.rules .f{font-family:'Cabin Sketch',sans-serif;letter-spacing:2px}
-.rules span:not(.f){font-family:var(--sans);font-size:17px;font-weight:500}
+.rules .f{font-family:'Cabin Sketch',sans-serif;letter-spacing:2px;-webkit-text-stroke:1px var(--ink);paint-order:stroke fill}
+.rules li>span:not(.f){align-self:center}
 </style>
 <div class="veil" id="opp" hidden role="dialog" aria-modal="true" aria-label="Opponent">
-  <button data-close="opp" aria-label="Close" style="position:absolute;top:14px;right:14px;width:44px;height:44px;font-size:30px;line-height:1">×</button>
+  <button class="x" data-close="opp" aria-label="Close"></button>
   <div id="opp-card" class="opp"></div>
-  <button class="ink" id="opp-play" style="min-width:190px"><span>Play</span></button>
+  <button class="ink" id="opp-play"><span>Play</span></button>
 </div>
 <div class="veil" id="forfeit" hidden role="dialog" aria-modal="true" aria-labelledby="forfeit-title">
-  <h2 id="forfeit-title">Forfeit?</h2><p class="num" id="forfeit-amt" style="font-size:34px;color:var(--bad)"></p>
-  <button class="ink" id="forfeit-yes" style="min-width:200px"><span>Forfeit</span></button><button class="hl" data-close="forfeit">Keep playing</button>
+  <h2 id="forfeit-title">Forfeit?</h2><p class="num" id="forfeit-amt" style="font-size:var(--f-title);color:var(--bad)"></p>
+  <button class="ink" id="forfeit-yes"><span>Forfeit</span></button><button class="hl" data-close="forfeit">Keep playing</button>
 </div>
 <div class="veil" id="loading" aria-label="Loading DICEY"><div class="logo"><div class="tdice" aria-hidden="true"><i style="--c:#4FA8E0;--r:-8deg;--d:0s">D</i><i style="--c:#8E6BD1;--r:6deg;--d:0.08s">I</i><i style="--c:#C81E3A;--r:-4deg;--d:0.16s">C</i><i style="--c:#FF7A00;--r:9deg;--d:0.24s">E</i><i style="--c:#FFD400;--r:-6deg;--d:0.32s">Y</i></div><p class="wordmark lword" aria-hidden="true"><span style="color:#4FA8E0">D</span><span style="color:#8E6BD1">I</span><span style="color:#C81E3A">C</span><span style="color:#FF7A00">E</span><span style="color:#FFD400">Y</span></p></div></div>
 <div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
-  <h2 id="over-title"></h2><p class="num t" id="over-score" style="font-size:18px;color:var(--soft)"></p><p class="stamp num" id="over-stamp" hidden></p>
-  <button class="ink" id="over-next" style="min-width:200px"><span>Next</span></button>
+  <h2 id="over-title"></h2><p class="num t lg" id="over-score"></p><p class="stamp num" id="over-stamp" hidden></p>
+  <button class="ink" id="over-next"><span>Next</span></button>
 </div>
 <div class="veil" id="rules" hidden role="dialog" aria-modal="true" aria-label="How to score">
   <ul class="rules">
     <li><span class="f">$DICEY</span><b>1,000</b></li>
-    <li><span>Six of a kind</span><b>5,000</b></li>
+    <li><span class="t lg dark">Six of a kind</span><b>5,000</b></li>
     <li><span class="f">DDDD</span><b>1,000</b></li>
     <li><span class="f">$$$</span><b>600</b></li>
     <li><span class="f">YYY</span><b>500</b></li>
@@ -261,7 +264,7 @@ nav.tabs{display:flex;justify-content:space-around}
     <li><span class="f">D</span><b>100</b></li>
     <li><span class="f">Y</span><b>50</b></li>
   </ul>
-  <button class="ink" data-close="rules" style="min-width:160px"><span>OK</span></button>
+  <button class="ink" data-close="rules"><span>OK</span></button>
 </div>
 
 </div>
