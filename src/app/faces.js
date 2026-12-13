@@ -237,6 +237,22 @@ function you() {
 
 export const FACES = [tony(), deb(), prof(), lou(), rosa(), victor(), ice(), don()];
 export const HOUSE = table();
+// Risk: two big dice mid-tumble, yours against the dealer's.
+function risk() {
+  const p = pen(88);
+  const die = (x, y, rot, letter, col) => {
+    const r = (rot * Math.PI) / 180, k = Math.cos(r), s = Math.sin(r);
+    const q = 17, c = 13;
+    const sq = [[-c, -q], [c, -q], [q, -c], [q, c], [c, q], [-c, q], [-q, c], [-q, -c]].map(([a, b]) => [x + a * k - b * s, y + a * s + b * k]);
+    p.shape(sq.map(([a, b]) => [a + 2.5, b + 3.5]), { fill: '#2A2723', line: false, op: 0.18 });
+    p.shape(sq, { fill: PAPER, line: PEN, w: 2.6, amp: 0.35 });
+    p.raw(letterAt(letter, x, y, 34, rot, col));
+  };
+  die(31, 52, -14, '$', C.$);
+  die(70, 64, 11, 'D', C.D);
+  return p.done();
+}
+export const RISK = risk();
 export const YOU = you();
 
 export const faceSvg = (inner, size, dim = false) =>

@@ -125,6 +125,7 @@ html[data-btn=chunky] .acts .hl,html[data-btn=gold] .acts .hl,html[data-btn=outl
   <div class="cards">
   <button type="button" class="pcard" data-go="ladder" data-card="#FFFDF7"><span class="pf" id="pick-face"></span><span class="pt"><b>Ladder</b><span class="t lg" id="pick-sub"></span><span class="dots" id="pick-dots"></span><span class="paused mark" id="pick-tag"></span></span></button>
   <button type="button" class="pcard felt" data-go="table" data-card="#DCE6D2"><span class="pf" id="pick-chips"></span><span class="pt"><b>My Table</b><span class="t lg" id="pick-tsub"></span><span class="paused mark" id="pick-ttag"></span></span></button>
+  <button type="button" class="pcard risk" data-go="risk" data-card="#F4DCD3"><span class="pf" id="pick-risk"></span><span class="pt"><b>Risk</b><span class="t lg">Roll against the dealer</span></span></button>
   </div>
 </section>
 <section class="screen" id="ladder" hidden>
@@ -175,6 +176,9 @@ html[data-btn=chunky] .acts .hl,html[data-btn=gold] .acts .hl,html[data-btn=outl
   <div class="foot"><button class="ink" id="table-play"><span>Play</span></button><button class="hl" id="table-new" hidden>New game</button></div>
 </section>
 
+<section class="screen" id="risk" hidden>
+  <div class="head"><button class="back" data-go="pick" aria-label="Back"></button><h1>Risk</h1><b class="bank num" id="bank-r" aria-label="Bankroll">$0</b></div>
+</section>
 <section class="screen" id="shop" hidden>
   <div class="head"><button class="back" data-go="home" aria-label="Home"></button><h1>Shop</h1><b class="bank num" id="bank-shop" aria-label="Bankroll">$0</b></div>
 </section>

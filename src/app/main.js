@@ -20,7 +20,7 @@ import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
 import { COLORS } from './theme.js';
 import { letterSvg } from './letters.js';
-import { FACES, HOUSE, YOU, faceSvg } from './faces.js';
+import { FACES, HOUSE, RISK, YOU, faceSvg } from './faces.js';
 import { TABLE_SCENE } from './tablescene.js';
 import { SLIDERS } from './sliders.js';
 import { loadLooks, tableArt, FEEL_K } from './looks.js';
@@ -281,6 +281,11 @@ function drawChart(series) {
     `<path d="${line}" stroke="#2A2723" stroke-width="3.5" fill="none" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
   $('chart-lo').textContent = shortMoney(series[0]);
   $('chart-hi').textContent = shortMoney(series[series.length - 1]);
+}
+// Risk: a quick roll-off against a dealer. Rules not decided yet (Dec 13, Alec).
+function renderRisk() {
+  $('bank-r').textContent = money(d.profile.bankroll);
+  show('risk');
 }
 // Shop: empty for now (Dec 13, Alec).
 function renderShop() {
@@ -958,6 +963,7 @@ async function boot() {
   };
   $('home-play').onclick = renderPick;
   $('pick-chips').innerHTML = faceSvg(HOUSE, 96);
+  $('pick-risk').innerHTML = faceSvg(RISK, 96);
   $('ladder-play').onclick = () => {
     d.setMode('ladder');
     if (!d.active) d.startLadder();
@@ -976,7 +982,7 @@ async function boot() {
     refillMoment();
   };
   for (const b of document.querySelectorAll('[data-go]'))
-    b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats, shop: renderShop })[b.dataset.go]();
+    b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats, shop: renderShop, risk: renderRisk })[b.dataset.go]();
   $('bet-slider').oninput = () => {
     snapSlider();
     renderTable();

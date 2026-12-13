@@ -125,6 +125,7 @@ html[data-btn=chunky] .acts .hl,html[data-btn=gold] .acts .hl,html[data-btn=outl
   <div class="cards">
   <button type="button" class="pcard" data-go="ladder" data-card="#FFFDF7"><span class="pf" id="pick-face"></span><span class="pt"><b>Ladder</b><span class="t lg" id="pick-sub"></span><span class="dots" id="pick-dots"></span><span class="paused mark" id="pick-tag"></span></span></button>
   <button type="button" class="pcard felt" data-go="table" data-card="#DCE6D2"><span class="pf" id="pick-chips"></span><span class="pt"><b>My Table</b><span class="t lg" id="pick-tsub"></span><span class="paused mark" id="pick-ttag"></span></span></button>
+  <button type="button" class="pcard risk" data-go="risk" data-card="#F4DCD3"><span class="pf" id="pick-risk"></span><span class="pt"><b>Risk</b><span class="t lg">Roll against the dealer</span></span></button>
   </div>
 </section>
 <section class="screen" id="ladder" hidden>
@@ -175,6 +176,9 @@ html[data-btn=chunky] .acts .hl,html[data-btn=gold] .acts .hl,html[data-btn=outl
   <div class="foot"><button class="ink" id="table-play"><span>Play</span></button><button class="hl" id="table-new" hidden>New game</button></div>
 </section>
 
+<section class="screen" id="risk" hidden>
+  <div class="head"><button class="back" data-go="pick" aria-label="Back"></button><h1>Risk</h1><b class="bank num" id="bank-r" aria-label="Bankroll">$0</b></div>
+</section>
 <section class="screen" id="shop" hidden>
   <div class="head"><button class="back" data-go="home" aria-label="Home"></button><h1>Shop</h1><b class="bank num" id="bank-shop" aria-label="Bankroll">$0</b></div>
 </section>
@@ -2166,6 +2170,21 @@ function you() {
 }
 var FACES2 = [tony(), deb(), prof(), lou(), rosa(), victor(), ice(), don()];
 var HOUSE = table();
+function risk() {
+  const p = pen(88);
+  const die = (x, y, rot, letter, col) => {
+    const r = rot * Math.PI / 180, k = Math.cos(r), s = Math.sin(r);
+    const q = 17, c = 13;
+    const sq = [[-c, -q], [c, -q], [q, -c], [q, c], [c, q], [-c, q], [-q, c], [-q, -c]].map(([a, b]) => [x + a * k - b * s, y + a * s + b * k]);
+    p.shape(sq.map(([a, b]) => [a + 2.5, b + 3.5]), { fill: "#2A2723", line: false, op: 0.18 });
+    p.shape(sq, { fill: PAPER2, line: PEN2, w: 2.6, amp: 0.35 });
+    p.raw(letterAt(letter, x, y, 34, rot, col));
+  };
+  die(31, 52, -14, "$", C.$);
+  die(70, 64, 11, "D", C.D);
+  return p.done();
+}
+var RISK = risk();
 var YOU = you();
 var faceSvg = (inner, size, dim = false) => `<svg width="${size}" height="${size}" viewBox="6 13 88 88" aria-hidden="true" style="overflow:visible;opacity:${dim ? 0.45 : 1}">${inner}</svg>`;
 
@@ -3025,6 +3044,10 @@ function drawChart(series) {
   $("chart-lo").textContent = shortMoney(series[0]);
   $("chart-hi").textContent = shortMoney(series[series.length - 1]);
 }
+function renderRisk() {
+  $("bank-r").textContent = money(d.profile.bankroll);
+  show("risk");
+}
 function renderShop() {
   $("bank-shop").textContent = money(d.profile.bankroll);
   show("shop");
@@ -3716,6 +3739,7 @@ async function boot() {
   };
   $("home-play").onclick = renderPick;
   $("pick-chips").innerHTML = faceSvg(HOUSE, 96);
+  $("pick-risk").innerHTML = faceSvg(RISK, 96);
   $("ladder-play").onclick = () => {
     d.setMode("ladder");
     if (!d.active)
@@ -3736,7 +3760,7 @@ async function boot() {
     refillMoment();
   };
   for (const b of document.querySelectorAll("[data-go]"))
-    b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats, shop: renderShop })[b.dataset.go]();
+    b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats, shop: renderShop, risk: renderRisk })[b.dataset.go]();
   $("bet-slider").oninput = () => {
     snapSlider();
     renderTable();
