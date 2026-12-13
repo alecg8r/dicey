@@ -10,6 +10,7 @@ import {
   logWorth,
   TABLE_MULT,
   newProfile,
+  refillIfBroke,
   startLadderMatch,
   startTableMatch,
   type Format,
@@ -25,6 +26,8 @@ export class Dicey {
   profile: Profile;
   /** Which mode's match the game screen is showing. */
   mode: Mode = 'ladder';
+  /** Set when the bankroll was just refilled from $0; the screens show it once. */
+  refilled = false;
 
   constructor(
     private store: Storage,
@@ -32,7 +35,32 @@ export class Dicey {
   ) {
     this.profile = load(store) ?? newProfile(rng);
     this.profile.stageStyles = OPPONENTS.map((o) => o.style); // personalities may be retuned in updates
-    this.commit(this.profile);
+    const ready = this.refill(this.profile);
+    this.commit(ready, ready !== this.profile);
+  }
+
+  /** Switch to a newer copy of the save (e.g. from another device). */
+  adopt(p: Profile): void {
+    if ((p.rev ?? 0) <= (this.profile.rev ?? 0)) return;
+    p.stageStyles = OPPONENTS.map((o) => o.style);
+    this.profile = p;
+    this.commit(this.refill(p), false);
+  }
+
+  /** Was the bankroll just refilled? Answers true once. */
+  takeRefill(): boolean {
+    const r = this.refilled;
+    this.refilled = false;
+    return r;
+  }
+
+  private refill(p: Profile): Profile {
+    const q = refillIfBroke(p);
+    if (q !== p) {
+      this.refilled = true;
+      q.history = [...(q.history ?? []), q.bankroll].slice(-300);
+    }
+    return q;
   }
 
   get active(): ActiveMatch | null {
@@ -73,7 +101,7 @@ export class Dicey {
     st.streak = 0;
     after.stats = st;
     logWorth(after);
-    this.commit(after);
+    this.commit(this.refill(after));
   }
 
   // ---- player moves (seat 0) ----
@@ -133,7 +161,7 @@ export class Dicey {
       after.stats = st;
       logWorth(after);
     }
-    this.commit(after);
+    this.commit(this.refill(after));
   }
 
   /** Count what just happened for the player (seat 0) into stats. */
@@ -164,7 +192,8 @@ export class Dicey {
     this.commit({ ...this.profile, [this.mode]: { ...a, match: { ...a.match, game: g } } });
   }
 
-  private commit(p: Profile): void {
+  private commit(p: Profile, bump = true): void {
+    if (bump) p = { ...p, rev: (p.rev ?? 0) + 1 };
     this.profile = p;
     save(this.store, p);
   }

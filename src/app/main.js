@@ -22,6 +22,7 @@ import { COLORS } from './theme.js';
 import { FACES, HOUSE, faceSvg } from './faces.js';
 import { TABLE_SCENE } from './tablescene.js';
 import { startIntro } from './intro.js';
+import { storage, connect } from './cloud.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,7 +31,7 @@ const short = (n) => (n >= 1e6 ? `$${n / 1e6}M` : n >= 1e3 ? `$${n / 1e3}K` : `$
 const pts = (n) => n.toLocaleString('en-US');
 const imp = (u) => import(u);
 
-const d = new Dicey(browserStorage());
+const d = new Dicey(storage);
 let view = null;
 let busy = false;
 let selected = [];
@@ -455,6 +456,41 @@ async function bankFx(points, seat) {
   setTimeout(() => sc.classList.remove('bump'), 300);
 }
 
+// Broke: a chip stack drops in, its +$1,000 flies to the bankroll, which counts up.
+async function refillMoment() {
+  if (!d.takeRefill()) return;
+  const bank = document.querySelector('.screen:not([hidden]) .bank');
+  const amt = d.profile.bankroll;
+  if (bank) bank.textContent = money(0);
+  const el = document.createElement('div');
+  el.className = 'refill';
+  el.setAttribute('aria-live', 'polite');
+  el.innerHTML = `${CHIPS}<b class="num">+${money(amt)}</b>`;
+  $('app').append(el);
+  await wait(1150);
+  if (bank) {
+    const a = el.querySelector('b').getBoundingClientRect();
+    const b = bank.getBoundingClientRect();
+    el.classList.add('go');
+    el.style.transform = `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px, ${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.35)`;
+    await wait(650);
+    const t0 = performance.now();
+    bank.classList.add('bump');
+    await new Promise((done) => {
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / 500);
+        bank.textContent = money(Math.round((amt * k) / 10) * 10);
+        if (k < 1) requestAnimationFrame(step);
+        else done();
+      };
+      requestAnimationFrame(step);
+    });
+    bank.textContent = money(amt);
+    setTimeout(() => bank.classList.remove('bump'), 300);
+  }
+  el.remove();
+}
+
 // ---------- player turn ----------
 function startPicking() {
   selected = [];
@@ -608,6 +644,7 @@ function onOverNext() {
   if (d.active) enterGame();
   else if (d.mode === 'table') renderTable();
   else renderLadder();
+  refillMoment();
 }
 
 function enterGame() {
@@ -664,6 +701,7 @@ async function boot() {
   drawFace(document.querySelector('#you-row .face'), '#FFE98A');
   const table = $('dice');
   show('game');
+  const synced = connect(d); // pick up a newer save from the player's account
   try {
     view = await Promise.race([create3D(table, imp), new Promise((_, no) => setTimeout(() => no(new Error('3D timed out')), 15000))]);
   } catch (err) {
@@ -705,6 +743,7 @@ async function boot() {
     d.forfeitTable();
     $('forfeit').hidden = true;
     renderTable();
+    refillMoment();
   };
   for (const b of document.querySelectorAll('[data-go]'))
     b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
@@ -720,8 +759,10 @@ async function boot() {
   for (const b of document.querySelectorAll('[data-open]')) b.onclick = () => ($(b.dataset.open).hidden = false);
   for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => ($(b.dataset.close).hidden = true);
 
+  await Promise.race([synced, wait(2500)]);
   renderHome();
   await intro.finish();
+  refillMoment();
 }
 
 boot();

@@ -2,7 +2,7 @@
 // blob written after every change. The storage backend is swappable
 // (localStorage now; cloud sync later).
 
-import { SAVE_VERSION, type Profile } from './career';
+import { BUY_INS, SAVE_VERSION, START_BANKROLL, type Profile } from './career';
 
 export interface Storage {
   get(key: string): string | null;
@@ -11,22 +11,67 @@ export interface Storage {
 
 const KEY = 'dicey.save.v2'; // new key: earlier test progress is cleared
 
+export const SAVE_KEY = KEY;
+const BACKUP = KEY + '.backup';
+
 export function save(store: Storage, p: Profile): void {
-  store.set(KEY, JSON.stringify(p));
+  const json = JSON.stringify(p);
+  const prev = store.get(KEY);
+  if (prev && prev !== json) store.set(BACKUP, prev); // last good copy, one step back
+  store.set(KEY, json);
 }
 
+/** Loads the save; a damaged copy falls back to the backup, never to a crash. */
 export function load(store: Storage): Profile | null {
-  const raw = store.get(KEY);
-  if (!raw) return null;
-  const p = JSON.parse(raw) as Profile;
-  return migrate(p);
+  for (const key of [KEY, BACKUP]) {
+    const p = parseSave(store.get(key));
+    if (p) return p;
+  }
+  return null;
 }
 
-/** Upgrades old saves so progress survives app updates. */
-function migrate(p: Profile): Profile | null {
-  if (p.version === SAVE_VERSION) return p;
-  // Future versions add upgrade steps here, oldest first.
-  return null;
+/** A save string to a usable profile, or null if it is unreadable. */
+export function parseSave(raw: string | null | undefined): Profile | null {
+  if (!raw) return null;
+  try {
+    return migrate(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Upgrades any older save so progress survives app updates. It never throws
+ * a save away: missing or broken fields are filled in, and a match that can't
+ * be read is cancelled with its stake given back.
+ */
+function migrate(raw: unknown): Profile | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const p = raw as Profile;
+  const num = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : d);
+  const out: Profile = {
+    ...p,
+    version: SAVE_VERSION,
+    bankroll: Math.floor(num(p.bankroll, START_BANKROLL)),
+    stage: Math.min(BUY_INS.length, Math.floor(num(p.stage, 0))),
+    stageStyles: Array.isArray(p.stageStyles) ? p.stageStyles : [],
+    ladder: null,
+    table: null,
+    stats: p.stats && typeof p.stats === 'object' ? p.stats : {},
+    history: Array.isArray(p.history) ? p.history.filter((n) => Number.isFinite(n)) : undefined,
+    rev: Math.floor(num(p.rev, 0)),
+  };
+  if (!out.history) delete out.history;
+  for (const mode of ['ladder', 'table'] as const) {
+    const a = p[mode] as any;
+    if (!a) continue;
+    const stake = num(a.kind === 'ladder' ? a.buyIn : a.bet, 0);
+    const g = a.match?.game;
+    const ok = a.kind === mode && g && Array.isArray(g.scores) && Array.isArray(g.log) && typeof g.phase === 'string' && a.match.cpuStyle;
+    if (ok) out[mode] = a;
+    else out.bankroll += stake; // unreadable match: cancel it, refund the stake
+  }
+  return out;
 }
 
 export function memoryStorage(): Storage {

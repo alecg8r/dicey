@@ -231,6 +231,14 @@ h1,h2,p{margin:0}
 @keyframes pop{from{transform:rotate(-10deg) scale(.3);opacity:0}to{transform:rotate(-10deg) scale(1);opacity:1}}
 .scrib path{stroke-dasharray:420;stroke-dashoffset:420;animation:draw .5s ease-out forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
+.refill{position:absolute;left:50%;top:42%;z-index:7;display:grid;justify-items:center;gap:2px;pointer-events:none;translate:-50% -50%;transition:transform .6s cubic-bezier(.5,0,.3,1),opacity .6s}
+.refill svg{width:132px;height:132px;animation:chipdrop .7s cubic-bezier(.25,1.5,.45,1) both}
+.refill b{font-size:50px;color:var(--good);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;animation:pop .35s .45s cubic-bezier(.2,1.6,.4,1) both}
+.refill.go svg{opacity:0;transition:opacity .25s}
+.refill.go{opacity:.25}
+.bank.bump{color:var(--good)}
+@keyframes chipdrop{0%{transform:translateY(-70vh) rotate(-14deg)}70%{transform:translateY(0) rotate(4deg)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.refill svg,.refill b{animation:none}}
 .fly{position:absolute;z-index:6;font-size:46px;color:var(--good);pointer-events:none;transition:transform .75s cubic-bezier(.5,0,.3,1),opacity .75s}
 .rules{list-style:none;margin:0;padding:0;width:100%;max-width:340px;text-align:left;font-size:24px}
 .rules li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1.5px dashed var(--line)}

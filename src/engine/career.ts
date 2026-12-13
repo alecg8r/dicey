@@ -19,6 +19,8 @@ export const BUY_INS = [1_000, 5_000, 20_000, 75_000, 250_000, 1_000_000, 3_000_
 export const WIN_MULT = 2;
 export const FIRST_WIN_BONUS = 3;
 export const LOSS_REFUND = 0.5;
+/** Hit $0 with nothing in play and the bankroll is topped back up to this. */
+export const REFILL = 1_000;
 export type Format = 1 | 3 | 5;
 export const TABLE_MULT: Record<Format, number> = { 1: 0.5, 3: 0.75, 5: 1 };
 
@@ -45,6 +47,7 @@ export interface Profile {
   table: ActiveMatch | null; // My Table match in progress (paused if you leave)
   stats: Record<string, number>;
   history?: number[]; // what you're worth after each match, for the stats chart
+  rev?: number; // bumps on every save, so the newest copy wins when syncing
 }
 
 /** Bankroll plus any stake held in a paused match. */
@@ -53,6 +56,12 @@ export function worth(p: Profile): number {
 }
 export function logWorth(p: Profile): void {
   p.history = [...(p.history ?? []), worth(p)].slice(-300);
+}
+
+/** Broke with nothing in play? Refill to REFILL so a save never dead-ends. */
+export function refillIfBroke(p: Profile): Profile {
+  if (p.ladder || p.table || p.bankroll >= 1) return p;
+  return { ...p, bankroll: REFILL, stats: { ...p.stats, refills: (p.stats.refills ?? 0) + 1 } };
 }
 
 export class CareerError extends Error {}

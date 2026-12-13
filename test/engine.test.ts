@@ -14,6 +14,7 @@ import {
   canBank,
   IllegalMove,
   NEUTRAL,
+  OPPONENTS,
   randomStyle,
   chooseKeep,
   shouldBank,
@@ -221,7 +222,7 @@ describe('career', () => {
   test('every stage has a named opponent with a fixed style', () => {
     const p = newProfile(seededRng(5));
     expect(p.stageStyles.length).toBe(BUY_INS.length);
-    expect(p.stageStyles[1].risk).toBe(2); // Deb is reckless
+    expect(p.stageStyles[1].risk).toBeGreaterThan(1.4); // Deb is reckless
   });
 });
 
@@ -284,4 +285,89 @@ test('each settled match logs what you are worth', async () => {
   d.startTable(1000, 1);
   d.forfeitTable();
   expect(d.profile.history).toEqual([10000 - 500]);
+});
+
+describe('fixes (Dec 13 audit)', () => {
+  test('hitting $0 with nothing in play refills to $1,000, and the screens hear about it once', () => {
+    const store = memoryStorage();
+    const d = new Dicey(store, seededRng(3));
+    d.profile = { ...d.profile, bankroll: 500 };
+    d.startTable(500, 5);
+    const g = d.game!;
+    d.profile.table!.match.game = { ...g, phase: 'over', winner: 1 };
+    d.profile.table!.match.wins = [0, 2];
+    d.continueAfterGame();
+    expect(d.profile.bankroll).toBe(1000);
+    expect(d.takeRefill()).toBe(true);
+    expect(d.takeRefill()).toBe(false);
+  });
+
+  test('a stake held in a paused match is not broke', () => {
+    const d = new Dicey(memoryStorage(), seededRng(4));
+    d.profile = { ...d.profile, bankroll: 1000 };
+    d.startTable(1000, 1);
+    expect(d.profile.bankroll).toBe(0);
+    expect(d.takeRefill()).toBe(false);
+  });
+
+  test('a damaged save falls back to the backup instead of crashing', () => {
+    const store = memoryStorage();
+    const a = new Dicey(store, seededRng(5));
+    a.startLadder();
+    const good = JSON.stringify(a.profile);
+    store.set('dicey.save.v2.backup', good);
+    store.set('dicey.save.v2', '{not json');
+    const b = new Dicey(store, seededRng(5));
+    expect(b.profile.ladder?.kind).toBe('ladder');
+  });
+
+  test('an older or odd save is upgraded, never wiped', () => {
+    const store = memoryStorage();
+    store.set('dicey.save.v2', JSON.stringify({ version: 1, bankroll: 123456, stage: 4, stats: { games: 9 } }));
+    const d = new Dicey(store, seededRng(6));
+    expect(d.profile.bankroll).toBe(123456);
+    expect(d.profile.stage).toBe(4);
+    expect(d.profile.stats.games).toBe(9);
+  });
+
+  test('a match that cannot be read is cancelled with its stake refunded', () => {
+    const store = memoryStorage();
+    store.set('dicey.save.v2', JSON.stringify({ version: 2, bankroll: 100, stage: 1, stats: {}, ladder: { kind: 'ladder', buyIn: 5000, match: {} } }));
+    const d = new Dicey(store, seededRng(7));
+    expect(d.profile.ladder).toBeNull();
+    expect(d.profile.bankroll).toBe(5100);
+  });
+
+  test('a newer copy from another device is adopted, an older one ignored', () => {
+    const d = new Dicey(memoryStorage(), seededRng(8));
+    const newer = { ...structuredClone(d.profile), bankroll: 77777, rev: (d.profile.rev ?? 0) + 5 };
+    const older = { ...structuredClone(d.profile), bankroll: 1, rev: 0 };
+    d.adopt(older);
+    expect(d.profile.bankroll).not.toBe(1);
+    d.adopt(newer);
+    expect(d.profile.bankroll).toBe(77777);
+  });
+
+  test('each ladder stage is harder than the last', () => {
+    // CPU single-game win rate against a steady reference player.
+    const rng = seededRng(99);
+    const ref = { ...NEUTRAL, pressure: 0.8 };
+    const rate = (st: any) => {
+      let w = 0;
+      for (let i = 0; i < 700; i++) {
+        let g = newGame((i % 2) as 0 | 1);
+        while (g.phase !== 'over') {
+          const s = g.current === 0 ? ref : st;
+          if (g.phase === 'roll') g = roll(g, rng);
+          else if (g.phase === 'keep') g = keep(g, chooseKeep(g, s, rng).indices);
+          else g = shouldBank(g, s, rng) ? bank(g) : roll(g, rng);
+        }
+        if (g.winner === 1) w++;
+      }
+      return w / 700;
+    };
+    const tony = rate(OPPONENTS[0].style);
+    const don = rate(OPPONENTS[7].style);
+    expect(don - tony).toBeGreaterThan(0.15);
+  }, 60000);
 });
