@@ -197,7 +197,7 @@ describe('career', () => {
   });
 
   test('My Table payouts scale by format', () => {
-    for (const [format, mult] of [[1, 0.5], [3, 0.75], [5, 1]] as const) {
+    for (const [format, mult] of [[1, 1], [3, 1.25], [5, 1.5]] as const) {
       const rng = seededRng(format);
       let p = startTableMatch(newProfile(rng), 10_000, format, rng);
       const need = (format + 1) / 2;
@@ -273,8 +273,8 @@ test('forfeiting a paused table match settles it as a loss', async () => {
   expect(d.profile.bankroll).toBe(start - 1000);
   d.forfeitTable();
   expect(d.profile.table).toBeNull();
-  expect(d.profile.bankroll).toBe(start - 750);
-  expect(d.profile.stats.moneyLost).toBe(750);
+  expect(d.profile.bankroll).toBe(start - 1000);
+  expect(d.profile.stats.moneyLost).toBe(1000);
   expect(_forfeit(d.profile)).toBe(d.profile);
 });
 
@@ -284,7 +284,7 @@ test('each settled match logs what you are worth', async () => {
   const d = new Dicey(memoryStorage());
   d.startTable(1000, 1);
   d.forfeitTable();
-  expect(d.profile.history).toEqual([10000 - 500]);
+  expect(d.profile.history).toEqual([10000 - 1000]);
 });
 
 describe('fixes (Dec 13 audit)', () => {

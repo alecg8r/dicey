@@ -4,7 +4,8 @@
 //   Win  -> buy-in back + 2x buy-in + 3x first-win bonus, move to next stage.
 //   Lose -> half the buy-in back; rechallenge when ready.
 // My Table: any bet up to the whole bankroll, held until the match ends;
-//   1 game / best of 3 / best of 5 win or lose 50% / 75% / 100% of the bet.
+//   lose the bet, or win 1x / 1.25x / 1.5x of it for 1 game / best of 3 / best of 5
+//   (longer matches pay more because they take longer and luck evens out).
 // The ladder and My Table each keep their own match in progress, so either
 // can be left mid-game and resumed while the other is played. One bankroll.
 // Seat 0 is always the player, seat 1 the CPU.
@@ -22,7 +23,8 @@ export const LOSS_REFUND = 0.5;
 /** Hit $0 with nothing in play and the bankroll is topped back up to this. */
 export const REFILL = 1_000;
 export type Format = 1 | 3 | 5;
-export const TABLE_MULT: Record<Format, number> = { 1: 0.5, 3: 0.75, 5: 1 };
+/** My Table: what a win pays on top of the bet back. A loss costs the bet. */
+export const TABLE_MULT: Record<Format, number> = { 1: 1, 3: 1.25, 5: 1.5 };
 
 export interface Match {
   format: Format;
@@ -107,7 +109,6 @@ export function forfeitTable(p: Profile): Profile {
   if (p.table?.kind !== 'table') return p;
   const s = structuredClone(p);
   const a = p.table;
-  s.bankroll += a.bet - Math.floor(a.bet * TABLE_MULT[a.match.format]);
   s.table = null;
   return s;
 }
@@ -142,8 +143,7 @@ export function afterGame(p: Profile, mode: Mode, rng: Rng): Profile {
       s.bankroll += Math.floor(a.buyIn * LOSS_REFUND);
     }
   } else {
-    const delta = Math.floor(a.bet * TABLE_MULT[m.format]);
-    s.bankroll += a.bet + (won ? delta : -delta);
+    if (won) s.bankroll += a.bet + Math.floor(a.bet * TABLE_MULT[m.format]);
   }
   s[mode] = null;
   return s;

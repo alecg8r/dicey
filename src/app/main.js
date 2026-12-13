@@ -312,9 +312,8 @@ function renderTable() {
   $('chalk').classList.toggle('off', !!t);
   $('scene').classList.toggle('locked', !!t);
   $('bet-num').textContent = money(bet);
-  const swing = Math.floor(bet * TABLE_MULT[format]);
-  $('win-amt').textContent = '+' + money(swing);
-  $('lose-amt').textContent = '−' + money(swing);
+  $('win-amt').textContent = '+' + money(Math.floor(bet * TABLE_MULT[format]));
+  $('lose-amt').textContent = '−' + money(bet);
   for (const b of document.querySelectorAll('[data-format]')) {
     const on = Number(b.dataset.format) === format;
     b.disabled = !!t;
@@ -752,7 +751,7 @@ async function gameOver() {
         ? won
           ? a.buyIn * (WIN_MULT + FIRST_WIN_BONUS)
           : -a.buyIn * (1 - LOSS_REFUND)
-        : (won ? 1 : -1) * Math.floor(a.bet * TABLE_MULT[m.format]);
+        : won ? Math.floor(a.bet * TABLE_MULT[m.format]) : -a.bet;
     box.style.color = net >= 0 ? 'var(--good)' : 'var(--bad)';
     box.innerHTML = `<b class="num">${net >= 0 ? '+' : '−'}$0</b>${underline(net >= 0 ? '#2F8A3D' : '#C81E3A')}`;
   }

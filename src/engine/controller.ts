@@ -8,7 +8,6 @@ import {
   afterGame,
   forfeitTable,
   logWorth,
-  TABLE_MULT,
   newProfile,
   refillIfBroke,
   startLadderMatch,
@@ -97,7 +96,7 @@ export class Dicey {
     const after = forfeitTable(this.profile);
     const st = { ...after.stats };
     st.matches = (st.matches ?? 0) + 1;
-    st.moneyLost = (st.moneyLost ?? 0) + Math.floor(a.bet * TABLE_MULT[a.match.format]);
+    st.moneyLost = (st.moneyLost ?? 0) + a.bet;
     st.streak = 0;
     after.stats = st;
     logWorth(after);
