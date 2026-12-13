@@ -282,6 +282,11 @@ function drawChart(series) {
   $('chart-lo').textContent = shortMoney(series[0]);
   $('chart-hi').textContent = shortMoney(series[series.length - 1]);
 }
+// Shop: empty for now (Dec 13, Alec).
+function renderShop() {
+  $('bank-shop').textContent = money(d.profile.bankroll);
+  show('shop');
+}
 function renderStats() {
   const p = d.profile;
   const st = p.stats;
@@ -971,7 +976,7 @@ async function boot() {
     refillMoment();
   };
   for (const b of document.querySelectorAll('[data-go]'))
-    b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
+    b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats, shop: renderShop })[b.dataset.go]();
   $('bet-slider').oninput = () => {
     snapSlider();
     renderTable();

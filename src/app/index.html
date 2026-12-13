@@ -101,7 +101,7 @@ html[data-btn=chunky] .acts .hl,html[data-btn=gold] .acts .hl,html[data-btn=outl
 .logo .tdice{gap:10px;margin:0}
 .logo .tdice i{width:58px;height:58px;font-size:42px}
 #home-play{margin:56px 0 0}
-.hlinks{display:flex;justify-content:center;gap:56px;margin:26px 0 auto}
+.hlinks{display:flex;justify-content:center;gap:40px;margin:26px 0 auto}
 #pick .cards{flex:1;display:flex;flex-direction:column;justify-content:center;gap:22px;padding-bottom:8dvh}
 .pcard{position:relative;display:flex;align-items:center;gap:14px;text-align:left;padding:22px 20px;transform:rotate(-1.2deg)}
 .pcard.felt{transform:rotate(1.2deg)}
@@ -118,7 +118,7 @@ html[data-btn=chunky] .acts .hl,html[data-btn=gold] .acts .hl,html[data-btn=outl
   <div class="head"><b class="bank num" id="bank-h" aria-label="Bankroll">$0</b></div>
   <div class="logo" aria-label="DICEY"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--c:#4FA8E0;--r:-7deg">D</i><i style="--c:#8E6BD1;--r:5deg">I</i><i style="--c:#C81E3A;--r:-3deg">C</i><i style="--c:#FF7A00;--r:8deg">E</i><i style="--c:#FFD400;--r:-5deg">Y</i></div></div>
   <button class="ink xl" id="home-play"><span>Play</span></button>
-  <div class="hlinks"><button class="hl" data-go="stats">Stats</button><button class="hl" data-open="rules">Rules</button></div>
+  <div class="hlinks"><button class="hl" data-go="stats">Stats</button><button class="hl" data-go="shop">Shop</button><button class="hl" data-open="rules">Rules</button></div>
 </section>
 <section class="screen" id="pick" hidden>
   <div class="head"><button class="back" data-go="home" aria-label="Home"></button><b class="bank num" id="bank-p" aria-label="Bankroll">$0</b></div>
@@ -175,6 +175,9 @@ html[data-btn=chunky] .acts .hl,html[data-btn=gold] .acts .hl,html[data-btn=outl
   <div class="foot"><button class="ink" id="table-play"><span>Play</span></button><button class="hl" id="table-new" hidden>New game</button></div>
 </section>
 
+<section class="screen" id="shop" hidden>
+  <div class="head"><button class="back" data-go="home" aria-label="Home"></button><h1>Shop</h1><b class="bank num" id="bank-shop" aria-label="Bankroll">$0</b></div>
+</section>
 <section class="screen" id="stats" hidden>
   <div class="head"><button class="back" data-go="home" aria-label="Home"></button><h1>Stats</h1><b class="bank num" id="bank-s" aria-label="Bankroll">$0</b></div>
   <div id="chart"><svg id="chart-svg" viewBox="0 0 340 200" preserveAspectRatio="none" aria-hidden="true"></svg><b class="num" id="chart-lo"></b><b class="num" id="chart-hi"></b></div>
