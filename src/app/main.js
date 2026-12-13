@@ -286,6 +286,7 @@ function drawChart(series) {
 // One roll of 6 dice each; the better score wins. A win doubles the pot, a loss loses it,
 // a tie pushes. Cash out any time. Every hand is a fair coin flip (sim/risk-sim.ts).
 let riskBusy = false;
+let riskArmed = false; // after a win, tap Double it, wait a beat, then hold to roll
 let riskLast = null; // last hand shown, so coming back keeps the table as it was
 function riskBet() {
   return betFromSlider(Number($('r-slider').value), d.profile.bankroll);
@@ -322,6 +323,7 @@ function wireRiskHold() {
   };
   const start = (e) => {
     if (btn.disabled || riskBusy || held) return;
+    if (d.profile.risk?.wins && !riskArmed) return; // Double it is a tap; the hold comes after the beat
     e.preventDefault();
     unlock();
     held = true; t0 = performance.now();
@@ -346,7 +348,27 @@ function wireRiskHold() {
   btn.addEventListener('pointercancel', end);
   btn.addEventListener('lostpointercapture', end);
   btn.addEventListener('contextmenu', (e) => e.preventDefault());
-  btn.onclick = (e) => { if (e.detail === 0 && !riskBusy) riskRoll(0.5); }; // keyboard
+  btn.onclick = (e) => {
+    if (riskBusy) return;
+    if (d.profile.risk?.wins && !riskArmed) return riskArm();
+    if (e.detail === 0) riskRoll(0.5); // keyboard
+  };
+}
+// Double it: clear the table, give it a beat, then the hold-to-roll comes back.
+async function riskArm() {
+  riskBusy = true;
+  riskButtons();
+  sfx.chips(); buzz(12);
+  riskLast = null;
+  riskDice('r-ddice', null); riskDice('r-ydice', null);
+  $('r-dpts').classList.remove('on'); $('r-ypts').classList.remove('on');
+  $('r-label').textContent = 'double or nothing';
+  await riskWord('DOUBLE', '#FFD400', 1000);
+  await wait(350);
+  riskArmed = true;
+  riskBusy = false;
+  riskButtons();
+  $('r-label').textContent = 'double or nothing';
 }
 function bestKeep(roll) {
   let best = null;
@@ -357,7 +379,7 @@ function riskButtons() {
   const r = d.profile.risk;
   const roll = $('r-roll').querySelector('span');
   if (r) {
-    roll.textContent = r.wins ? 'Double it' : 'Hold to roll';
+    roll.textContent = r.wins && !riskArmed ? 'Double it' : 'Hold to roll';
     $('r-cash').hidden = false;
     $('r-cash').querySelector('span').textContent = 'Take ' + shortMoney(r.pot);
   } else {
@@ -375,7 +397,7 @@ function riskIdle() {
   $('r-chalk').classList.toggle('off', !!r);
   $('r-chalk-art').innerHTML = SLIDERS.marker.draw(Number(sl.value) / 1000);
   $('r-pot').textContent = money(r ? r.pot : riskBet());
-  $('r-label').textContent = r ? (r.wins ? `${r.wins} in a row · cash out or double it` : 'riding') : 'your bet';
+  $('r-label').textContent = r ? (riskArmed ? 'double or nothing' : r.wins ? `${r.wins} in a row · take it or double it` : 'riding') : 'your bet';
   riskButtons();
 }
 function renderRisk() {
@@ -413,6 +435,7 @@ async function riskRoll(power = 0.5) {
   const before = d.profile.risk?.pot ?? riskBet();
   let hand;
   try { hand = d.riskRoll(riskBet()); } catch { riskButtons(); return; }
+  if (hand.result !== 'push') riskArmed = false;
   riskBusy = true; riskLast = hand;
   riskButtons();
   $('bank-r').textContent = money(d.profile.bankroll);
@@ -474,6 +497,7 @@ async function riskCash() {
   });
   riskBusy = false;
   riskLast = null;
+  riskArmed = false;
   riskIdle();
 }
 // Shop: empty for now (Dec 13, Alec).

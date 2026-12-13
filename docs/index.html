@@ -3154,6 +3154,7 @@ function drawChart(series) {
   $("chart-hi").textContent = shortMoney(series[series.length - 1]);
 }
 var riskBusy = false;
+var riskArmed = false;
 var riskLast = null;
 function riskBet() {
   return betFromSlider(Number($("r-slider").value), d.profile.bankroll);
@@ -3194,6 +3195,8 @@ function wireRiskHold() {
   const start = (e) => {
     if (btn.disabled || riskBusy || held)
       return;
+    if (d.profile.risk?.wins && !riskArmed)
+      return;
     e.preventDefault();
     unlock();
     held = true;
@@ -3228,9 +3231,31 @@ function wireRiskHold() {
   btn.addEventListener("lostpointercapture", end);
   btn.addEventListener("contextmenu", (e) => e.preventDefault());
   btn.onclick = (e) => {
-    if (e.detail === 0 && !riskBusy)
+    if (riskBusy)
+      return;
+    if (d.profile.risk?.wins && !riskArmed)
+      return riskArm();
+    if (e.detail === 0)
       riskRoll2(0.5);
   };
+}
+async function riskArm() {
+  riskBusy = true;
+  riskButtons();
+  sfx.chips();
+  buzz(12);
+  riskLast = null;
+  riskDice("r-ddice", null);
+  riskDice("r-ydice", null);
+  $("r-dpts").classList.remove("on");
+  $("r-ypts").classList.remove("on");
+  $("r-label").textContent = "double or nothing";
+  await riskWord("DOUBLE", "#FFD400", 1000);
+  await wait2(350);
+  riskArmed = true;
+  riskBusy = false;
+  riskButtons();
+  $("r-label").textContent = "double or nothing";
 }
 function bestKeep(roll) {
   let best = null;
@@ -3243,7 +3268,7 @@ function riskButtons() {
   const r = d.profile.risk;
   const roll = $("r-roll").querySelector("span");
   if (r) {
-    roll.textContent = r.wins ? "Double it" : "Hold to roll";
+    roll.textContent = r.wins && !riskArmed ? "Double it" : "Hold to roll";
     $("r-cash").hidden = false;
     $("r-cash").querySelector("span").textContent = "Take " + shortMoney(r.pot);
   } else {
@@ -3261,7 +3286,7 @@ function riskIdle() {
   $("r-chalk").classList.toggle("off", !!r);
   $("r-chalk-art").innerHTML = SLIDERS.marker.draw(Number(sl.value) / 1000);
   $("r-pot").textContent = money(r ? r.pot : riskBet());
-  $("r-label").textContent = r ? r.wins ? `${r.wins} in a row · cash out or double it` : "riding" : "your bet";
+  $("r-label").textContent = r ? riskArmed ? "double or nothing" : r.wins ? `${r.wins} in a row · take it or double it` : "riding" : "your bet";
   riskButtons();
 }
 function renderRisk() {
@@ -3314,6 +3339,8 @@ async function riskRoll2(power = 0.5) {
     riskButtons();
     return;
   }
+  if (hand.result !== "push")
+    riskArmed = false;
   riskBusy = true;
   riskLast = hand;
   riskButtons();
@@ -3393,6 +3420,7 @@ async function riskCash() {
   });
   riskBusy = false;
   riskLast = null;
+  riskArmed = false;
   riskIdle();
 }
 function renderShop() {
