@@ -37,6 +37,8 @@ let busy = false;
 let selected = [];
 let format = 3;
 let bet = 0;
+let armedAt = null; // turn total the player armed a losing bank at
+let armTimer = 0;
 
 // ---------- hand-drawn bits ----------
 const jit = (a) => (Math.random() * 2 - 1) * a;
@@ -392,7 +394,11 @@ function renderButtons() {
   label.textContent = !valid ? 'Pick dice' : left === 0 || left === 6 ? 'Roll 6' : `Roll ${left}`;
   const opened = g.onBoard[0] || total >= OPENER;
   bank.disabled = !valid || !opened;
-  bank.textContent = valid && !opened ? `${OPENER} to open` : total > 0 ? `Bank ${pts(total)}` : 'Bank';
+  // Last turn: banking at or below the leader ends the match as a loss, so ask twice.
+  const short = valid && opened && g.finalTurnBy === 1 && g.scores[0] + total <= g.scores[1];
+  if (!short || armedAt !== total) armedAt = null;
+  bank.classList.toggle('lose', short);
+  bank.textContent = valid && !opened ? `${OPENER} to open` : armedAt !== null ? 'Tap again to lose' : total > 0 ? `Bank ${pts(total)}` : 'Bank';
 }
 
 // ---------- big moments ----------
@@ -539,6 +545,16 @@ async function onRoll() {
 
 async function onBank() {
   if (busy || !d.isPlayerTurn) return;
+  if ($('btn-bank').classList.contains('lose') && armedAt === null) {
+    const g = d.game;
+    armedAt = g.turnPoints + ((g.phase === 'keep' ? selPoints() : 0) ?? 0);
+    clearTimeout(armTimer);
+    armTimer = setTimeout(() => { armedAt = null; renderButtons(); }, 3000);
+    renderButtons();
+    return;
+  }
+  clearTimeout(armTimer);
+  armedAt = null;
   busy = true;
   renderButtons();
   await commitKeep();

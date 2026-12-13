@@ -187,6 +187,7 @@ h1,h2,p{margin:0}
 .acts{display:flex;align-items:center;gap:12px;padding-top:4px}
 .acts .ink{flex:1}
 #btn-bank{min-width:120px}
+#btn-bank.lose{color:var(--bad)}
 #last{text-align:center;color:var(--bad)}
 </style>
 <section class="screen" id="game" hidden>
@@ -231,6 +232,14 @@ h1,h2,p{margin:0}
 @keyframes pop{from{transform:rotate(-10deg) scale(.3);opacity:0}to{transform:rotate(-10deg) scale(1);opacity:1}}
 .scrib path{stroke-dasharray:420;stroke-dashoffset:420;animation:draw .5s ease-out forwards}
 @keyframes draw{to{stroke-dashoffset:0}}
+.refill{position:absolute;left:50%;top:42%;z-index:7;display:grid;justify-items:center;gap:2px;pointer-events:none;translate:-50% -50%;transition:transform .6s cubic-bezier(.5,0,.3,1),opacity .6s}
+.refill svg{width:132px;height:132px;animation:chipdrop .7s cubic-bezier(.25,1.5,.45,1) both}
+.refill b{font-size:50px;color:var(--good);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;animation:pop .35s .45s cubic-bezier(.2,1.6,.4,1) both}
+.refill.go svg{opacity:0;transition:opacity .25s}
+.refill.go{opacity:.25}
+.bank.bump{color:var(--good)}
+@keyframes chipdrop{0%{transform:translateY(-70vh) rotate(-14deg)}70%{transform:translateY(0) rotate(4deg)}100%{transform:none}}
+@media (prefers-reduced-motion:reduce){.refill svg,.refill b{animation:none}}
 .fly{position:absolute;z-index:6;font-size:46px;color:var(--good);pointer-events:none;transition:transform .75s cubic-bezier(.5,0,.3,1),opacity .75s}
 .rules{list-style:none;margin:0;padding:0;width:100%;max-width:340px;text-align:left;font-size:24px}
 .rules li{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1.5px dashed var(--line)}
@@ -454,7 +463,35 @@ function clone(g) {
     log: [...g.log]
   };
 }
+// src/engine/evtable.ts
+var EV_STEP = 50;
+var EV_CAP = 8000;
+var ROLL_EV = [
+  [157, 171, 185, 200, 214, 229, 244, 259, 273, 288, 303, 318, 334, 349, 364, 380, 395, 411, 426, 442, 457, 473, 488, 504, 519, 535, 551, 566, 582, 598, 613, 629, 645, 660, 676, 692, 708, 723, 739, 755, 771, 787, 803, 819, 835, 851, 867, 883, 899, 915, 931, 947, 963, 979, 995, 1011, 1028, 1044, 1060, 1076, 1092, 1108, 1124, 1140, 1157, 1173, 1189, 1205, 1221, 1237, 1253, 1270, 1286, 1302, 1318, 1334, 1350, 1366, 1382, 1399, 1415, 1431, 1447, 1463, 1479, 1495, 1512, 1528, 1544, 1560, 1576, 1592, 1608, 1625, 1641, 1657, 1673, 1689, 1705, 1721, 1737, 1754, 1770, 1786, 1802, 1818, 1834, 1850, 1867, 1883, 1899, 1915, 1931, 1947, 1963, 1979, 1996, 2012, 2028, 2044, 2060, 2076, 2092, 2109, 2125, 2141, 2157, 2173, 2189, 2205, 2221, 2238, 2254, 2270, 2286, 2302, 2318, 2334, 2350, 2366, 2383, 2399, 2415, 2431, 2447, 2463, 2479, 2495, 2512, 2528, 2544, 2560, 2576, 2592, 2608, 2625, 2641, 2657, 2666, 2675, 2692],
+  [139, 150, 161, 177, 201, 228, 255, 283, 310, 337, 364, 391, 419, 446, 474, 501, 528, 556, 583, 610, 638, 665, 693, 720, 748, 775, 802, 830, 857, 885, 912, 940, 967, 995, 1022, 1050, 1077, 1105, 1132, 1160, 1187, 1215, 1242, 1270, 1297, 1325, 1352, 1380, 1408, 1435, 1463, 1490, 1518, 1546, 1573, 1601, 1628, 1656, 1684, 1711, 1739, 1766, 1794, 1822, 1849, 1877, 1904, 1932, 1960, 1987, 2015, 2042, 2070, 2098, 2125, 2153, 2180, 2208, 2236, 2263, 2291, 2318, 2346, 2374, 2401, 2429, 2456, 2484, 2512, 2539, 2567, 2594, 2622, 2650, 2677, 2705, 2732, 2760, 2788, 2815, 2843, 2870, 2898, 2926, 2953, 2981, 3008, 3036, 3064, 3091, 3119, 3146, 3174, 3202, 3229, 3257, 3284, 3312, 3340, 3367, 3395, 3422, 3450, 3478, 3505, 3533, 3560, 3588, 3616, 3643, 3671, 3698, 3726, 3754, 3781, 3809, 3836, 3864, 3892, 3919, 3947, 3974, 4002, 4029, 4057, 4085, 4112, 4140, 4167, 4195, 4223, 4250, 4278, 4306, 4333, 4361, 4387, 4412, 4439, 4467, 4494],
+  [151, 164, 183, 212, 247, 283, 319, 355, 391, 427, 463, 499, 534, 570, 606, 642, 678, 714, 750, 786, 822, 858, 894, 930, 966, 1002, 1038, 1073, 1109, 1145, 1181, 1217, 1253, 1289, 1325, 1361, 1397, 1433, 1469, 1505, 1541, 1577, 1613, 1649, 1685, 1721, 1757, 1793, 1829, 1865, 1901, 1937, 1973, 2009, 2045, 2081, 2117, 2153, 2189, 2225, 2261, 2297, 2333, 2370, 2406, 2442, 2478, 2514, 2550, 2586, 2622, 2658, 2694, 2730, 2766, 2802, 2838, 2874, 2910, 2946, 2982, 3018, 3054, 3090, 3126, 3162, 3198, 3234, 3270, 3306, 3342, 3378, 3414, 3450, 3486, 3522, 3558, 3594, 3630, 3666, 3702, 3738, 3774, 3810, 3846, 3882, 3918, 3955, 3991, 4027, 4063, 4099, 4135, 4171, 4207, 4243, 4279, 4315, 4351, 4387, 4423, 4459, 4495, 4531, 4567, 4603, 4639, 4675, 4711, 4747, 4783, 4819, 4855, 4891, 4927, 4963, 4999, 5035, 5071, 5107, 5143, 5179, 5215, 5251, 5287, 5323, 5359, 5395, 5431, 5467, 5503, 5539, 5575, 5611, 5646, 5682, 5717, 5753, 5790, 5826, 5862],
+  [192, 218, 250, 286, 322, 359, 398, 439, 481, 523, 565, 607, 649, 691, 733, 775, 817, 859, 901, 943, 985, 1027, 1069, 1111, 1153, 1195, 1237, 1279, 1321, 1363, 1405, 1447, 1489, 1531, 1573, 1615, 1657, 1699, 1741, 1783, 1825, 1868, 1910, 1952, 1994, 2036, 2078, 2120, 2162, 2204, 2246, 2288, 2330, 2372, 2414, 2456, 2499, 2541, 2583, 2625, 2667, 2709, 2751, 2793, 2835, 2877, 2919, 2961, 3003, 3045, 3088, 3130, 3172, 3214, 3256, 3298, 3340, 3382, 3424, 3466, 3508, 3550, 3592, 3634, 3677, 3719, 3761, 3803, 3845, 3887, 3929, 3971, 4013, 4055, 4097, 4139, 4181, 4223, 4266, 4308, 4350, 4392, 4434, 4476, 4518, 4560, 4602, 4644, 4686, 4728, 4770, 4812, 4854, 4897, 4939, 4981, 5023, 5065, 5107, 5149, 5191, 5233, 5275, 5317, 5359, 5401, 5443, 5486, 5528, 5570, 5612, 5654, 5696, 5738, 5780, 5822, 5864, 5906, 5948, 5990, 6032, 6074, 6117, 6159, 6201, 6243, 6285, 6327, 6369, 6411, 6453, 6495, 6536, 6578, 6620, 6662, 6704, 6746, 6789, 6831, 6873],
+  [278, 314, 351, 389, 428, 469, 511, 553, 595, 637, 679, 723, 767, 811, 855, 899, 943, 987, 1033, 1080, 1126, 1172, 1218, 1264, 1310, 1356, 1402, 1448, 1494, 1540, 1586, 1632, 1679, 1725, 1771, 1817, 1863, 1909, 1955, 2001, 2047, 2093, 2139, 2186, 2232, 2278, 2324, 2370, 2416, 2462, 2508, 2554, 2600, 2647, 2693, 2739, 2785, 2831, 2877, 2923, 2969, 3015, 3062, 3108, 3154, 3200, 3246, 3292, 3338, 3384, 3430, 3476, 3523, 3569, 3615, 3661, 3707, 3753, 3799, 3845, 3891, 3937, 3984, 4030, 4076, 4122, 4168, 4214, 4260, 4306, 4352, 4398, 4445, 4491, 4537, 4583, 4629, 4675, 4721, 4767, 4813, 4860, 4906, 4952, 4998, 5044, 5090, 5136, 5182, 5228, 5274, 5321, 5367, 5413, 5459, 5505, 5551, 5597, 5643, 5689, 5735, 5782, 5828, 5874, 5920, 5966, 6012, 6058, 6104, 6150, 6196, 6243, 6289, 6335, 6381, 6427, 6473, 6519, 6565, 6611, 6657, 6704, 6750, 6796, 6842, 6888, 6934, 6980, 7026, 7072, 7118, 7164, 7210, 7256, 7302, 7348, 7394, 7441, 7487, 7533, 7579],
+  [411, 451, 492, 535, 578, 621, 665, 709, 753, 798, 843, 888, 933, 978, 1023, 1069, 1115, 1162, 1208, 1255, 1301, 1348, 1394, 1441, 1487, 1534, 1581, 1628, 1675, 1722, 1769, 1817, 1864, 1911, 1958, 2005, 2052, 2099, 2146, 2194, 2242, 2290, 2338, 2385, 2433, 2481, 2529, 2577, 2624, 2672, 2720, 2768, 2816, 2865, 2913, 2962, 3010, 3058, 3107, 3155, 3204, 3252, 3300, 3349, 3397, 3446, 3494, 3542, 3591, 3639, 3688, 3736, 3784, 3833, 3881, 3930, 3978, 4026, 4075, 4123, 4172, 4220, 4269, 4317, 4365, 4414, 4462, 4511, 4559, 4607, 4656, 4704, 4753, 4801, 4849, 4898, 4946, 4995, 5043, 5091, 5140, 5188, 5237, 5285, 5333, 5382, 5430, 5479, 5527, 5575, 5624, 5672, 5721, 5769, 5817, 5866, 5914, 5963, 6011, 6059, 6108, 6156, 6205, 6253, 6301, 6350, 6398, 6447, 6495, 6543, 6592, 6640, 6689, 6737, 6785, 6834, 6882, 6931, 6979, 7027, 7075, 7124, 7172, 7220, 7269, 7317, 7365, 7414, 7462, 7511, 7559, 7607, 7656, 7704, 7753, 7801, 7850, 7898, 7947, 7995, 8043]
+];
+
 // src/engine/ai.ts
+function rollEV(n, t) {
+  if (t >= EV_CAP)
+    return 0;
+  const row = ROLL_EV[n - 1];
+  const i = t / EV_STEP;
+  const a = Math.floor(i);
+  return row[a] + (row[Math.min(a + 1, row.length - 1)] - row[a]) * (i - a);
+}
+var turnValue = (n, t) => Math.max(t, rollEV(n, t));
+var ODDS_BANK = {};
+for (let n = 1;n <= 5; n++) {
+  let t = 0;
+  while (t < EV_CAP && t < rollEV(n, t))
+    t += EV_STEP;
+  ODDS_BANK[n] = t;
+}
 var BASE = { 6: Infinity, 5: 2000, 4: 600, 3: 350, 2: 250, 1: 200 };
 var CONT = { 6: 400, 5: 290, 4: 210, 3: 150, 2: 110, 1: 70 };
 var lerp = (a, b, t) => a + (b - a) * t;
@@ -472,14 +509,14 @@ function randomStyle(rng, opts = {}) {
   };
 }
 var OPPONENTS = [
-  { name: "Tony", vibe: "Nervous", style: { risk: 0.5, pressure: 0.1, hotNerve: 0.1, openingPush: 0, endgame: 0.2, tilt: -0.5, keepGreed: 0.8, mistakes: 0.06 } },
-  { name: "Deb", vibe: "Reckless", style: { risk: 2, pressure: 0.2, hotNerve: 1, openingPush: 1, endgame: 0.3, tilt: 0.6, keepGreed: 0.2, mistakes: 0.05 } },
-  { name: "The Professor", vibe: "By the book", style: { risk: 1, pressure: 0.5, hotNerve: 0.6, openingPush: 0.3, endgame: 0.5, tilt: 0, keepGreed: 0.4, mistakes: 0.02 } },
-  { name: "Lucky Lou", vibe: "Streaky", style: { risk: 1.2, pressure: 0.4, hotNerve: 0.9, openingPush: 0.5, endgame: 0.5, tilt: 1, keepGreed: 0.5, mistakes: 0.04 } },
-  { name: "Rosa", vibe: "Patient", style: { risk: 0.8, pressure: 0.6, hotNerve: 0.4, openingPush: 0.2, endgame: 0.5, tilt: -0.6, keepGreed: 0.4, mistakes: 0.02 } },
-  { name: "Victor", vibe: "Showman", style: { risk: 1.1, pressure: 1, hotNerve: 0.8, openingPush: 0.6, endgame: 1, tilt: 0.3, keepGreed: 0.3, mistakes: 0.02 } },
-  { name: "Ice", vibe: "Cold", style: { risk: 1, pressure: 0.7, hotNerve: 0.6, openingPush: 0.3, endgame: 0.6, tilt: 0, keepGreed: 0.4, mistakes: 0.005 } },
-  { name: "Don", vibe: "Final boss", style: { risk: 1, pressure: 0.8, hotNerve: 0.6, openingPush: 0.3, endgame: 0.7, tilt: 0, keepGreed: 0.4, mistakes: 0 } }
+  { name: "Tony", vibe: "Nervous", style: { risk: 0.45, pressure: 0.1, hotNerve: 0.1, openingPush: 0, endgame: 0.2, tilt: -0.5, keepGreed: 0.8, mistakes: 0.25, skill: 0 } },
+  { name: "Deb", vibe: "Reckless", style: { risk: 1.6, pressure: 0.2, hotNerve: 1, openingPush: 1, endgame: 0.3, tilt: 0.6, keepGreed: 0.2, mistakes: 0.03, skill: 0 } },
+  { name: "The Professor", vibe: "By the book", style: { risk: 1, pressure: 0.5, hotNerve: 0.6, openingPush: 0.3, endgame: 0.5, tilt: 0, keepGreed: 0.4, mistakes: 0.08, skill: 0.2 } },
+  { name: "Lucky Lou", vibe: "Streaky", style: { risk: 1.2, pressure: 0.4, hotNerve: 0.9, openingPush: 0.5, endgame: 0.5, tilt: 1, keepGreed: 0.5, mistakes: 0.03, skill: 0.7 } },
+  { name: "Rosa", vibe: "Patient", style: { risk: 0.9, pressure: 0.6, hotNerve: 0.4, openingPush: 0.2, endgame: 0.5, tilt: -0.6, keepGreed: 0.4, mistakes: 0.04, skill: 0.3 } },
+  { name: "Victor", vibe: "Showman", style: { risk: 0.95, pressure: 1, hotNerve: 0.8, openingPush: 0.6, endgame: 1, tilt: 0.3, keepGreed: 0.3, mistakes: 0.005, skill: 1 } },
+  { name: "Ice", vibe: "Cold", style: { risk: 1, pressure: 0.7, hotNerve: 0.6, openingPush: 0.3, endgame: 0.6, tilt: 0, keepGreed: 0.4, mistakes: 0.004, skill: 1 } },
+  { name: "Don", vibe: "Final boss", style: { risk: 0.75, pressure: 0.8, hotNerve: 0.6, openingPush: 0.3, endgame: 0.7, tilt: 0, keepGreed: 0.4, mistakes: 0, skill: 1 } }
 ];
 function chooseKeep(g, style, rng) {
   const opts = keepOptions(g.roll);
@@ -488,13 +525,16 @@ function chooseKeep(g, style, rng) {
   if (rand01(rng) < style.mistakes)
     return opts[rng.int(opts.length)];
   const weight = lerp(0.6, 0.15, style.keepGreed);
+  const skill = style.skill ?? 0;
   let best = opts[0];
   let bestV = -Infinity;
   for (const o of opts) {
     let left = g.diceLeft - o.indices.length;
     if (left === 0)
       left = 6;
-    const v = o.points + weight * CONT[left];
+    const gut = o.points + weight * CONT[left];
+    const odds = skill > 0 ? turnValue(left, g.turnPoints + o.points) - g.turnPoints : gut;
+    const v = lerp(gut, odds, skill);
     if (v > bestV) {
       bestV = v;
       best = o;
@@ -513,7 +553,7 @@ function shouldBank(g, style, rng) {
     return mine > theirs;
   if (mine >= TARGET)
     return true;
-  let threshold = BASE[g.diceLeft] * style.risk;
+  let threshold = g.diceLeft === 6 ? 0 : lerp(BASE[g.diceLeft], ODDS_BANK[g.diceLeft], style.skill ?? 0) * style.risk;
   if (g.diceLeft === 6) {
     const cap = lerp(1200, 4000, style.hotNerve);
     threshold = g.turnPoints >= cap ? 0 : Infinity;
@@ -541,12 +581,18 @@ var BUY_INS = [1000, 5000, 20000, 75000, 250000, 1e6, 3000000, 1e7];
 var WIN_MULT = 2;
 var FIRST_WIN_BONUS = 3;
 var LOSS_REFUND = 0.5;
+var REFILL = 1000;
 var TABLE_MULT = { 1: 0.5, 3: 0.75, 5: 1 };
 function worth(p) {
   return p.bankroll + (p.ladder?.kind === "ladder" ? p.ladder.buyIn : 0) + (p.table?.kind === "table" ? p.table.bet : 0);
 }
 function logWorth(p) {
   p.history = [...p.history ?? [], worth(p)].slice(-300);
+}
+function refillIfBroke(p) {
+  if (p.ladder || p.table || p.bankroll >= 1)
+    return p;
+  return { ...p, bankroll: REFILL, stats: { ...p.stats, refills: (p.stats.refills ?? 0) + 1 } };
 }
 
 class CareerError extends Error {
@@ -633,20 +679,64 @@ function afterGame(p, mode, rng) {
 }
 // src/engine/save.ts
 var KEY = "dicey.save.v2";
+var SAVE_KEY = KEY;
+var BACKUP = KEY + ".backup";
 function save(store, p) {
-  store.set(KEY, JSON.stringify(p));
+  const json = JSON.stringify(p);
+  const prev = store.get(KEY);
+  if (prev && prev !== json)
+    store.set(BACKUP, prev);
+  store.set(KEY, json);
 }
 function load(store) {
-  const raw = store.get(KEY);
+  for (const key of [KEY, BACKUP]) {
+    const p = parseSave(store.get(key));
+    if (p)
+      return p;
+  }
+  return null;
+}
+function parseSave(raw) {
   if (!raw)
     return null;
-  const p = JSON.parse(raw);
-  return migrate(p);
+  try {
+    return migrate(JSON.parse(raw));
+  } catch {
+    return null;
+  }
 }
-function migrate(p) {
-  if (p.version === SAVE_VERSION)
-    return p;
-  return null;
+function migrate(raw) {
+  if (!raw || typeof raw !== "object")
+    return null;
+  const p = raw;
+  const num = (v, d) => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : d;
+  const out = {
+    ...p,
+    version: SAVE_VERSION,
+    bankroll: Math.floor(num(p.bankroll, START_BANKROLL)),
+    stage: Math.min(BUY_INS.length, Math.floor(num(p.stage, 0))),
+    stageStyles: Array.isArray(p.stageStyles) ? p.stageStyles : [],
+    ladder: null,
+    table: null,
+    stats: p.stats && typeof p.stats === "object" ? p.stats : {},
+    history: Array.isArray(p.history) ? p.history.filter((n) => Number.isFinite(n)) : undefined,
+    rev: Math.floor(num(p.rev, 0))
+  };
+  if (!out.history)
+    delete out.history;
+  for (const mode of ["ladder", "table"]) {
+    const a = p[mode];
+    if (!a)
+      continue;
+    const stake = num(a.kind === "ladder" ? a.buyIn : a.bet, 0);
+    const g = a.match?.game;
+    const ok = a.kind === mode && g && Array.isArray(g.scores) && Array.isArray(g.log) && typeof g.phase === "string" && a.match.cpuStyle;
+    if (ok)
+      out[mode] = a;
+    else
+      out.bankroll += stake;
+  }
+  return out;
 }
 function browserStorage() {
   return {
@@ -670,12 +760,34 @@ class Dicey {
   rng;
   profile;
   mode = "ladder";
+  refilled = false;
   constructor(store, rng = cryptoRng) {
     this.store = store;
     this.rng = rng;
     this.profile = load(store) ?? newProfile(rng);
     this.profile.stageStyles = OPPONENTS.map((o) => o.style);
-    this.commit(this.profile);
+    const ready = this.refill(this.profile);
+    this.commit(ready, ready !== this.profile);
+  }
+  adopt(p) {
+    if ((p.rev ?? 0) <= (this.profile.rev ?? 0))
+      return;
+    p.stageStyles = OPPONENTS.map((o) => o.style);
+    this.profile = p;
+    this.commit(this.refill(p), false);
+  }
+  takeRefill() {
+    const r = this.refilled;
+    this.refilled = false;
+    return r;
+  }
+  refill(p) {
+    const q = refillIfBroke(p);
+    if (q !== p) {
+      this.refilled = true;
+      q.history = [...q.history ?? [], q.bankroll].slice(-300);
+    }
+    return q;
   }
   get active() {
     return this.profile[this.mode];
@@ -709,7 +821,7 @@ class Dicey {
     st.streak = 0;
     after.stats = st;
     logWorth(after);
-    this.commit(after);
+    this.commit(this.refill(after));
   }
   playerRoll() {
     this.requirePlayer();
@@ -765,7 +877,7 @@ class Dicey {
       after.stats = st;
       logWorth(after);
     }
-    this.commit(after);
+    this.commit(this.refill(after));
   }
   track(before, after) {
     const st = { ...this.profile.stats };
@@ -798,7 +910,9 @@ class Dicey {
     const a = this.active;
     this.commit({ ...this.profile, [this.mode]: { ...a, match: { ...a.match, game: g } } });
   }
-  commit(p) {
+  commit(p, bump = true) {
+    if (bump)
+      p = { ...p, rev: (p.rev ?? 0) + 1 };
     this.profile = p;
     save(this.store, p);
   }
@@ -1477,6 +1591,65 @@ function startIntro(veil, targets) {
   return { landed, finish };
 }
 
+// src/app/cloud.js
+var local = browserStorage();
+var doc = null;
+var pending = null;
+var writing = false;
+async function flush() {
+  if (!doc || writing || pending === null)
+    return;
+  writing = true;
+  const json = pending;
+  pending = null;
+  try {
+    const p = JSON.parse(json);
+    await doc.set({ json, rev: p.rev ?? 0, at: Date.now() });
+  } catch {
+    if (pending === null)
+      pending = json;
+  }
+  writing = false;
+  if (pending !== null)
+    setTimeout(flush, 400);
+}
+var storage = {
+  get: (k) => local.get(k),
+  set(k, v) {
+    local.set(k, v);
+    if (k !== SAVE_KEY)
+      return;
+    pending = v;
+    setTimeout(flush, 600);
+  }
+};
+var timeout = (ms) => new Promise((r) => setTimeout(() => r(null), ms));
+async function connect(game, ms = 6000) {
+  try {
+    const use = globalThis.claude?.use;
+    if (!use)
+      return;
+    const [db, user] = await Promise.race([Promise.all([use("db"), use("user")]), timeout(ms)]) ?? [];
+    if (!db || !user)
+      return;
+    const id = await Promise.race([user.id(), timeout(ms)]);
+    if (!id)
+      return;
+    const ref = db.doc(`data/users/${id}/save`);
+    const snap = await Promise.race([ref.get(), timeout(ms)]);
+    if (!snap || !snap.exists && snap.metadata?.fromCache)
+      return;
+    const remote = snap.exists ? parseSave(snap.data().json) : null;
+    if (remote)
+      game.adopt(remote);
+    doc = ref;
+    if (!remote || (remote.rev ?? 0) < (game.profile.rev ?? 0)) {
+      pending = JSON.stringify(game.profile);
+      flush();
+    }
+  } catch {}
+}
+
 // src/app/main.js
 var $ = (id) => document.getElementById(id);
 var wait2 = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -1484,12 +1657,14 @@ var money = (n) => "$" + Math.round(n).toLocaleString("en-US");
 var short = (n) => n >= 1e6 ? `$${n / 1e6}M` : n >= 1000 ? `$${n / 1000}K` : `$${n}`;
 var pts = (n) => n.toLocaleString("en-US");
 var imp = (u) => import(u);
-var d = new Dicey(browserStorage());
+var d = new Dicey(storage);
 var view = null;
 var busy = false;
 var selected = [];
 var format = 3;
 var bet = 0;
+var armedAt = null;
+var armTimer = 0;
 var jit = (a) => (Math.random() * 2 - 1) * a;
 function blobPath(w, h, amp = 2) {
   const r = h / 2;
@@ -1836,7 +2011,11 @@ function renderButtons() {
   label.textContent = !valid ? "Pick dice" : left === 0 || left === 6 ? "Roll 6" : `Roll ${left}`;
   const opened = g.onBoard[0] || total >= OPENER;
   bank.disabled = !valid || !opened;
-  bank.textContent = valid && !opened ? `${OPENER} to open` : total > 0 ? `Bank ${pts(total)}` : "Bank";
+  const short = valid && opened && g.finalTurnBy === 1 && g.scores[0] + total <= g.scores[1];
+  if (!short || armedAt !== total)
+    armedAt = null;
+  bank.classList.toggle("lose", short);
+  bank.textContent = valid && !opened ? `${OPENER} to open` : armedAt !== null ? "Tap again to lose" : total > 0 ? `Bank ${pts(total)}` : "Bank";
 }
 function fxLayer() {
   const el = document.createElement("div");
@@ -1901,6 +2080,43 @@ async function bankFx(points, seat) {
   sc.textContent = pts(end);
   setTimeout(() => sc.classList.remove("bump"), 300);
 }
+async function refillMoment() {
+  if (!d.takeRefill())
+    return;
+  const bank = document.querySelector(".screen:not([hidden]) .bank");
+  const amt = d.profile.bankroll;
+  if (bank)
+    bank.textContent = money(0);
+  const el = document.createElement("div");
+  el.className = "refill";
+  el.setAttribute("aria-live", "polite");
+  el.innerHTML = `${CHIPS}<b class="num">+${money(amt)}</b>`;
+  $("app").append(el);
+  await wait2(1150);
+  if (bank) {
+    const a = el.querySelector("b").getBoundingClientRect();
+    const b = bank.getBoundingClientRect();
+    el.classList.add("go");
+    el.style.transform = `translate(${b.left + b.width / 2 - (a.left + a.width / 2)}px, ${b.top + b.height / 2 - (a.top + a.height / 2)}px) scale(.35)`;
+    await wait2(650);
+    const t0 = performance.now();
+    bank.classList.add("bump");
+    await new Promise((done) => {
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / 500);
+        bank.textContent = money(Math.round(amt * k / 10) * 10);
+        if (k < 1)
+          requestAnimationFrame(step);
+        else
+          done();
+      };
+      requestAnimationFrame(step);
+    });
+    bank.textContent = money(amt);
+    setTimeout(() => bank.classList.remove("bump"), 300);
+  }
+  el.remove();
+}
 function startPicking() {
   selected = [];
   view.setSelected([]);
@@ -1949,6 +2165,19 @@ async function onRoll() {
 async function onBank() {
   if (busy || !d.isPlayerTurn)
     return;
+  if ($("btn-bank").classList.contains("lose") && armedAt === null) {
+    const g = d.game;
+    armedAt = g.turnPoints + ((g.phase === "keep" ? selPoints() : 0) ?? 0);
+    clearTimeout(armTimer);
+    armTimer = setTimeout(() => {
+      armedAt = null;
+      renderButtons();
+    }, 3000);
+    renderButtons();
+    return;
+  }
+  clearTimeout(armTimer);
+  armedAt = null;
   busy = true;
   renderButtons();
   await commitKeep();
@@ -2050,6 +2279,7 @@ function onOverNext() {
     renderTable();
   else
     renderLadder();
+  refillMoment();
 }
 function enterGame() {
   show("game");
@@ -2115,6 +2345,7 @@ async function boot() {
   drawFace(document.querySelector("#you-row .face"), "#FFE98A");
   const table = $("dice");
   show("game");
+  const synced = connect(d);
   try {
     view = await Promise.race([create3D(table, imp), new Promise((_, no) => setTimeout(() => no(new Error("3D timed out")), 15000))]);
   } catch (err) {
@@ -2159,6 +2390,7 @@ async function boot() {
     d.forfeitTable();
     $("forfeit").hidden = true;
     renderTable();
+    refillMoment();
   };
   for (const b of document.querySelectorAll("[data-go]"))
     b.onclick = () => ({ home: renderHome, pick: renderPick, ladder: renderLadder, table: renderTable, stats: renderStats })[b.dataset.go]();
@@ -2175,8 +2407,10 @@ async function boot() {
     b.onclick = () => $(b.dataset.open).hidden = false;
   for (const b of document.querySelectorAll("[data-close]"))
     b.onclick = () => $(b.dataset.close).hidden = true;
+  await Promise.race([synced, wait2(2500)]);
   renderHome();
   await intro.finish();
+  refillMoment();
 }
 boot();
 </script>
