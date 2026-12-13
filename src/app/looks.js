@@ -9,7 +9,7 @@ export const LOOK_OPTIONS = [
   { key: 'bust', label: 'Bust', opts: [['stamp', 'Stamp'], ['sweep', 'Sweep'], ['sink', 'Sink']] },
   { key: 'feel', label: 'Feel', opts: [['calm', 'Calm'], ['lively', 'Lively'], ['big', 'Big']] },
 ];
-const DEFAULT = { table: 'night', kept: 'sets', bust: 'stamp', feel: 'calm', hot: 'hop', words: 'pop', shadow: 'soft', sel: 'gold', over: 'rain' };
+const DEFAULT = { table: 'black', kept: 'sets', bust: 'stamp', feel: 'calm', hot: 'hop', words: 'pop', shadow: 'soft', sel: 'white', over: 'rain' };
 export const FEEL_K = { calm: 0.55, lively: 1, big: 1.6 };
 
 // Alec's picks (Dec 13): dark table and kept dice grouped in sets, for every game.
@@ -31,13 +31,14 @@ const TABLES = {
   felt: { rail: '#A97C55', cloth: '#DCE6D2', w: 14, r: 40, line: null },
   poker: { rail: '#3B3029', cloth: '#BFD9B5', w: 22, r: 70, line: '#FFFDF7' },
   night: { rail: '#6E4A2E', cloth: '#2F5D46', w: 14, r: 40, line: null },
+  black: { rail: '#2B2B2B', cloth: '#141414', w: 14, r: 40, line: '#2F2F2F' },
 };
 export function tableArt(name) {
   const t = TABLES[name];
   if (!t) return '';
   const p = pen(31);
-  p.shape(box(p, 6, 6, 394, 594, t.r).map(([x, y]) => [x + 3, y + 6]), { fill: '#6B655D', line: false, op: 0.16 });
-  p.shape(box(p, 6, 6, 394, 594, t.r), { fill: t.rail, line: '#2A2723', w: 3, amp: 1.2 });
+  p.shape(box(p, 6, 6, 394, 594, t.r).map(([x, y]) => [x + 3, y + 6]), { fill: '#000', line: false, op: 0.5 });
+  p.shape(box(p, 6, 6, 394, 594, t.r), { fill: t.rail, line: '#000', w: 3, amp: 1.2 });
   p.shape(box(p, 6 + t.w, 6 + t.w, 394 - t.w, 594 - t.w, t.r - t.w * 0.6), { fill: t.cloth, line: darken(t.rail, 0.4), w: 2.4, amp: 1 });
   if (t.line) p.shape(box(p, 6 + t.w + 14, 6 + t.w + 14, 394 - t.w - 14, 594 - t.w - 14, t.r - t.w - 8), { line: t.line, w: 2, amp: 0.6 });
   return `<svg class="tbg" viewBox="0 0 400 600" preserveAspectRatio="none" aria-hidden="true">${p.done()}</svg>`;

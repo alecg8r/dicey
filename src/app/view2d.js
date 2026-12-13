@@ -91,6 +91,9 @@ export function create2D(table) {
     bust() {
       for (const d of [...roll, ...tray]) if (d) d.style.filter = 'grayscale(1) opacity(.55)';
     },
+    dim(on = true) {
+      for (const d of [...roll, ...tray]) if (d) d.style.filter = on ? 'grayscale(1) opacity(.55)' : '';
+    },
     hop(i) {
       tray[i]?.animate([{ translate: '0 0' }, { translate: '0 -14px' }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' });
     },

@@ -1,4 +1,6 @@
-export const COLORS = { $: '#3FA34D', D: '#4FA8E0', I: '#8E6BD1', C: '#C81E3A', E: '#FF7A00', Y: '#FFD400' };
-export const INK = '#2A2723';
-export const PEN = '#5A544C';
-export const PAPER = '#FFFDF7';
+// Black and white (Dec 13, DICEY Poker): white dice, black letters with a grey block shadow.
+export const COLORS = { $: '#141414', D: '#141414', I: '#141414', C: '#141414', E: '#141414', Y: '#141414' };
+export const INK = '#141414';
+export const PEN = '#141414';
+export const PAPER = '#FFFFFF';
+export const SHADE = '#A3A3A3';

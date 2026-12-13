@@ -3,7 +3,7 @@
 // wait on a web font. Drawn as: ink block shadow, then the colored letter with
 // an ink outline.
 
-import { COLORS, INK } from './theme.js';
+import { COLORS, INK, SHADE } from './theme.js';
 
 export const LETTER_PATHS = {
   "$": "M45.4 83.3L45.4 75.3Q40.2 75 35.7 73.9Q31.2 72.9 28.8 71.8L28.8 58.6L43.5 58.6Q43.5 60.7 44.4 61.6Q45.3 62.5 47.7 62.5Q49.8 62.5 50.8 61.9Q51.7 61.2 51.7 59.9Q51.7 58.9 50.9 58.2Q50.1 57.4 47.9 56.6Q40.4 53.8 36.4 51.5Q32.4 49.2 30.3 46Q28.2 42.8 28.2 37.7Q28.2 30.8 32.2 26.8Q36.2 22.8 45.4 21.8L45.4 14.1L54.1 14.1L54.1 21.7Q59.6 22 64 23.3Q68.4 24.5 70.5 25.8L70.5 37.8L56.5 37.8Q56.5 34.5 52.8 34.5Q50.6 34.5 49.6 35Q48.7 35.6 48.7 37Q48.7 38.1 49.5 38.6Q50.4 39.1 52.8 39.9Q59.1 41.9 63 43.9Q66.9 46 69.3 49.4Q71.8 52.8 71.8 58.3Q71.8 65.9 67.3 70.2Q62.8 74.4 54.1 75.2L54.1 83.3",
@@ -21,7 +21,7 @@ const LINE = 2.6; // ink outline width, in face units
 export function letterMarkup(ch, color = COLORS[ch]) {
   const d = LETTER_PATHS[ch];
   if (!d) return '';
-  return `<path d="${d}" transform="translate(${SHADOW} ${SHADOW})" fill="${INK}" stroke="${INK}" stroke-width="${LINE}" stroke-linejoin="round"/>` +
+  return `<path d="${d}" transform="translate(${SHADOW} ${SHADOW})" fill="${SHADE}" stroke="${SHADE}" stroke-width="${LINE}" stroke-linejoin="round"/>` +
     `<path d="${d}" fill="${color}" stroke="${INK}" stroke-width="${LINE}" stroke-linejoin="round" paint-order="stroke fill"/>`;
 }
 
@@ -47,12 +47,13 @@ export function drawLetter(ctx, ch, x, y, size) {
   ctx.scale(size / 100, size / 100);
   ctx.lineJoin = 'round';
   ctx.lineWidth = LINE;
-  ctx.fillStyle = ctx.strokeStyle = INK;
+  ctx.fillStyle = ctx.strokeStyle = SHADE;
   ctx.save();
   ctx.translate(SHADOW, SHADOW);
   ctx.fill(p);
   ctx.stroke(p);
   ctx.restore();
+  ctx.strokeStyle = INK;
   ctx.stroke(p);
   ctx.fillStyle = COLORS[ch];
   ctx.fill(p);

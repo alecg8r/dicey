@@ -174,9 +174,9 @@ export async function create3D(table, imp) {
   };
   function setSel(d, on) {
     d.sel = on;
-    const col = selMode === 'gold' ? 0xffd400 : selMode === 'glow' ? 0x9be3a5 : COLORS[d.face];
+    const col = selMode === 'white' ? 0xffffff : selMode === 'gold' ? 0xffd400 : selMode === 'glow' ? 0x9be3a5 : COLORS[d.face];
     d.hullMat.color.set(on && selMode !== 'ring' ? col : PEN);
-    d.hull.scale.setScalar(on ? (selMode === 'gold' ? 1.15 : selMode === 'glow' ? 1.13 : selMode === 'ring' ? 1 : 1.09) : 1);
+    d.hull.scale.setScalar(on ? (selMode === 'gold' || selMode === 'white' ? 1.15 : selMode === 'glow' ? 1.13 : selMode === 'ring' ? 1 : 1.09) : 1);
   }
 
   // ---- physics ----
@@ -644,6 +644,10 @@ export async function create3D(table, imp) {
         shiverAt = now;
         setTimeout(() => (dullTo = 1), 160);
       }
+    },
+    // A hand that pays nothing: the dice just go grey, no shiver. dim(false) brings them back.
+    dim(on = true) {
+      dullTo = on ? 1 : 0;
     },
     kick(k = 0.12) {
       shake = Math.max(shake, k * feelK);
