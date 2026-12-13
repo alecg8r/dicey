@@ -394,3 +394,56 @@ describe('risk', () => {
     expect(typeof start).toBe('number');
   });
 });
+
+describe('DICEY Poker', () => {
+  const { handOf, BETS, fitBet } = require('../src/engine/poker');
+  const { Dicey, memoryStorage, seededRng } = require('../src/engine');
+  const h = (s: string) => handOf([...s])?.id ?? null;
+  test('hands', () => {
+    expect(h('$$$$$$')).toBe('jackpot');
+    expect(h('DDDDDD')).toBe('six');
+    expect(h('YYYYY$')).toBe('five');
+    expect(h('$DICEY')).toBe('dicey');
+    expect(h('CCCCEE')).toBe('fourpair');
+    expect(h('IIIEEE')).toBe('twotrips');
+    expect(h('EEEEDI')).toBe('four');
+    expect(h('DDIICC')).toBe('threepairs');
+    expect(h('DDDIIC')).toBe(null);
+    expect(h('DDIICE')).toBe(null);
+  });
+  test('pays the paytable and keeps the bankroll honest', () => {
+    const store = memoryStorage();
+    const g = new Dicey(store, seededRng(3));
+    for (let i = 0; i < 400; i++) {
+      const before = g.profile.bankroll;
+      const bet = g.pokerBet;
+      if (bet < 1) break;
+      const hand = g.pokerDeal(bet);
+      expect(g.profile.bankroll).toBe(before - bet);
+      const held = hand.roll.map((f: string) => f === hand.roll[0]);
+      g.pokerHold(held);
+      const again = new Dicey(store, seededRng(9)); // leaving mid-hand keeps it
+      expect(again.hand.held).toEqual(held);
+      const r = g.pokerDraw(held);
+      r.final.forEach((f: string, i: number) => held[i] && expect(f).toBe(hand.roll[i]));
+      expect(r.win).toBe(r.hand ? bet * r.hand.pays : 0);
+      if (g.profile.bankroll > 0 && !g.takeRefill()) expect(g.profile.bankroll).toBe(before - bet + r.win);
+      expect(g.hand).toBeNull();
+    }
+  });
+  test('bets fit the bankroll', () => {
+    expect(fitBet(100, 60)).toBe(50);
+    expect(fitBet(100, 5)).toBe(5);
+    expect(fitBet(250, 10_000)).toBe(250);
+    expect(BETS[0]).toBe(10);
+  });
+  test('old modes give their money back', () => {
+    const store = memoryStorage();
+    const g = new Dicey(store, seededRng(1));
+    const start = g.profile.bankroll;
+    g.profile = { ...g.profile, bankroll: start - 300, risk: { stake: 100, pot: 300, wins: 1 } };
+    g.retireOldModes();
+    expect(g.profile.bankroll).toBe(start);
+    expect(g.profile.risk).toBeNull();
+  });
+});
