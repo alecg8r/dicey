@@ -19,7 +19,7 @@ import {
 import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
 import { COLORS } from './theme.js';
-import { FACES, HOUSE, faceSvg } from './faces.js';
+import { FACES, HOUSE, YOU, faceSvg } from './faces.js';
 import { TABLE_SCENE } from './tablescene.js';
 import { startIntro } from './intro.js';
 import { storage, connect } from './cloud.js';
@@ -82,10 +82,6 @@ function drawBar(svg, score, ghost = 0) {
     (g > 0.5 ? `<path d="${wline(a + 0.8, a + g, 3, 0.4)}" fill="none" stroke="#2F8A3D" stroke-width="5" stroke-dasharray="3 5" vector-effect="non-scaling-stroke" stroke-linecap="round"/>` : '') +
     `<path d="M100 -6 L100 6" stroke="#2A2723" stroke-width="2.5" vector-effect="non-scaling-stroke"/>`;
 }
-function drawFace(svg, fill) {
-  svg.innerHTML = `<path d="${blobPath(44, 44, 1.6)}" transform="translate(4 4)" fill="${fill}" stroke="#5A544C" stroke-width="2.4"/><path d="M17 22 l3 0 M32 22 l3 0" stroke="#2A2723" stroke-width="3" stroke-linecap="round"/><path d="M18 33 Q26 37 34 32" fill="none" stroke="#2A2723" stroke-width="2.4" stroke-linecap="round"/>`;
-}
-
 // ---------- engine helpers ----------
 const lastRoll = (g) => g.log.findLast((e) => e.t === 'roll').dice;
 function bustedLastRoll(g) {
@@ -714,7 +710,7 @@ async function boot() {
   $('scene-art').innerHTML = TABLE_SCENE;
   for (const sv of document.querySelectorAll('.len svg'))
     sv.innerHTML = `<path d="${roughRect(78, 96, 10, 1.2)}" transform="translate(2 3)" fill="#6B655D" fill-opacity=".18"/><path d="${roughRect(78, 96, 10, 1.4)}" fill="#FFFDF7" stroke="#5A544C" stroke-width="2.2"/>`;
-  drawFace(document.querySelector('#you-row .face'), '#FFE98A');
+  document.querySelector('#you-row .face').outerHTML = faceSvg(YOU, 44).replace('<svg', '<svg class="face"');
   const table = $('dice');
   show('game');
   const synced = connect(d); // pick up a newer save from the player's account
