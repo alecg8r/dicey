@@ -9,23 +9,13 @@ export const LOOK_OPTIONS = [
   { key: 'bust', label: 'Bust', opts: [['stamp', 'Stamp'], ['sweep', 'Sweep'], ['sink', 'Sink']] },
   { key: 'feel', label: 'Feel', opts: [['calm', 'Calm'], ['lively', 'Lively'], ['big', 'Big']] },
 ];
-const DEFAULT = { table: 'paper', kept: 'row', bust: 'stamp', feel: 'lively' };
+const DEFAULT = { table: 'night', kept: 'sets', bust: 'stamp', feel: 'lively' };
 export const FEEL_K = { calm: 0.55, lively: 1, big: 1.6 };
 
+// Alec's picks (Dec 13): dark table and kept dice grouped in sets, for every game.
 export function loadLooks() {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) || '{}');
-    const out = { ...DEFAULT };
-    for (const o of LOOK_OPTIONS) if (o.opts.some(([v]) => v === s[o.key])) out[o.key] = s[o.key];
-    return out;
-  } catch {
-    return { ...DEFAULT };
-  }
-}
-export function saveLooks(l) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(l));
-  } catch {}
+  try { localStorage.removeItem(KEY); } catch {}
+  return { ...DEFAULT };
 }
 
 // The table drawn behind the 3D dice, stretched to the dice area (400 x 600 box).
