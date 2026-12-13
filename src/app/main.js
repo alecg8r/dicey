@@ -739,7 +739,7 @@ async function boot() {
     $('ladder-play').click();
   };
   $('home-play').onclick = renderPick;
-  $('pick-chips').innerHTML = CHIPS;
+  $('pick-chips').innerHTML = faceSvg(HOUSE, 96);
   $('ladder-play').onclick = () => {
     d.setMode('ladder');
     if (!d.active) d.startLadder();
