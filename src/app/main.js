@@ -299,6 +299,55 @@ function riskDice(id, roll, keep) {
     return `<i class="rd ${cls}" style="--r:${r}deg;--d:${(i * 0.07).toFixed(2)}s">${letterSvg(f)}</i>`;
   }).join('');
 }
+const RISK_FACES = ['$', 'D', 'I', 'C', 'E', 'Y'];
+function riskScramble(id) {
+  const el = $(id);
+  if (!el.querySelector('.rd:not(.ghost)')) riskDice(id, RISK_FACES.map(() => RISK_FACES[0]));
+  for (const t of el.querySelectorAll('.rd')) {
+    t.classList.remove('on', 'off');
+    t.innerHTML = letterSvg(RISK_FACES[Math.floor(Math.random() * 6)]);
+  }
+}
+// Hold to roll: your dice rattle in their squares, harder the longer you hold.
+function wireRiskHold() {
+  const btn = $('r-roll'), dice = $('r-ydice');
+  let t0 = 0, timer = 0, held = false;
+  const tickHold = () => {
+    const p = Math.min(1, (performance.now() - t0) / 1200);
+    dice.style.setProperty('--k', (0.6 + p * 1.1).toFixed(2));
+    riskScramble('r-ydice');
+    sfx.rattle(0.3 + 0.7 * p);
+    buzz(Math.round(5 + 10 * p));
+    timer = setTimeout(tickHold, 95 - 35 * p);
+  };
+  const start = (e) => {
+    if (btn.disabled || riskBusy || held) return;
+    e.preventDefault();
+    unlock();
+    held = true; t0 = performance.now();
+    btn.setPointerCapture?.(e.pointerId);
+    $('r-word').innerHTML = ''; $('r-center').classList.remove('worded');
+    $('r-ypts').classList.remove('on'); $('r-dpts').classList.remove('on');
+    dice.classList.add('shake');
+    btn.querySelector('span').textContent = 'Let go';
+    tickHold();
+  };
+  const end = async () => {
+    if (!held) return;
+    held = false;
+    clearTimeout(timer);
+    let ms = performance.now() - t0;
+    while (ms < 350) { riskScramble('r-ydice'); sfx.rattle(0.4); await wait(80); ms += 80; } // a tap still gets a quick shake
+    dice.classList.remove('shake');
+    riskRoll(Math.min(1, ms / 1200));
+  };
+  btn.addEventListener('pointerdown', start);
+  btn.addEventListener('pointerup', end);
+  btn.addEventListener('pointercancel', end);
+  btn.addEventListener('lostpointercapture', end);
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());
+  btn.onclick = (e) => { if (e.detail === 0 && !riskBusy) riskRoll(0.5); }; // keyboard
+}
 function bestKeep(roll) {
   let best = null;
   for (const o of keepOptions(roll)) if (!best || o.points > best.points) best = o;
@@ -308,11 +357,11 @@ function riskButtons() {
   const r = d.profile.risk;
   const roll = $('r-roll').querySelector('span');
   if (r) {
-    roll.textContent = r.wins ? 'Double it' : 'Roll';
+    roll.textContent = r.wins ? 'Double it' : 'Hold to roll';
     $('r-cash').hidden = false;
     $('r-cash').querySelector('span').textContent = 'Take ' + shortMoney(r.pot);
   } else {
-    roll.textContent = riskLast ? 'Roll again' : 'Roll';
+    roll.textContent = 'Hold to roll';
     $('r-cash').hidden = true;
   }
   $('r-roll').disabled = riskBusy || (!r && riskBet() < 1);
@@ -358,12 +407,12 @@ function countPot(from, to, ms = 520) {
     requestAnimationFrame(step);
   });
 }
-async function riskRoll() {
+async function riskRoll(power = 0.5) {
   if (riskBusy) return;
   unlock();
   const before = d.profile.risk?.pot ?? riskBet();
   let hand;
-  try { hand = d.riskRoll(riskBet()); } catch { return; }
+  try { hand = d.riskRoll(riskBet()); } catch { riskButtons(); return; }
   riskBusy = true; riskLast = hand;
   riskButtons();
   $('bank-r').textContent = money(d.profile.bankroll);
@@ -371,19 +420,21 @@ async function riskRoll() {
   $('r-pot').textContent = money(before);
   $('r-label').textContent = 'on the line';
   $('r-dpts').classList.remove('on'); $('r-ypts').classList.remove('on');
-  for (let i = 0; i < 5; i++) { sfx.rattle(0.4 + i * 0.1); await wait(45); }
-  riskDice('r-ddice', hand.dealer, hand.dealerPts ? bestKeep(hand.dealer) : null);
-  for (let i = 0; i < 6; i++) setTimeout(() => sfx.hit(0.35, i ? 'die' : 'floor'), i * 70);
-  await wait(560);
-  $('r-dpts').textContent = hand.dealerPts ? pts(hand.dealerPts) : 'Bust';
-  $('r-dpts').classList.add('on');
-  await wait(380);
-  for (let i = 0; i < 5; i++) { sfx.rattle(0.5 + i * 0.1); await wait(45); }
   riskDice('r-ydice', hand.you, hand.youPts ? bestKeep(hand.you) : null);
-  for (let i = 0; i < 6; i++) setTimeout(() => sfx.hit(0.45, i ? 'die' : 'floor'), i * 70);
-  await wait(560);
+  for (let i = 0; i < 6; i++) setTimeout(() => sfx.hit(0.3 + power * 0.4, i ? 'die' : 'floor'), i * 55);
+  buzz(Math.round(10 + 14 * power));
+  await wait(480);
   $('r-ypts').textContent = hand.youPts ? pts(hand.youPts) : 'Bust';
   $('r-ypts').classList.add('on');
+  await wait(420);
+  $('r-ddice').classList.add('shake');
+  for (let i = 0; i < 9; i++) { sfx.rattle(0.35 + i * 0.05); riskScramble('r-ddice'); await wait(70); }
+  $('r-ddice').classList.remove('shake');
+  riskDice('r-ddice', hand.dealer, hand.dealerPts ? bestKeep(hand.dealer) : null);
+  for (let i = 0; i < 6; i++) setTimeout(() => sfx.hit(0.4, i ? 'die' : 'floor'), i * 55);
+  await wait(480);
+  $('r-dpts').textContent = hand.dealerPts ? pts(hand.dealerPts) : 'Bust';
+  $('r-dpts').classList.add('on');
   await wait(300);
   if (hand.result === 'win') {
     sfx.win(); buzz([14, 40, 14]);
@@ -1107,7 +1158,7 @@ async function boot() {
     if (!d.active) d.startLadder();
     enterGame();
   };
-  $('r-roll').onclick = riskRoll;
+  wireRiskHold();
   $('r-cash').onclick = riskCash;
   $('r-slider').oninput = () => {
     const sl = $('r-slider');
