@@ -1,0 +1,52 @@
+<style>
+#app{height:64dvh!important}
+#lab{position:fixed;left:0;right:0;bottom:0;height:36dvh;overflow:auto;background:#EFE8DA;border-top:2px solid #2A2723;padding:10px 12px 24px;z-index:50;box-sizing:border-box;max-width:480px;margin:0 auto;font-family:system-ui,sans-serif}
+#lab h3{margin:8px 0 4px;font:600 13px system-ui,sans-serif;color:#6B655D;text-transform:uppercase;letter-spacing:.04em}
+#lab .r{display:flex;flex-wrap:wrap;gap:6px}
+#lab button{font:600 15px system-ui,sans-serif;padding:6px 12px;border:1.5px solid #2A2723;border-radius:10px;background:#FFFDF7;color:#2A2723;min-height:0;min-width:0}
+#lab button[aria-pressed=true]{background:#FFE27A}
+#lab #mix{font:600 13px system-ui,sans-serif;margin-top:10px}
+</style>
+<div id="lab"><h3>Screen</h3><div class="r" id="scr"></div><div id="rows"></div><div id="mix"></div></div>
+<script>
+(() => {
+  const FONTS = [['gaegu','Gaegu (now)','Gaegu'],['fredoka','Fredoka','Fredoka'],['baloo','Baloo','Baloo 2'],['nunito','Nunito','Nunito'],['rubik','Rubik','Rubik'],['outfit','Outfit','Outfit'],['bricolage','Bricolage','Bricolage Grotesque'],['lilita','Lilita','Lilita One'],['slab','Slab + Nunito','Alfa Slab One']];
+  const BTNS = [['blob','Ink blob (now)'],['pill','Pill'],['chunky','Chunky'],['gold','Gold'],['felt','Felt'],['outline','Outline']];
+  const pick = { font: 'gaegu', btn: 'blob' };
+  let A, screen = 'home';
+  const $ = (id) => document.getElementById(id);
+  const SCREENS = [['home','Home'],['pick','Mode'],['ladder','Ladder'],['table','My Table'],['game','Game'],['win','You win']];
+  function go(s) {
+    screen = s; $('over').hidden = true;
+    if (s === 'home') A.renderHome(); else if (s === 'pick') A.renderPick(); else if (s === 'ladder') A.renderLadder(); else if (s === 'table') A.renderTable();
+    else if (s === 'game' || s === 'win') {
+      A.show('game'); $('cpu-name').textContent = 'Tony'; $('you-score').textContent = '2,350'; $('cpu-score').textContent = '1,900';
+      $('btn-roll').disabled = false; $('btn-bank').disabled = false; $('turn-points').textContent = '450';
+      if (s === 'win') {
+        const o = $('over'); o.classList.remove('show');
+        $('over-title').innerHTML = A.stampSvg('YOU WIN', '#2F8A3D', 'stampw big');
+        const b = $('over-stamp'); b.hidden = false; b.style.color = 'var(--good)';
+        b.innerHTML = `<b class="num">+$1,250</b>${A.underline('#2F8A3D')}`;
+        o.hidden = false; void o.offsetWidth; o.classList.add('show'); A.overFx(true);
+        $('over-next').onclick = () => go('game');
+      }
+    }
+    for (const b of document.querySelectorAll('#scr button')) b.setAttribute('aria-pressed', String(b.dataset.s === s));
+  }
+  function apply() {
+    document.documentElement.dataset.font = pick.font; document.documentElement.dataset.btn = pick.btn;
+    for (const b of document.querySelectorAll('#rows button')) b.setAttribute('aria-pressed', String(pick[b.dataset.k] === b.dataset.v));
+    $('mix').textContent = 'Your pick: ' + FONTS.find((f) => f[0] === pick.font)[1] + ' · ' + BTNS.find((f) => f[0] === pick.btn)[1];
+  }
+  window.__LAB = (api) => {
+    A = api;
+    $('scr').innerHTML = SCREENS.map(([v, t]) => `<button data-s="${v}">${t}</button>`).join('');
+    $('rows').innerHTML = `<h3>Font</h3><div class="r">${FONTS.map(([v, t, fam]) => `<button data-k="font" data-v="${v}" style="font-family:'${fam}';font-size:17px">${t}</button>`).join('')}</div>` +
+      `<h3>Main buttons</h3><div class="r">${BTNS.map(([v, t]) => `<button data-k="btn" data-v="${v}">${t}</button>`).join('')}</div>`;
+    for (const b of document.querySelectorAll('#scr button')) b.onclick = () => go(b.dataset.s);
+    for (const b of document.querySelectorAll('#rows button')) b.onclick = () => { pick[b.dataset.k] = b.dataset.v; apply(); };
+    apply(); go('home');
+  };
+  const skip = setInterval(() => { const l = $('loading'); if (l && !l.hidden) l.click(); else if (A) clearInterval(skip); }, 300);
+})();
+</script>
