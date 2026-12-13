@@ -21,6 +21,7 @@ import { create3D } from './view3d.js';
 import { COLORS } from './theme.js';
 import { FACES, HOUSE, faceSvg } from './faces.js';
 import { TABLE_SCENE } from './tablescene.js';
+import { startIntro } from './intro.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -633,6 +634,7 @@ function wireHoldToRoll() {
 }
 
 async function boot() {
+  const intro = startIntro($('loading'), [...document.querySelectorAll('#logo-dice i')]);
   for (const b of document.querySelectorAll('.ink')) inkify(b);
   for (const b of document.querySelectorAll('.back')) b.innerHTML = ICON_BACK;
   for (const b of document.querySelectorAll('.x')) b.innerHTML = ICON_X;
@@ -652,7 +654,6 @@ async function boot() {
     table.querySelector('canvas')?.remove();
     view = create2D(table);
   }
-  setTimeout(() => ($('loading').hidden = true), 900);
 
   wireHoldToRoll();
   $('btn-bank').onclick = onBank;
@@ -703,6 +704,7 @@ async function boot() {
   for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => ($(b.dataset.close).hidden = true);
 
   renderHome();
+  await intro.finish();
 }
 
 boot();
