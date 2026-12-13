@@ -12,6 +12,9 @@ import {
   refillIfBroke,
   startLadderMatch,
   startTableMatch,
+  riskRoll,
+  riskCashOut,
+  type RiskHand,
   type Format,
   type Mode,
   type ActiveMatch,
@@ -87,6 +90,32 @@ export class Dicey {
   startTable(bet: number, format: Format): void {
     this.mode = 'table';
     this.commit(startTableMatch(this.profile, bet, format, this.rng));
+  }
+
+  /** Risk: roll a hand (puts the bet in if no pot is riding). */
+  riskRoll(bet: number): RiskHand {
+    const { profile, hand } = riskRoll(this.profile, bet, this.rng);
+    const st = { ...profile.stats };
+    st.riskHands = (st.riskHands ?? 0) + 1;
+    if (hand.result === 'win') st.riskBest = Math.max(st.riskBest ?? 0, profile.risk!.pot);
+    if (hand.result === 'lose') {
+      st.moneyLost = (st.moneyLost ?? 0) + (this.profile.risk?.stake ?? bet);
+      logWorth(profile);
+    }
+    const ready = this.refill({ ...profile, stats: st });
+    this.commit(ready);
+    return hand;
+  }
+  /** Risk: take the pot. */
+  riskCashOut(): void {
+    const r = this.profile.risk;
+    if (!r) return;
+    const after = riskCashOut(this.profile);
+    const st = { ...after.stats };
+    st.moneyWon = (st.moneyWon ?? 0) + (r.pot - r.stake);
+    after.stats = st;
+    logWorth(after);
+    this.commit(after);
   }
 
   /** New game at My Table: the paused match is forfeited as a loss. */

@@ -8,9 +8,11 @@
 //   (longer matches pay more because they take longer and luck evens out).
 // The ladder and My Table each keep their own match in progress, so either
 // can be left mid-game and resumed while the other is played. One bankroll.
+// Risk: double or nothing against the dealer, one roll at a time (see below).
 // Seat 0 is always the player, seat 1 the CPU.
 
-import { type Rng } from './dice';
+import { rollDice, type Face, type Rng } from './dice';
+import { isBust, keepOptions } from './scoring';
 import { OPPONENTS, randomStyle, type Style } from './ai';
 import { newGame, type GameState, type Seat } from './game';
 
@@ -50,11 +52,19 @@ export interface Profile {
   stats: Record<string, number>;
   history?: number[]; // what you're worth after each match, for the stats chart
   rev?: number; // bumps on every save, so the newest copy wins when syncing
+  risk?: RiskPot | null; // Risk: a pot still riding (cash out or roll again)
+}
+
+/** Risk: double or nothing against the dealer. */
+export interface RiskPot {
+  stake: number; // what you put in
+  pot: number; // what cashing out pays now
+  wins: number; // wins in a row on this pot
 }
 
 /** Bankroll plus any stake held in a paused match. */
 export function worth(p: Profile): number {
-  return p.bankroll + (p.ladder?.kind === 'ladder' ? p.ladder.buyIn : 0) + (p.table?.kind === 'table' ? p.table.bet : 0);
+  return p.bankroll + (p.ladder?.kind === 'ladder' ? p.ladder.buyIn : 0) + (p.table?.kind === 'table' ? p.table.bet : 0) + (p.risk?.pot ?? 0);
 }
 export function logWorth(p: Profile): void {
   p.history = [...(p.history ?? []), worth(p)].slice(-300);
@@ -62,7 +72,7 @@ export function logWorth(p: Profile): void {
 
 /** Broke with nothing in play? Refill to REFILL so a save never dead-ends. */
 export function refillIfBroke(p: Profile): Profile {
-  if (p.ladder || p.table || p.bankroll >= 1) return p;
+  if (p.ladder || p.table || p.risk || p.bankroll >= 1) return p;
   return { ...p, bankroll: REFILL, stats: { ...p.stats, refills: (p.stats.refills ?? 0) + 1 } };
 }
 
@@ -147,4 +157,45 @@ export function afterGame(p: Profile, mode: Mode, rng: Rng): Profile {
   }
   s[mode] = null;
   return s;
+}
+
+// ---- Risk: you and the dealer each roll 6 dice once; the better score wins. ----
+// Ties push (roll again for the same pot), so every hand is a fair coin flip:
+// a win doubles the pot, a loss loses it all, cash out any time.
+export type RiskResult = 'win' | 'lose' | 'push';
+export interface RiskHand { you: Face[]; dealer: Face[]; youPts: number; dealerPts: number; result: RiskResult }
+
+/** Best score one roll of 6 dice is worth (0 for a bust). */
+export function bestScore(roll: Face[]): number {
+  if (isBust(roll)) return 0;
+  return Math.max(0, ...keepOptions(roll).map((o) => o.points));
+}
+
+export function riskHand(rng: Rng): RiskHand {
+  const you = rollDice(6, rng);
+  const dealer = rollDice(6, rng);
+  const youPts = bestScore(you);
+  const dealerPts = bestScore(dealer);
+  return { you, dealer, youPts, dealerPts, result: youPts > dealerPts ? 'win' : youPts < dealerPts ? 'lose' : 'push' };
+}
+
+/** Roll a hand: puts the bet in first if no pot is riding. */
+export function riskRoll(p: Profile, bet: number, rng: Rng): { profile: Profile; hand: RiskHand } {
+  let q = p;
+  if (!q.risk) {
+    bet = Math.floor(bet);
+    if (bet < 1 || bet > q.bankroll) throw new CareerError('bad bet');
+    q = { ...q, bankroll: q.bankroll - bet, risk: { stake: bet, pot: bet, wins: 0 } };
+  }
+  const hand = riskHand(rng);
+  const r = q.risk!;
+  if (hand.result === 'win') q = { ...q, risk: { ...r, pot: r.pot * 2, wins: r.wins + 1 } };
+  else if (hand.result === 'lose') q = { ...q, risk: null };
+  return { profile: q, hand };
+}
+
+/** Take the pot. */
+export function riskCashOut(p: Profile): Profile {
+  if (!p.risk) return p;
+  return { ...p, bankroll: p.bankroll + p.risk.pot, risk: null };
 }

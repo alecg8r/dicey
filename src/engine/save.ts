@@ -62,6 +62,9 @@ function migrate(raw: unknown): Profile | null {
     rev: Math.floor(num(p.rev, 0)),
   };
   if (!out.history) delete out.history;
+  const r = p.risk as any;
+  if (r && num(r.pot, 0) >= 1 && num(r.stake, 0) >= 1) out.risk = { stake: Math.floor(r.stake), pot: Math.floor(r.pot), wins: Math.floor(num(r.wins, 0)) };
+  else delete out.risk;
   for (const mode of ['ladder', 'table'] as const) {
     const a = p[mode] as any;
     if (!a) continue;

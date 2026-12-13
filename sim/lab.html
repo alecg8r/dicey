@@ -1,0 +1,70 @@
+<style>
+#app{height:62dvh!important}
+#game .acts,#btn-all{display:none!important}
+#lab{position:fixed;left:0;right:0;bottom:0;height:38dvh;overflow:auto;background:#F6F1E7;border-top:2.6px solid #2A2723;padding:10px 12px 24px;z-index:50;font-family:Gaegu,cursive;box-sizing:border-box;max-width:480px;margin:0 auto}
+#lab h3{margin:8px 0 4px;font:700 15px Quicksand,sans-serif;color:#6B655D}
+#lab .r{display:flex;flex-wrap:wrap;gap:6px}
+#lab button{font:700 18px Gaegu,cursive;padding:4px 12px;border:2.2px solid #2A2723;border-radius:12px 9px 13px 8px/9px 13px 8px 12px;background:#FFFDF7;color:#2A2723}
+#lab button[aria-pressed=true]{background:#FFE27A}
+#lab .play button{background:#2A2723;color:#FFFDF7}
+#lab #mix{font:600 14px Quicksand,sans-serif;color:#2A2723;margin-top:10px}
+</style>
+<div id="lab">
+  <div class="r play"><button data-p="turn">Play a turn</button><button data-p="bust">Bust</button><button data-p="hot">Hot dice</button><button data-p="last">Last turn</button><button data-p="bank">Bank</button></div>
+  <div id="rows"></div>
+  <div id="mix"></div>
+</div>
+<script>
+(() => {
+  const ROWS = [
+    ['table', 'Table', [['night','Night'],['felt','Felt'],['poker','Poker'],['paper','Paper']], null],
+    ['kept', 'Where kept dice go', [['sets','Sets'],['row','Row'],['mini','Corner'],['column','Column']], 'turn'],
+    ['feel', 'Throw and shake', [['calm','Calm'],['lively','Lively'],['big','Big']], 'turn'],
+    ['bust', 'Bust', [['stamp','Stamp'],['sweep','Sweep'],['scatter','Scatter'],['sink','Sink']], 'bust'],
+    ['hot', 'Hot dice', [['hop','Hop'],['wave','Wave'],['rain','Rain']], 'hot'],
+    ['words', 'Words (Bust, Hot dice, Last turn)', [['slam','Slam'],['pop','Pop'],['drop','Drop']], 'last'],
+  ];
+  const FEEL = { calm: 0.55, lively: 1, big: 1.6 };
+  const F = ['D','C','$','Y','I','E'];
+  const rf = (n) => Array.from({ length: n }, () => F[Math.floor(Math.random() * 6)]);
+  let A, gen = 0, pick = { table:'night', kept:'sets', feel:'lively', bust:'stamp', hot:'hop', words:'slam' };
+  const $ = (id) => document.getElementById(id);
+  const apply = () => {
+    A.setLooks({ ...pick, feel: pick.feel });
+    A.view.setLooks({ kept: pick.kept, bust: pick.bust, feel: FEEL[pick.feel] });
+    for (const b of document.querySelectorAll('#rows button')) b.setAttribute('aria-pressed', String(pick[b.dataset.k] === b.dataset.v));
+    $('mix').textContent = 'Your mix: ' + ROWS.map(([k, , o]) => o.find(([v]) => v === pick[k])[1]).join(' · ');
+  };
+  const pts = (n) => ($('turn-points').textContent = n ? String(n) : '');
+  async function roll(n, g) {
+    const v = A.view; v.grab(n, 'player'); await A.wait(650); if (g !== gen) throw 0;
+    await v.throw(rf(n), 'player', false, 0.75); if (g !== gen) throw 0; await A.wait(350);
+  }
+  async function keep(idx, total, g) { await A.view.keep(idx); if (g !== gen) throw 0; pts(total); await A.wait(300); }
+  const plays = {
+    async turn(g) { A.view.clearAll(); pts(0); await roll(6, g); await keep([0,1], 200, g); await roll(4, g); await keep([0], 300, g); await roll(3, g); await keep([0,1], 450, g); },
+    async bust(g) { A.view.clearAll(); pts(0); await roll(6, g); await keep([0,2], 300, g); await roll(4, g); pts(300); await A.bustFx(0); },
+    async hot(g) { A.view.clearAll(); pts(0); await roll(6, g); await keep([0,1,2], 300, g); await roll(3, g); await keep([0,1,2], 600, g); await A.hotFx(0); },
+    async last() { await A.lastTurnFx(); },
+    async bank(g) { if (!$('turn-points').textContent) pts(450); await A.bankFx(450, 0); },
+  };
+  let busy = false;
+  async function play(name) {
+    const g = ++gen;
+    try { await plays[name](g); } catch (e) { if (e) console.warn(e); }
+  }
+  window.__LAB = (api) => {
+    A = api;
+    A.show('game');
+    $('cpu-name').textContent = 'Tony'; $('stake').textContent = '$1,000';
+    $('you-score').textContent = '0'; $('cpu-score').textContent = '0';
+    $('rows').innerHTML = ROWS.map(([k, label, opts]) => `<h3>${label}</h3><div class="r">${opts.map(([v, t]) => `<button data-k="${k}" data-v="${v}">${t}</button>`).join('')}</div>`).join('');
+    for (const b of document.querySelectorAll('#rows button')) b.onclick = () => { pick[b.dataset.k] = b.dataset.v; apply(); const row = ROWS.find((r) => r[0] === b.dataset.k); if (row[3]) play(row[3]); };
+    for (const b of document.querySelectorAll('#lab .play button')) b.onclick = () => play(b.dataset.p);
+    apply();
+    setTimeout(() => play('turn'), 400);
+  };
+  // Skip the intro.
+  const skip = setInterval(() => { const l = $('loading'); if (l && !l.hidden) l.click(); else if (A) clearInterval(skip); }, 300);
+})();
+</script>

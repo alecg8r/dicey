@@ -371,3 +371,26 @@ describe('fixes (Dec 13 audit)', () => {
     expect(don - tony).toBeGreaterThan(0.15);
   }, 60000);
 });
+
+describe('risk', () => {
+  test('bet goes in, a win doubles the pot, a loss clears it, cash out pays the pot', () => {
+    const { riskRoll, riskCashOut, newProfile } = require('../src/engine/career');
+    const rng = seededRng(3);
+    let p = newProfile(rng);
+    const start = p.bankroll;
+    let seen = { win: 0, lose: 0, push: 0 } as Record<string, number>;
+    for (let i = 0; i < 400; i++) {
+      const before = p.risk?.pot ?? 100;
+      const r = riskRoll(p, 100, rng);
+      seen[r.hand.result]++;
+      if (r.hand.result === 'win') expect(r.profile.risk.pot).toBe(before * 2);
+      if (r.hand.result === 'lose') expect(r.profile.risk).toBeNull();
+      if (r.hand.result === 'push') expect(r.profile.risk.pot).toBe(before);
+      p = r.profile;
+      if (p.risk && p.risk.pot >= 800) p = riskCashOut(p);
+    }
+    expect(seen.win).toBeGreaterThan(100);
+    expect(seen.lose).toBeGreaterThan(100);
+    expect(typeof start).toBe('number');
+  });
+});

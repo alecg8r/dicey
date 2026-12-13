@@ -282,10 +282,148 @@ function drawChart(series) {
   $('chart-lo').textContent = shortMoney(series[0]);
   $('chart-hi').textContent = shortMoney(series[series.length - 1]);
 }
-// Risk: a quick roll-off against a dealer. Rules not decided yet (Dec 13, Alec).
+// ---------- Risk: double or nothing against the dealer (Dec 13, Alec) ----------
+// One roll of 6 dice each; the better score wins. A win doubles the pot, a loss loses it,
+// a tie pushes. Cash out any time. Every hand is a fair coin flip (sim/risk-sim.ts).
+let riskBusy = false;
+let riskLast = null; // last hand shown, so coming back keeps the table as it was
+function riskBet() {
+  return betFromSlider(Number($('r-slider').value), d.profile.bankroll);
+}
+function riskDice(id, roll, keep) {
+  const el = $(id);
+  if (!roll) { el.innerHTML = '<i class="rd ghost"></i>'.repeat(6); return; }
+  el.innerHTML = roll.map((f, i) => {
+    const cls = keep ? (keep.has(i) ? 'on' : 'off') : '';
+    const r = (Math.sin((i + 1) * 91.7 + roll.length) * 9).toFixed(1);
+    return `<i class="rd ${cls}" style="--r:${r}deg;--d:${(i * 0.07).toFixed(2)}s">${letterSvg(f)}</i>`;
+  }).join('');
+}
+function bestKeep(roll) {
+  let best = null;
+  for (const o of keepOptions(roll)) if (!best || o.points > best.points) best = o;
+  return best ? new Set(best.indices) : new Set();
+}
+function riskButtons() {
+  const r = d.profile.risk;
+  const roll = $('r-roll').querySelector('span');
+  if (r) {
+    roll.textContent = r.wins ? 'Double it' : 'Roll';
+    $('r-cash').hidden = false;
+    $('r-cash').querySelector('span').textContent = 'Take ' + shortMoney(r.pot);
+  } else {
+    roll.textContent = riskLast ? 'Roll again' : 'Roll';
+    $('r-cash').hidden = true;
+  }
+  $('r-roll').disabled = riskBusy || (!r && riskBet() < 1);
+  $('r-cash').disabled = riskBusy;
+}
+function riskIdle() {
+  const p = d.profile, r = p.risk;
+  $('bank-r').textContent = money(p.bankroll);
+  const sl = $('r-slider');
+  sl.disabled = !!r || p.bankroll < 1;
+  $('r-chalk').classList.toggle('off', !!r);
+  $('r-chalk-art').innerHTML = SLIDERS.marker.draw(Number(sl.value) / 1000);
+  $('r-pot').textContent = money(r ? r.pot : riskBet());
+  $('r-label').textContent = r ? (r.wins ? `${r.wins} in a row · cash out or double it` : 'riding') : 'your bet';
+  riskButtons();
+}
 function renderRisk() {
-  $('bank-r').textContent = money(d.profile.bankroll);
+  if (!$('r-felt').querySelector('.tbg')) $('r-felt').insertAdjacentHTML('afterbegin', tableArt(looks.table));
+  $('r-dface').innerHTML = faceSvg(HOUSE, 40);
+  $('r-yface').innerHTML = faceSvg(YOU, 40);
+  if (!riskLast) {
+    riskDice('r-ddice', null); riskDice('r-ydice', null);
+    $('r-dpts').classList.remove('on'); $('r-ypts').classList.remove('on');
+  }
+  $('r-word').innerHTML = '';
+  $('r-center').classList.remove('worded');
+  riskIdle();
   show('risk');
+}
+function riskWord(text, color, ms = 1100) {
+  $('r-word').innerHTML = stampSvg(text, color);
+  $('r-center').classList.add('worded');
+  return wait(ms).then(() => { $('r-word').innerHTML = ''; $('r-center').classList.remove('worded'); });
+}
+function countPot(from, to, ms = 520) {
+  const t0 = performance.now();
+  return new Promise((res) => {
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / ms);
+      $('r-pot').textContent = money(from + (to - from) * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+}
+async function riskRoll() {
+  if (riskBusy) return;
+  unlock();
+  const before = d.profile.risk?.pot ?? riskBet();
+  let hand;
+  try { hand = d.riskRoll(riskBet()); } catch { return; }
+  riskBusy = true; riskLast = hand;
+  riskButtons();
+  $('bank-r').textContent = money(d.profile.bankroll);
+  $('r-slider').disabled = true; $('r-chalk').classList.add('off');
+  $('r-pot').textContent = money(before);
+  $('r-label').textContent = 'on the line';
+  $('r-dpts').classList.remove('on'); $('r-ypts').classList.remove('on');
+  for (let i = 0; i < 5; i++) { sfx.rattle(0.4 + i * 0.1); await wait(45); }
+  riskDice('r-ddice', hand.dealer, hand.dealerPts ? bestKeep(hand.dealer) : null);
+  for (let i = 0; i < 6; i++) setTimeout(() => sfx.hit(0.35, i ? 'die' : 'floor'), i * 70);
+  await wait(560);
+  $('r-dpts').textContent = hand.dealerPts ? pts(hand.dealerPts) : 'Bust';
+  $('r-dpts').classList.add('on');
+  await wait(380);
+  for (let i = 0; i < 5; i++) { sfx.rattle(0.5 + i * 0.1); await wait(45); }
+  riskDice('r-ydice', hand.you, hand.youPts ? bestKeep(hand.you) : null);
+  for (let i = 0; i < 6; i++) setTimeout(() => sfx.hit(0.45, i ? 'die' : 'floor'), i * 70);
+  await wait(560);
+  $('r-ypts').textContent = hand.youPts ? pts(hand.youPts) : 'Bust';
+  $('r-ypts').classList.add('on');
+  await wait(300);
+  if (hand.result === 'win') {
+    sfx.win(); buzz([14, 40, 14]);
+    for (let i = 0; i < 5; i++) setTimeout(() => sfx.pop(i + 2), 120 + i * 70);
+    await riskWord('WIN', '#FFD400', 900);
+    $('r-label').textContent = 'doubled';
+    await countPot(before, d.profile.risk.pot);
+    sfx.chips();
+  } else if (hand.result === 'push') {
+    sfx.tick(3);
+    await riskWord('PUSH', '#FFFDF7', 900);
+  } else {
+    sfx.stamp(); buzz(30);
+    setTimeout(() => sfx.lose(), 180);
+    await riskWord('LOST', '#C81E3A', 1100);
+    if (d.takeRefill()) $('bank-r').textContent = money(d.profile.bankroll);
+  }
+  riskBusy = false;
+  riskIdle();
+}
+async function riskCash() {
+  const r = d.profile.risk;
+  if (!r || riskBusy) return;
+  riskBusy = true;
+  const from = d.profile.bankroll;
+  d.riskCashOut();
+  sfx.chips(); buzz(12);
+  $('r-label').textContent = 'cashed out';
+  const t0 = performance.now(), to = d.profile.bankroll;
+  await new Promise((res) => {
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / 600);
+      $('bank-r').textContent = money(from + (to - from) * (1 - (1 - k) ** 3));
+      if (k < 1) requestAnimationFrame(step); else res();
+    };
+    requestAnimationFrame(step);
+  });
+  riskBusy = false;
+  riskLast = null;
+  riskIdle();
 }
 // Shop: empty for now (Dec 13, Alec).
 function renderShop() {
@@ -968,6 +1106,14 @@ async function boot() {
     d.setMode('ladder');
     if (!d.active) d.startLadder();
     enterGame();
+  };
+  $('r-roll').onclick = riskRoll;
+  $('r-cash').onclick = riskCash;
+  $('r-slider').oninput = () => {
+    const sl = $('r-slider');
+    const v = Number(sl.value);
+    for (const n of NOTCHES) if (Math.abs(v - n) <= 18) sl.value = String(n);
+    riskIdle();
   };
   $('table-play').onclick = () => {
     d.setMode('table');

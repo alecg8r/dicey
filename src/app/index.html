@@ -73,6 +73,37 @@ html[data-btn=outline] .ink{background:#FFFDF7;color:#2A2723;border:3px solid #2
 html[data-btn]:not([data-btn=blob]) .ink:disabled{opacity:.45}
 html[data-btn]:not([data-btn=blob]) .acts .hl{border:3px solid #2A2723;border-radius:999px;min-height:58px;padding:0 22px;background:#FFFDF7}
 html[data-btn=chunky] .acts .hl,html[data-btn=gold] .acts .hl,html[data-btn=outline] .acts .hl,html[data-btn=felt] .acts .hl{border-radius:18px}
+
+/* Risk: double or nothing against the dealer, on the night table */
+#risk .mid{flex:1;display:flex;flex-direction:column;justify-content:center;gap:16px;min-height:0}
+#r-felt{position:relative;flex:1;max-height:560px;display:flex;flex-direction:column;justify-content:space-between;padding:34px 30px 30px;color:#FFFDF7}
+#r-felt>*:not(.tbg){position:relative;z-index:1}
+.r-who{display:flex;align-items:center;gap:10px;font-size:22px}
+.r-face{width:40px;height:40px;flex:none}.r-face svg{width:100%;height:auto;display:block}
+.r-pts{margin-left:auto;font-size:26px;opacity:0;transition:opacity .25s}.r-pts.on{opacity:1}
+.r-dice{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px;min-height:52px}
+.rd{min-width:0;aspect-ratio:1;background:#FFFDF7;border:2.5px solid #2A2723;border-radius:10px;box-shadow:2px 3px 0 rgba(0,0,0,.28);display:grid;place-items:center;transform:rotate(var(--r,0deg));animation:rdin .38s cubic-bezier(.3,1.6,.5,1) both;animation-delay:var(--d,0s)}
+.rd svg{width:72%;height:auto;display:block}
+.rd.ghost{background:rgba(255,253,247,.08);border:2px dashed transparent;box-shadow:none;animation:none}
+.rd.off{opacity:.42}
+.rd.on{border-color:#FFD400;box-shadow:0 0 0 2.5px #2A2723,2px 3px 0 2.5px rgba(0,0,0,.28)}
+@keyframes rdin{0%{transform:translateY(-26px) rotate(calc(var(--r,0deg) * 6)) scale(.6);opacity:0}100%{transform:rotate(var(--r,0deg));opacity:1}}
+#r-center{text-align:center;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:120px;justify-content:center}
+#r-pot{font-size:clamp(46px,14vw,64px);line-height:1}
+#r-label{font-size:17px;opacity:.75}
+#r-word{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;justify-content:center;pointer-events:none}
+#r-word svg{width:62%;max-width:250px;height:auto;animation:pop .5s cubic-bezier(.3,1.7,.5,1) both}
+#r-center.worded #r-pot,#r-center.worded #r-label{opacity:0;transition:opacity .15s}
+#r-chalk{position:relative;height:44px;margin:0 16.4%}
+#r-chalk svg{position:absolute;left:0;top:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+#r-chalk.off{opacity:.35}
+#r-slider{position:absolute;left:-28px;right:-28px;width:calc(100% + 56px);top:0;height:100%;-webkit-appearance:none;appearance:none;background:transparent;margin:0;touch-action:none;opacity:0}
+#r-slider::-webkit-slider-runnable-track{height:44px;background:transparent}
+#r-slider::-moz-range-track{height:44px;background:transparent}
+#r-slider::-webkit-slider-thumb{-webkit-appearance:none;width:56px;height:44px;background:transparent;border:0}
+#r-slider::-moz-range-thumb{width:56px;height:44px;background:transparent;border:0}
+#risk .foot{flex-direction:row;justify-content:center;gap:12px;padding-left:16px;padding-right:16px}
+#risk .foot .ink{min-width:0;flex:1;max-width:240px;padding:0 14px}
 </style>
 </head>
 <body>
@@ -178,6 +209,17 @@ html[data-btn=chunky] .acts .hl,html[data-btn=gold] .acts .hl,html[data-btn=outl
 
 <section class="screen" id="risk" hidden>
   <div class="head"><button class="back" data-go="pick" aria-label="Back"></button><h1>Risk</h1><b class="bank num" id="bank-r" aria-label="Bankroll">$0</b></div>
+  <div class="mid">
+    <div id="r-felt">
+      <div class="r-who"><span class="r-face" id="r-dface"></span><b>Dealer</b><span class="r-pts num" id="r-dpts"></span></div>
+      <div class="r-dice" id="r-ddice"></div>
+      <div id="r-center"><div id="r-pot" class="num" aria-live="polite">$0</div><small id="r-label">your bet</small><div id="r-word" aria-live="polite"></div></div>
+      <div class="r-dice" id="r-ydice"></div>
+      <div class="r-who"><span class="r-face" id="r-yface"></span><b>You</b><span class="r-pts num" id="r-ypts"></span></div>
+    </div>
+    <div id="r-chalk"><svg id="r-chalk-art" viewBox="0 0 262 44" preserveAspectRatio="none" aria-hidden="true"></svg><input id="r-slider" type="range" min="50" max="1000" step="1" value="100" aria-label="Bet amount"></div>
+  </div>
+  <div class="foot"><button class="ink" id="r-roll"><span>Roll</span></button><button class="ink" id="r-cash" hidden><span>Cash out</span></button></div>
 </section>
 <section class="screen" id="shop" hidden>
   <div class="head"><button class="back" data-go="home" aria-label="Home"></button><h1>Shop</h1><b class="bank num" id="bank-shop" aria-label="Bankroll">$0</b></div>
