@@ -24,6 +24,8 @@ import { FACES, HOUSE, YOU, faceSvg } from './faces.js';
 import { TABLE_SCENE } from './tablescene.js';
 import { startIntro } from './intro.js';
 import { storage, connect } from './cloud.js';
+import { sfx, buzz, unlock } from './feel.js';
+import { stamp, unstamp, stampSvg, pencilLine, underline } from './moments.js';
 
 const $ = (id) => document.getElementById(id);
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -40,6 +42,8 @@ let format = 3;
 let bet = 0;
 let armedAt = null; // turn total the player armed a losing bank at
 let armTimer = 0;
+let holding = false; // finger on the roll button
+let finalSeen = false; // the last-turn moment has played this game
 
 // ---------- hand-drawn bits ----------
 const jit = (a) => (Math.random() * 2 - 1) * a;
@@ -360,7 +364,9 @@ function renderHud() {
   $('you-pips').innerHTML = pips(m.wins[0]);
   $('stake').textContent = a.kind === 'ladder' ? money(a.buyIn) : money(a.bet);
   const sp = g.current === 0 ? selPoints() ?? 0 : 0;
-  $('turn-points').textContent = g.phase === 'keep' || g.phase === 'decide' ? pts(g.turnPoints) : '';
+  const tp = $('turn-points');
+  tp._tok = (tp._tok || 0) + 1; // stop any count-up in progress
+  tp.textContent = g.phase === 'keep' || g.phase === 'decide' ? pts(g.turnPoints) : '';
   $('turn-plus').textContent = sp ? ` +${pts(sp)}` : '';
   drawBar($('cpu-bar'), g.scores[1], g.current === 1 ? g.turnPoints : 0);
   drawBar($('you-bar'), g.scores[0], g.current === 0 ? g.turnPoints + sp : 0);
@@ -374,7 +380,7 @@ function renderButtons() {
   const roll = $('btn-roll');
   const bank = $('btn-bank');
   const label = roll.querySelector('span');
-  const mine = g && g.phase !== 'over' && g.current === 0 && !busy;
+  const mine = g && g.phase !== 'over' && g.current === 0 && (!busy || holding);
   $('btn-all').hidden = !(mine && g.phase === 'keep');
   if (!mine || g.phase === 'roll') {
     roll.disabled = !mine;
@@ -399,31 +405,93 @@ function renderButtons() {
 }
 
 // ---------- big moments ----------
-function fxLayer() {
-  const el = document.createElement('div');
-  el.className = 'fx';
-  $('dice').append(el);
-  return el;
+// The turn's running total, counted up with a tick per step.
+function countTurn(from, to) {
+  const el = $('turn-points');
+  const tok = (el._tok = (el._tok || 0) + 1);
+  if (to <= from) return;
+  const t0 = performance.now();
+  const dur = Math.min(520, 260 + (to - from) / 4);
+  let last = -1;
+  el.parentElement.classList.remove('bump');
+  void el.offsetWidth;
+  el.parentElement.classList.add('bump');
+  const step = (now) => {
+    if (el._tok !== tok) return;
+    const k = Math.min(1, (now - t0) / dur);
+    const v = Math.round((from + (to - from) * (1 - Math.pow(1 - k, 2))) / 50) * 50;
+    if (v !== last) {
+      if (last >= 0) sfx.tick(v / 50);
+      last = v;
+      el.textContent = pts(v);
+    }
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
-async function bustFx() {
-  const el = fxLayer();
-  let p = '';
-  for (let i = 0; i < 14; i++) p += `M${8 + i * 6.6 + jit(1.5)} ${18 + jit(3)} L${i * 6.6 + jit(1.5)} ${86 + jit(3)} `;
-  el.innerHTML = `<svg class="scrib" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" stroke="#C81E3A" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".75" fill="none"/></svg><div class="word" style="color:#C81E3A">BUST</div>`;
-  await wait(1400);
-  el.remove();
+// Keep the turn's total on screen through a throw that busts, so it can be crossed out.
+function holdTurnTotal(before) {
+  const el = $('turn-points');
+  el._tok = (el._tok || 0) + 1;
+  el.textContent = before > 0 ? pts(before) : '';
 }
-async function hotFx() {
-  const el = fxLayer();
-  let rays = '';
-  for (let k = 0; k < 16; k++) {
-    const a = (k * Math.PI) / 8;
-    rays += `M${50 + 22 * Math.cos(a)} ${50 + 22 * Math.sin(a)} L${50 + 40 * Math.cos(a)} ${50 + 40 * Math.sin(a)} `;
+
+// Bust: a beat, the dice shiver and go grey, the turn's points are crossed
+// out in red pencil and fall away, and BUST is stamped on the table.
+async function bustFx(seat) {
+  await wait(280);
+  view.bust();
+  const turn = $('turn');
+  const num = $('turn-points');
+  let strike = null;
+  if (num.textContent) {
+    strike = document.createElement('div');
+    strike.className = 'strike';
+    strike.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${pencilLine(-6, 62, 106, 40, '#C81E3A', 7)}</svg>`;
+    num.append(strike);
   }
-  el.innerHTML = `<svg class="scrib" viewBox="0 0 100 100" aria-hidden="true"><path d="${rays}" stroke="#FF7A00" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" fill="none"/></svg><div class="word hot" style="color:#FF7A00">HOT DICE!</div>`;
-  await wait(1100);
-  el.remove();
+  await wait(strike ? 260 : 120);
+  sfx.stamp();
+  if (seat === 0) buzz([35, 40, 60]);
+  view.kick(0.17);
+  const el = stamp($('dice'), 'BUST', '#C81E3A', -7);
+  if (strike) turn.classList.add('fall');
+  await wait(1050);
+  await unstamp(el);
+  turn.classList.remove('fall');
+  strike?.remove();
+  num._tok = (num._tok || 0) + 1;
+  num.textContent = '';
 }
+
+// Hot dice: every kept die hops in turn, rising, then HOT DICE is stamped and
+// the six go back to the table to be picked up again.
+async function hotFx(seat) {
+  const n = view.trayCount;
+  for (let i = 0; i < n; i++) {
+    view.hop(i);
+    sfx.pop(i);
+    if (seat === 0) buzz(8);
+    await wait(80);
+  }
+  await wait(160);
+  sfx.stamp(0.7);
+  view.kick(0.08);
+  const el = stamp($('dice'), 'HOT DICE', '#FF7A00', 5);
+  await wait(820);
+  unstamp(el);
+  view.recallTray();
+}
+
+// Last turn: a quick stamp so the moment is felt, then the "Beat" line stays.
+async function lastTurnFx() {
+  sfx.stamp(0.6);
+  view.kick(0.06);
+  const el = stamp($('dice'), 'LAST TURN', '#FFD400', -4);
+  await wait(1000);
+  await unstamp(el);
+}
+
 async function bankFx(points, seat) {
   const app = $('app');
   const from = $('turn').getBoundingClientRect();
@@ -433,6 +501,9 @@ async function bankFx(points, seat) {
   const f = document.createElement('div');
   f.className = 'fly num';
   f.textContent = `+${pts(points)}`;
+  sfx.chips();
+  if (seat === 0) buzz(20);
+  $('turn-points').textContent = '';
   f.style.left = `${from.left - base.left + from.width / 2 - 40}px`;
   f.style.top = `${from.top - base.top}px`;
   if (seat === 1) f.style.color = 'var(--ink)';
@@ -446,10 +517,14 @@ async function bankFx(points, seat) {
   const start = end - points;
   const t0 = performance.now();
   sc.classList.add('bump');
+  let lastV = -1;
   await new Promise((done) => {
     const step = (now) => {
       const k = Math.min(1, (now - t0) / 450);
-      sc.textContent = pts(Math.round((start + points * k) / 50) * 50);
+      const val = Math.round((start + points * k) / 50) * 50;
+      if (val !== lastV && k > 0) sfx.tick(val / 50);
+      lastV = val;
+      sc.textContent = pts(val);
       if (k < 1) requestAnimationFrame(step);
       else done();
     };
@@ -500,6 +575,7 @@ function startPicking() {
   view.setSelected([]);
   view.setSelectable(true, (i) => {
     if (busy) return;
+    sfx.tick(selected.length + 3);
     selected = selected.includes(i) ? selected.filter((x) => x !== i) : [...selected, i];
     view.setSelected(selected);
     renderHud();
@@ -507,31 +583,44 @@ function startPicking() {
   renderHud();
 }
 
-async function commitKeep() {
+// `then` runs as soon as the next dice can be picked up (after hot dice, once they've hopped).
+async function commitKeep(then) {
   const g = d.game;
-  if (g.phase !== 'keep') return;
+  if (g.phase !== 'keep') return then?.();
   const picks = selected;
   selected = [];
   view.setSelectable(false, null);
+  const before = g.turnPoints;
   d.playerKeep(picks);
-  await view.keep(picks);
-  if (d.game.log.at(-1).hotDice) {
-    await hotFx();
-    view.clearTray();
+  $('turn-plus').textContent = '';
+  countTurn(before, d.game.turnPoints);
+  const moving = view.keep(picks);
+  const hot = d.game.log.at(-1).hotDice;
+  if (!hot) then?.();
+  await moving;
+  if (hot) {
+    await hotFx(0);
+    then?.();
   }
 }
 
-async function onRoll() {
-  if (busy || !d.isPlayerTurn) return;
+// Pressing roll: the picked dice go to the tray, the rest are picked up and rattle in hand.
+const prepHold = () => commitKeep(() => view.grab(d.game.diceLeft, 'player'));
+
+async function onRoll(power, held) {
+  if (!held && (busy || !d.isPlayerTurn)) return;
   busy = true;
   renderButtons();
-  await commitKeep();
+  if (!held) await commitKeep();
+  const before = d.game.turnPoints;
   d.playerRoll();
   const g = d.game;
+  const bust = bustedLastRoll(g);
   renderHud();
-  await view.throw(lastRoll(g), 'player');
-  if (bustedLastRoll(g)) {
-    await bustFx();
+  if (bust) holdTurnTotal(before);
+  await view.throw(lastRoll(g), 'player', false, power);
+  if (bust) {
+    await bustFx(0);
     view.clearAll();
     busy = false;
     return afterTurn();
@@ -581,26 +670,31 @@ async function runCpu() {
   busy = true;
   renderHud();
   while (d.game && d.game.phase !== 'over' && d.game.current === 1) {
-    if (d.game.phase === 'roll') await wait(600);
+    if (d.game.phase === 'roll') await wait(450);
+    const before = d.game.turnPoints;
     const act = d.cpuStep();
     const g = d.game;
     if (act.t === 'roll') {
+      const bust = bustedLastRoll(g);
       renderHud();
+      if (bust) holdTurnTotal(before);
+      // The opponent picks the dice up and shakes them for a moment too.
+      view.grab(lastRoll(g).length, 'cpu');
+      await wait(520 + Math.random() * 380);
       await view.throw(lastRoll(g), 'cpu');
-      if (bustedLastRoll(g)) {
-        await bustFx();
+      if (bust) {
+        await bustFx(1);
         view.clearAll();
       } else await wait(450);
     } else if (act.t === 'keep') {
       const e = g.log.at(-1);
       view.setSelected(act.indices);
       renderHud();
+      $('turn-points').textContent = pts(before);
       await wait(850);
+      countTurn(before, g.turnPoints);
       await view.keep(act.indices);
-      if (e.hotDice) {
-        await hotFx();
-        view.clearTray();
-      }
+      if (e.hotDice) await hotFx(1);
       await wait(300);
     } else if (act.t === 'bank') {
       const e = g.log.findLast((x) => x.t === 'bank');
@@ -614,16 +708,27 @@ async function runCpu() {
   afterTurn();
 }
 
-function afterTurn() {
+async function afterTurn() {
   const g = d.game;
   renderHud();
   if (!g) return;
   if (g.phase === 'over') return gameOver();
+  if (g.finalTurnBy !== null && !finalSeen) {
+    finalSeen = true;
+    busy = true;
+    renderButtons();
+    await wait(250);
+    await lastTurnFx();
+    busy = false;
+    renderHud();
+  }
   if (g.current === 1) return void runCpu();
 }
 
 // ---------- end of game / match ----------
-function gameOver() {
+// End of a game: a beat, then the result is stamped, the score settles in
+// and the money counts up over a pencil underline.
+async function gameOver() {
   const g = d.game;
   const a = d.active;
   const m = a.match;
@@ -631,22 +736,60 @@ function gameOver() {
   const wins = [m.wins[0] + (won ? 1 : 0), m.wins[1] + (won ? 0 : 1)];
   const need = (m.format + 1) / 2;
   const matchDone = wins[0] >= need || wins[1] >= need;
-  $('over-title').textContent = won ? 'You win!' : 'You lose';
-  $('over-title').style.color = won ? 'var(--good)' : 'var(--bad)';
+  const color = won ? '#2F8A3D' : '#C81E3A';
+  busy = true;
+  renderButtons();
+  await wait(450);
+  const over = $('over');
+  over.classList.remove('show');
+  $('over-title').innerHTML = stampSvg(won ? 'YOU WIN' : 'YOU LOST', color, 'stampw big');
+  $('over-title').setAttribute('aria-label', won ? 'You win' : 'You lost');
+  $('over-row').innerHTML = won ? ['$', 'D', 'I', 'C', 'E', 'Y'].map((c, i) => `<i style="--i:${i};--r:${(i % 2 ? 6 : -6) + Math.round(Math.random() * 6 - 3)}deg">${letterSvg(c)}</i>`).join('') : '';
   $('over-score').textContent = `${pts(g.scores[0])} – ${pts(g.scores[1])}` + (m.format > 1 ? ` · ${wins[0]}–${wins[1]}` : '');
-  const stamp = $('over-stamp');
-  stamp.hidden = !matchDone;
+  const box = $('over-stamp');
+  box.hidden = !matchDone;
+  let net = 0;
   if (matchDone) {
-    const net =
+    net =
       a.kind === 'ladder'
         ? won
           ? a.buyIn * (WIN_MULT + FIRST_WIN_BONUS)
           : -a.buyIn * (1 - LOSS_REFUND)
         : (won ? 1 : -1) * Math.floor(a.bet * TABLE_MULT[m.format]);
-    stamp.textContent = `${net >= 0 ? '+' : '−'}${money(Math.abs(net))}`;
-    stamp.style.color = net >= 0 ? 'var(--good)' : 'var(--bad)';
+    box.style.color = net >= 0 ? 'var(--good)' : 'var(--bad)';
+    box.innerHTML = `<b class="num">${net >= 0 ? '+' : '−'}$0</b>${underline(net >= 0 ? '#2F8A3D' : '#C81E3A')}`;
   }
-  $('over').hidden = false;
+  over.hidden = false;
+  void over.offsetWidth;
+  over.classList.add('show');
+  await wait(140);
+  sfx.stamp();
+  buzz(won ? [20, 50, 20] : 40);
+  setTimeout(() => (won ? sfx.win() : sfx.lose()), 180);
+  if (won) for (let i = 0; i < 6; i++) setTimeout(() => sfx.pop(i + 2), 520 + i * 70);
+  if (matchDone) {
+    await wait(won ? 1000 : 650);
+    const b = box.querySelector('b');
+    const abs = Math.abs(net);
+    const t0 = performance.now();
+    let lastV = -1;
+    await new Promise((done) => {
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / 700);
+        const val = Math.round((abs * (1 - Math.pow(1 - k, 3))) / 10) * 10;
+        if (val !== lastV) {
+          if (k > 0 && Math.floor(val / (abs / 12 || 1)) !== Math.floor(lastV / (abs / 12 || 1))) net >= 0 ? sfx.tick(val) : null;
+          lastV = val;
+          b.textContent = `${net >= 0 ? '+' : '−'}${money(val)}`;
+        }
+        if (k < 1) requestAnimationFrame(step);
+        else done();
+      };
+      requestAnimationFrame(step);
+    });
+    if (net >= 0) sfx.chips();
+  }
+  busy = false;
   $('over-next').focus();
 }
 
@@ -665,6 +808,7 @@ function enterGame() {
   selected = [];
   renderHud();
   const g = d.game;
+  finalSeen = g.finalTurnBy !== null;
   if (g.phase === 'over') return gameOver();
   view.clearAll();
   view.placeTray(trayFaces(g));
@@ -675,29 +819,50 @@ function enterGame() {
 }
 
 // ---------- boot ----------
+// Hold to roll: the dice are picked up and rattle harder the longer you hold;
+// let go to throw. A quick tap still rolls, just softly.
 function wireHoldToRoll() {
   const rb = $('btn-roll');
-  let held = 0;
-  const release = (ev) => {
-    if (!held) return;
-    const long = performance.now() - held >= 280;
-    held = 0;
-    rb.classList.remove('holding');
-    if (ev.type === 'pointerup' && long) onRoll();
-    else if (ev.type === 'pointerup') tip('Hold, then let go');
+  let hold = null;
+  const powerAt = (now) => {
+    const k = Math.max(0, Math.min(1, (now - hold.t0 - 120) / 1000));
+    return 1 - Math.pow(1 - k, 2);
+  };
+  const loop = (now) => {
+    if (!hold) return;
+    const p = powerAt(now);
+    rb.style.transform = `rotate(${((Math.random() * 2 - 1) * (0.6 + 3 * p)).toFixed(2)}deg) scale(${(1 - 0.06 * p).toFixed(3)})`;
+    hold.raf = requestAnimationFrame(loop);
   };
   rb.addEventListener('pointerdown', (ev) => {
-    if (rb.disabled || busy) return;
+    if (rb.disabled || busy || hold || !d.isPlayerTurn) return;
     ev.preventDefault();
     rb.setPointerCapture?.(ev.pointerId);
-    held = performance.now();
+    unlock();
+    buzz(10);
+    busy = holding = true;
+    hold = { t0: performance.now(), raf: 0 };
     rb.classList.add('holding');
-    navigator.vibrate?.(15);
+    hold.prep = prepHold();
+    hold.raf = requestAnimationFrame(loop);
   });
+  const release = async () => {
+    if (!hold) return;
+    const h = hold;
+    const power = powerAt(performance.now());
+    hold = null;
+    cancelAnimationFrame(h.raf);
+    rb.style.transform = '';
+    rb.classList.remove('holding');
+    buzz(power > 0.6 ? 24 : 14);
+    await h.prep;
+    holding = false;
+    onRoll(power, true);
+  };
   rb.addEventListener('pointerup', release);
   rb.addEventListener('pointercancel', release);
   rb.addEventListener('contextmenu', (ev) => ev.preventDefault());
-  rb.addEventListener('click', (ev) => ev.detail === 0 && onRoll());
+  rb.addEventListener('click', (ev) => ev.detail === 0 && onRoll(0.6));
 }
 
 async function boot() {
@@ -724,6 +889,17 @@ async function boot() {
     view = create2D(table);
   }
 
+  document.addEventListener('pointerdown', unlock, { passive: true });
+  view.setFx({
+    rattle(p, from) {
+      sfx.rattle(p);
+      if (from === 'player' && holding) buzz(Math.round(6 + 12 * p));
+    },
+    hit(k, kind, from) {
+      sfx.hit(k, kind);
+      if (from === 'player' && kind === 'floor' && k > 0.5) buzz(Math.round(8 + 14 * k));
+    },
+  });
   wireHoldToRoll();
   $('btn-bank').onclick = onBank;
   $('btn-all').onclick = onTakeAll;

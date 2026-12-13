@@ -38,8 +38,7 @@ h1,h2,p{margin:0}
 .ink>svg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
 .ink>span{position:relative}
 .ink:active:not(:disabled){transform:translateY(2px)}
-.ink.holding{animation:shake .09s linear infinite alternate}
-@keyframes shake{from{transform:rotate(-1.5deg)}to{transform:rotate(1.5deg)}}
+.ink.holding{transition:none}
 .hl{min-height:48px;padding:2px 6px;font-size:var(--f-link)}
 .hl.on,.hl:active:not(:disabled),.mark{background:linear-gradient(transparent 52%,var(--hi) 52%,var(--hi) 88%,transparent 88%)}
 /* the only regular-text style */
@@ -180,7 +179,13 @@ h1,h2,p{margin:0}
 .die2d .lt,.tdice .lt,.idie .lt{width:100%;height:100%;display:block;pointer-events:none}
 .die2d.on{border-color:var(--ink);border-width:4px;background:#FFF6C9}
 #turn{position:absolute;left:0;right:0;bottom:2px;text-align:center;line-height:1;z-index:2;pointer-events:none}
-#turn b{font-size:70px}
+#turn b{position:relative;display:inline-block;font-size:70px}
+#turn.bump b{animation:tbump .32s cubic-bezier(.3,1.8,.5,1)}
+@keyframes tbump{40%{transform:scale(1.14) rotate(-2deg)}}
+#turn.fall b{animation:tfall .7s .25s cubic-bezier(.5,0,.8,.4) forwards}
+@keyframes tfall{to{transform:translateY(46px) rotate(9deg);opacity:0}}
+.strike{position:absolute;inset:-6px -14px;pointer-events:none}
+.strike svg{width:100%;height:100%;overflow:visible}
 #turn em{font-style:normal;font-size:30px;color:var(--good)}
 #btn-all{position:absolute;right:2px;top:2px;z-index:3;font-size:var(--f-body);min-height:44px}
 #tip{position:absolute;left:0;right:0;top:44%;text-align:center;z-index:3;pointer-events:none;transition:opacity .4s}
@@ -224,14 +229,30 @@ h1,h2,p{margin:0}
 #stat-grid{display:grid;grid-template-columns:repeat(3,1fr);row-gap:22px;margin:30px 0 auto;text-align:center}
 .stat b{display:block;font-size:var(--f-num);line-height:1}
 .stat span{display:block;margin-top:4px}
-#over-stamp{font-size:44px}
-.fx{position:absolute;inset:0;z-index:4;pointer-events:none;display:grid;place-items:center}
-.fx svg{position:absolute;inset:0;width:100%;height:100%}
-.fx .word{position:relative;font-size:58px;padding:0 16px;border:4px solid currentColor;border-radius:10px 16px 8px 14px;background:rgba(246,241,231,.85);transform:rotate(-10deg);animation:pop .35s cubic-bezier(.2,1.6,.4,1) both}
-.fx .hot{border:0;background:none;-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill}
-@keyframes pop{from{transform:rotate(-10deg) scale(.3);opacity:0}to{transform:rotate(-10deg) scale(1);opacity:1}}
-.scrib path{stroke-dasharray:420;stroke-dashoffset:420;animation:draw .5s ease-out forwards}
+/* stamped words: Retro Slab, slammed onto the table, no box */
+.stampfx{position:absolute;left:50%;top:46%;z-index:4;width:min(78%,330px);pointer-events:none;translate:-50% -50%;rotate:var(--r);animation:slam .3s cubic-bezier(.3,1.5,.5,1) both}
+.stampfx svg,.stampw{display:block;width:100%;height:auto;overflow:visible}
+.stampfx.lift{animation:lift .26s ease-in forwards}
+@keyframes slam{0%{scale:2.3;opacity:0}55%{scale:.93;opacity:1}100%{scale:1}}
+@keyframes lift{to{scale:1.1;translate:-50% -64%;opacity:0}}
+.strike path,.uline path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .24s ease-out forwards}
+.strike .pl1,.uline .pl1{animation-delay:.12s}
 @keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+/* end of game */
+#over h2{width:min(86%,360px)}
+#over.show h2{animation:slam .34s .1s cubic-bezier(.3,1.5,.5,1) both;rotate:-4deg}
+.orow{display:flex;gap:6px;min-height:0}.orow:empty{display:none}
+.orow i{width:40px;height:40px;display:grid;place-items:center;overflow:hidden;background:var(--card);border:2.5px solid var(--pen);border-radius:12px 9px 13px 8px/9px 13px 8px 12px;box-shadow:2px 3px 0 rgba(107,101,93,.18);transform:rotate(var(--r))}
+.orow i .lt{width:100%;height:100%}
+#over.show .orow i{animation:hop .42s calc(.52s + var(--i) * 70ms) cubic-bezier(.3,1.7,.5,1) both}
+@keyframes hop{0%{translate:0 30px;scale:.2;opacity:0}100%{translate:0 0;scale:1;opacity:1}}
+#over.show #over-score{animation:fadein .4s .5s both}
+#over-stamp{position:relative;font-size:52px;line-height:1;padding:0 6px 8px}
+#over-stamp .uline{position:absolute;left:0;right:0;bottom:-2px;width:100%;height:12px;overflow:visible}
+#over.show #over-stamp{animation:fadein .3s .8s both}
+#over.show #over-next{animation:fadein .4s 1.3s both}
+@keyframes fadein{from{opacity:0;translate:0 8px}}
 .refill{position:absolute;left:50%;top:42%;z-index:7;display:grid;justify-items:center;gap:2px;pointer-events:none;translate:-50% -50%;transition:transform .6s cubic-bezier(.5,0,.3,1),opacity .6s}
 .refill svg{width:132px;height:132px;animation:chipdrop .7s cubic-bezier(.25,1.5,.45,1) both}
 .refill b{font-size:50px;color:var(--good);-webkit-text-stroke:1.5px var(--ink);paint-order:stroke fill;animation:pop .35s .45s cubic-bezier(.2,1.6,.4,1) both}
@@ -257,7 +278,7 @@ h1,h2,p{margin:0}
 </div>
 <div class="veil" id="loading" aria-label="Loading DICEY"></div>
 <div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
-  <h2 id="over-title"></h2><p class="num t lg" id="over-score"></p><p class="stamp num" id="over-stamp" hidden></p>
+  <h2 id="over-title"></h2><div class="orow" id="over-row" aria-hidden="true"></div><p class="num t lg" id="over-score"></p><p class="num" id="over-stamp" hidden></p>
   <button class="ink" id="over-next"><span>Next</span></button>
 </div>
 <div class="veil" id="rules" hidden role="dialog" aria-modal="true" aria-label="How to score">
@@ -1053,6 +1074,25 @@ function create2D(table) {
       tray.forEach((d) => d.remove());
       tray = [];
     },
+    setFx() {},
+    grab() {},
+    power: 0.6,
+    kick() {},
+    bust() {
+      for (const d of [...roll, ...tray])
+        if (d)
+          d.style.filter = "grayscale(1) opacity(.55)";
+    },
+    hop(i) {
+      tray[i]?.animate([{ translate: "0 0" }, { translate: "0 -14px" }, { translate: "0 0" }], { duration: 300, easing: "ease-out" });
+    },
+    get trayCount() {
+      return tray.length;
+    },
+    recallTray() {
+      tray.forEach((d) => d.remove());
+      tray = [];
+    },
     clearAll() {
       layer.replaceChildren();
       roll = [];
@@ -1187,9 +1227,17 @@ async function create3D(table, imp) {
   const v = new THREE.Vector3;
   const q = new THREE.Quaternion;
   const rnd = (a, b) => a + Math.random() * (b - a);
-  function simulate(n, from) {
+  const bounce = (k) => {
+    if (k < 0.55)
+      return (k / 0.55) ** 2;
+    if (k < 0.82)
+      return 1 - 0.12 * Math.sin((k - 0.55) / 0.27 * Math.PI);
+    return 1 - 0.035 * Math.sin((k - 0.82) / 0.18 * Math.PI);
+  };
+  function simulate(n, from, start = null, power = 0.6) {
     const dir = from === "cpu" ? 1 : -1;
     const z0 = from === "cpu" ? FAR + 0.6 : D - 0.6;
+    const pw = 0.62 + 0.38 * power;
     let best = null;
     for (let attempt = 0;attempt < 10; attempt++) {
       const world = new RAPIER.World({ x: 0, y: -42, z: 0 });
@@ -1203,35 +1251,44 @@ async function create3D(table, imp) {
       const bodies = [];
       const spread = Math.min(1.05, (2 * W - 1.4) / Math.max(1, n - 1));
       for (let i = 0;i < n; i++) {
-        q.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
-        const speed = rnd(10, 14);
-        const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation((i - (n - 1) / 2) * spread + rnd(-0.12, 0.12), 0.9 + rnd(0, 0.6) + i % 2 * 0.5, z0 + rnd(-0.25, 0.25)).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinvel(rnd(-1.8, 1.8), rnd(3, 5.5), dir * speed).setAngvel({ x: dir * rnd(10, 22), y: rnd(-8, 8), z: rnd(-8, 8) }).setLinearDamping(0.12).setAngularDamping(0.35).setCcdEnabled(true));
+        const s = start?.[i];
+        if (s)
+          q.copy(s.q);
+        else
+          q.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
+        const speed = rnd(10, 14) * pw;
+        const body = world.createRigidBody(RAPIER.RigidBodyDesc.dynamic().setTranslation(s ? s.p.x : (i - (n - 1) / 2) * spread + rnd(-0.12, 0.12), s ? s.p.y : 0.9 + rnd(0, 0.6) + i % 2 * 0.5, s ? s.p.z : z0 + rnd(-0.25, 0.25)).setRotation({ x: q.x, y: q.y, z: q.z, w: q.w }).setLinvel(rnd(-1.8, 1.8) - (s ? s.p.x * 0.35 : 0), rnd(3, 5.5) * (s ? 0.6 : 1), dir * speed).setAngvel({ x: dir * rnd(10, 22) * pw, y: rnd(-8, 8), z: rnd(-8, 8) }).setLinearDamping(0.12).setAngularDamping(0.35).setCcdEnabled(true));
         world.createCollider(RAPIER.ColliderDesc.roundCuboid(0.4, 0.4, 0.4, 0.1).setRestitution(0.3).setFriction(0.5).setDensity(1.2), body);
         bodies.push(body);
       }
       const frames = [];
-      const impacts = [];
-      const vy = new Array(n).fill(0);
+      const events = [];
+      const pv = new Array(n).fill(null);
+      const lastEv = new Array(n).fill(-9);
       let calm = 0;
       for (let step = 0;step < 480 && calm < 12; step++) {
         world.step();
         const f = new Float32Array(n * 7);
         let moving = false;
-        let hit = 0;
         bodies.forEach((bd, i) => {
           const t = bd.translation();
           const rq = bd.rotation();
           f.set([t.x, t.y, t.z, rq.x, rq.y, rq.z, rq.w], i * 7);
           const lv = bd.linvel();
           const av = bd.angvel();
-          if (vy[i] < -5 && lv.y > -1)
-            hit = Math.max(hit, -vy[i]);
-          vy[i] = lv.y;
+          const o = pv[i];
+          if (o) {
+            const dv = Math.hypot(lv.x - o[0], lv.y - o[1] + 0.7, lv.z - o[2]);
+            if (dv > 2 && step - lastEv[i] > 3) {
+              const kind = t.y < 0.8 && o[1] < -0.8 ? "floor" : Math.abs(t.x) > W - 0.9 || t.z > D - 0.9 || t.z < FAR + 0.9 ? "wall" : "die";
+              events.push([frames.length, Math.min(1, dv / 13), kind]);
+              lastEv[i] = step;
+            }
+          }
+          pv[i] = [lv.x, lv.y, lv.z];
           if (Math.hypot(lv.x, lv.y, lv.z) > 0.05 || Math.hypot(av.x, av.y, av.z) > 0.05)
             moving = true;
         });
-        if (hit)
-          impacts.push([frames.length, Math.min(1, hit / 14)]);
         frames.push(f);
         calm = moving ? 0 : calm + 1;
       }
@@ -1254,11 +1311,51 @@ async function create3D(table, imp) {
         if (bd < 0.985 || Math.abs(last[i * 7 + 1] - 0.5) > 0.07)
           flat = false;
       }
-      best = { frames, up, impacts };
+      best = { frames, up, events };
       if (flat)
         break;
     }
     return best;
+  }
+  let hand = null;
+  let lean = 0;
+  function handSlots(n, from) {
+    const dir = from === "cpu" ? 1 : -1;
+    const zc = from === "cpu" ? FAR + 1 : D - 1.05;
+    const per = n > 3 ? Math.ceil(n / 2) : n;
+    return Array.from({ length: n }, (_, i) => {
+      const row = i < per ? 0 : 1;
+      const k = row ? i - per : i;
+      const m = row ? n - per : per;
+      return new THREE.Vector3((k - (m - 1) / 2) * 1.1 + row * 0.35, 1.35 + row * 1.15, zc + row * dir * 0.45);
+    });
+  }
+  const axis = () => v.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().clone();
+  const spin = new THREE.Quaternion;
+  const off = new THREE.Vector3;
+  function holdTick(now, dt) {
+    const h = hand;
+    const raw = Math.max(0, Math.min(1, (now - h.t0 - 120) / 1000));
+    h.p = h.auto ?? 1 - Math.pow(1 - raw, 2);
+    const amp = 0.035 + 0.2 * h.p;
+    h.dice.forEach((d, i) => {
+      const a = h.arrive[i];
+      const k = Math.max(0, Math.min(1, (now - a.t0) / 240));
+      const e = 1 - Math.pow(1 - k, 3);
+      d.pivot.position.lerpVectors(a.from, h.slots[i], e);
+      d.pivot.position.y += Math.sin(e * Math.PI) * a.arc;
+      d.pivot.scale.setScalar(a.s0 + (1 - a.s0) * e);
+      const t = now * 0.001;
+      off.set(Math.sin(t * 31 + i * 1.7) + 0.6 * Math.sin(t * 53 + i), 0.6 * Math.sin(t * 41 + i * 2.3), Math.sin(t * 37 + i * 0.9) + 0.5 * Math.sin(t * 61 + i * 3.1)).multiplyScalar(amp * 0.5 * e);
+      off.x += Math.sin(t * 9) * 0.12 * h.p;
+      d.pivot.position.add(off);
+      spin.setFromAxisAngle(h.axes[i], (0.004 + 0.022 * h.p) * dt);
+      d.pivot.quaternion.premultiply(spin);
+    });
+    if (now >= h.nextClick) {
+      fx.rattle?.(h.p, h.from);
+      h.nextClick = now + (150 - 105 * h.p) * rnd(0.6, 1.3);
+    }
   }
   let play = null;
   const qa = new THREE.Quaternion;
@@ -1281,14 +1378,26 @@ async function create3D(table, imp) {
     });
   }
   let shake = 0;
+  let fx = {};
+  let dull = 0;
+  let dullTo = 0;
+  let shiverAt = -1e9;
   let boil = 0;
+  let prev = 0;
   function tick(now) {
     requestAnimationFrame(tick);
+    const dt = prev ? Math.min(now - prev, 34) : 16.7;
+    prev = now;
     if (play) {
-      const at = (now - play.t0) / 1000 * 60;
+      play.at += dt * 0.06;
+      const at = play.at;
       apply(play.frames, at);
-      while (play.impacts.length && play.impacts[0][0] <= at)
-        shake = Math.max(shake, 0.05 + 0.1 * play.impacts.shift()[1]);
+      while (play.events.length && play.events[0][0] <= at) {
+        const [, k, kind] = play.events.shift();
+        if (kind === "floor" && k > 0.3)
+          shake = Math.max(shake, 0.02 + 0.09 * k);
+        fx.hit?.(k, kind, play.from);
+      }
       if (at >= play.frames.length - 1) {
         const done = play.done;
         play = null;
@@ -1297,13 +1406,16 @@ async function create3D(table, imp) {
     }
     for (const d of pool) {
       if (d.tween) {
-        const k = Math.min(1, (now - d.tween.t0) / d.tween.dur);
-        const e = 1 - Math.pow(1 - k, 3);
-        d.pivot.position.lerpVectors(d.tween.from, d.tween.to, e);
-        d.pivot.position.y += Math.sin(e * Math.PI) * 0.8;
-        d.pivot.scale.setScalar(d.tween.s0 + (d.tween.s1 - d.tween.s0) * e);
-        if (k >= 1)
+        const tw = d.tween;
+        const k = Math.max(0, Math.min(1, (now - tw.t0) / tw.dur));
+        const e = tw.drop ? bounce(k) : 1 - Math.pow(1 - k, 3);
+        d.pivot.position.lerpVectors(tw.from, tw.to, e);
+        d.pivot.position.y += Math.sin(Math.min(1, e) * Math.PI) * (tw.arc ?? 0.8);
+        d.pivot.scale.setScalar(tw.s0 + (tw.s1 - tw.s0) * Math.min(1, e));
+        if (k >= 1) {
           d.tween = null;
+          tw.end?.();
+        }
       }
       if (d.pivot.visible) {
         const h = Math.max(0, d.pivot.position.y - 0.5);
@@ -1311,23 +1423,36 @@ async function create3D(table, imp) {
         d.shadow.scale.setScalar(d.pivot.scale.x * (1 + h * 0.08));
       }
     }
-    const moving = !!play || pool.some((d) => d.tween);
+    if (hand)
+      holdTick(now, dt);
+    const sv = now - shiverAt;
+    const shiver = sv < 420 ? 0.09 * (1 - sv / 420) : 0;
+    if (dull !== dullTo) {
+      dull += Math.sign(dullTo - dull) * Math.min(Math.abs(dullTo - dull), dt / 380);
+      const c = 1 - 0.38 * dull;
+      for (const m of materials)
+        m.color.setRGB(c, c * 0.985, c * 0.96);
+    }
+    const moving = !!play || !!hand || pool.some((d) => d.tween);
     const b = moving ? Math.floor(now / 190) % 3 : 0;
     for (const d of pool) {
       const target = d.sel ? 0.22 : 0;
       d.lift += (target - d.lift) * 0.25;
       if (d.pivot.visible) {
-        v.set(0, d.lift, 0).applyQuaternion(qa.copy(d.pivot.quaternion).invert());
+        const j = shiver && roll.includes(d) ? Math.sin(sv * 0.11 + pool.indexOf(d) * 2) * shiver : 0;
+        v.set(j, d.lift, j * 0.5).applyQuaternion(qa.copy(d.pivot.quaternion).invert());
         d.mesh.position.copy(v);
       }
     }
+    lean += ((hand ? 0.05 * hand.p : 0) - lean) * 0.12;
+    camera.position.copy(camBase).multiplyScalar(1 - lean);
     if (shake > 0.002) {
-      camera.position.set(camBase.x + (Math.random() - 0.5) * shake, camBase.y + (Math.random() - 0.5) * shake * 0.5, camBase.z + (Math.random() - 0.5) * shake);
+      camera.position.x += (Math.random() - 0.5) * shake;
+      camera.position.y += (Math.random() - 0.5) * shake * 0.5;
+      camera.position.z += (Math.random() - 0.5) * shake;
       shake *= 0.82;
-    } else if (shake) {
+    } else
       shake = 0;
-      camera.position.copy(camBase);
-    }
     if (b !== boil) {
       boil = b;
       for (const d of pool)
@@ -1335,6 +1460,20 @@ async function create3D(table, imp) {
     }
     renderer.render(scene, camera);
   }
+  for (const d of pool) {
+    d.pivot.visible = d.shadow.visible = true;
+    d.pivot.scale.setScalar(0.0001);
+    d.shadow.scale.setScalar(0.0001);
+  }
+  materials.forEach((m) => renderer.initTexture(m.map));
+  renderer.initTexture(shadowMat.map);
+  renderer.compile(scene, camera);
+  renderer.render(scene, camera);
+  for (const d of pool) {
+    d.pivot.visible = d.shadow.visible = false;
+    d.pivot.scale.setScalar(1);
+  }
+  simulate(6, "player");
   requestAnimationFrame(tick);
   let selectable = false;
   let onPick = null;
@@ -1353,14 +1492,52 @@ async function create3D(table, imp) {
   const trayPos = (i) => new THREE.Vector3((i - 2.5) * 0.98, 0.5 * TRAY_SCALE, TRAY_Z);
   return {
     kind: "3d",
-    throw(faces, from, instant) {
-      roll.forEach((d) => d && hide(d));
+    setFx(f) {
+      fx = f;
+    },
+    grab(n, from, auto) {
+      const now = performance.now();
+      const dice = roll.filter(Boolean).slice(0, n);
+      roll.forEach((d) => d && !dice.includes(d) && hide(d));
       roll = [];
-      const sim = simulate(faces.length, from);
-      const spare = free();
+      const spare = pool.filter((d) => !dice.includes(d) && !tray.includes(d));
+      const slots = handSlots(n, from);
+      const arrive = dice.map((d) => ({ from: d.pivot.position.clone(), s0: d.pivot.scale.x, arc: 0.5, t0: now }));
+      while (dice.length < n) {
+        const d = spare.shift();
+        const i = dice.length;
+        setSel(d, false);
+        d.tween = null;
+        d.pivot.visible = d.shadow.visible = true;
+        d.pivot.quaternion.setFromAxisAngle(axis(), rnd(0, 6));
+        const fromEdge = slots[i].clone();
+        fromEdge.z += from === "cpu" ? -1.6 : 1.6;
+        d.pivot.position.copy(fromEdge);
+        arrive.push({ from: fromEdge, s0: 0.2, arc: 0, t0: now + i * 35 });
+        dice.push(d);
+      }
+      dice.forEach((d) => {
+        setSel(d, false);
+        d.tween = null;
+      });
+      hand = { dice, slots, from, arrive, axes: dice.map(axis), t0: now, p: 0, auto, nextClick: now + 60 };
+    },
+    get power() {
+      return hand ? hand.p : 0;
+    },
+    throw(faces, from, instant, power) {
+      const held = hand && hand.dice.length === faces.length && hand.from === from ? hand : null;
+      hand = null;
+      power = Math.max(0.15, power ?? held?.p ?? 0.6);
+      roll.forEach((d) => d && !held?.dice.includes(d) && hide(d));
+      roll = [];
+      const start = held && held.slots.map((p, i) => ({ p, q: held.dice[i].pivot.quaternion.clone() }));
+      const sim = simulate(faces.length, from, start, power);
+      const spare = held ? held.dice : free();
       roll = faces.map((face, i) => {
         const d = spare[i];
         d.face = face;
+        d.tween = null;
         d.pivot.scale.setScalar(1);
         const want = AXES[FACE_ORDER.indexOf(face)];
         const got = AXES[sim.up[i]];
@@ -1370,12 +1547,42 @@ async function create3D(table, imp) {
       });
       if (instant) {
         apply(sim.frames, sim.frames.length - 1);
-        return Promise.resolve();
+        const now = performance.now();
+        return new Promise((done) => {
+          roll.forEach((d, i) => {
+            const to = d.pivot.position.clone();
+            d.pivot.position.y += 2.4;
+            d.tween = { from: d.pivot.position.clone(), to, s0: 1, s1: 1, t0: now + i * 55, dur: 520, arc: 0, drop: true };
+            if (i === roll.length - 1)
+              d.tween.end = done;
+          });
+        });
       }
       apply(sim.frames, 0);
       return new Promise((done) => {
-        play = { frames: sim.frames, impacts: [...sim.impacts], t0: performance.now(), done };
+        play = { frames: sim.frames, events: [...sim.events], at: 0, from, done };
       });
+    },
+    bust() {
+      shiverAt = performance.now();
+      setTimeout(() => dullTo = 1, 160);
+    },
+    kick(k = 0.12) {
+      shake = Math.max(shake, k);
+    },
+    hop(i, dur = 300) {
+      const d = tray[i];
+      if (!d)
+        return;
+      d.tween = { from: d.pivot.position.clone(), to: d.pivot.position.clone(), s0: d.pivot.scale.x, s1: d.pivot.scale.x, t0: performance.now(), dur, arc: 0.9 };
+    },
+    get trayCount() {
+      return tray.length;
+    },
+    recallTray() {
+      for (const d of tray)
+        roll.push(d);
+      tray = [];
     },
     setSelectable(on, cb) {
       selectable = on;
@@ -1417,6 +1624,10 @@ async function create3D(table, imp) {
     },
     clearAll() {
       play = null;
+      hand = null;
+      dull = dullTo = 0;
+      for (const m of materials)
+        m.color.setRGB(1, 1, 1);
       pool.forEach(hide);
       roll = [];
       tray = [];
@@ -2052,6 +2263,204 @@ async function connect(game, ms = 6000) {
   } catch {}
 }
 
+// src/app/feel.js
+var ac = null;
+var master = null;
+var noiseBuf = null;
+function unlock() {
+  if (!ac) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC)
+      return;
+    ac = new AC;
+    master = ac.createGain();
+    master.gain.value = 0.9;
+    const comp = ac.createDynamicsCompressor();
+    master.connect(comp).connect(ac.destination);
+    noiseBuf = ac.createBuffer(1, ac.sampleRate * 0.5, ac.sampleRate);
+    const ch = noiseBuf.getChannelData(0);
+    for (let i = 0;i < ch.length; i++)
+      ch[i] = Math.random() * 2 - 1;
+  }
+  if (ac.state === "suspended")
+    ac.resume();
+}
+var ready = () => ac && ac.state === "running";
+function noise(t, dur, type, freq, q, vol) {
+  const s = ac.createBufferSource();
+  s.buffer = noiseBuf;
+  s.playbackRate.value = 0.8 + Math.random() * 0.4;
+  const f = ac.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.002);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f).connect(g).connect(master);
+  s.start(t, Math.random() * 0.4);
+  s.stop(t + dur + 0.02);
+}
+function tone(t, dur, type, f0, f1, vol) {
+  const o = ac.createOscillator();
+  o.type = type;
+  o.frequency.setValueAtTime(f0, t);
+  if (f1 !== f0)
+    o.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  const g = ac.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.004);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master);
+  o.start(t);
+  o.stop(t + dur + 0.02);
+}
+var sfx = {
+  rattle(p = 0.5) {
+    if (!ready())
+      return;
+    const t = ac.currentTime;
+    const v = 0.05 + 0.14 * p;
+    noise(t, 0.035, "bandpass", 1700 + Math.random() * 2400, 7, v);
+    tone(t, 0.02, "triangle", 900 + Math.random() * 900, 700, v * 0.35);
+  },
+  hit(k = 0.5, kind = "floor") {
+    if (!ready())
+      return;
+    const t = ac.currentTime;
+    if (kind === "floor") {
+      noise(t, 0.09, "lowpass", 500 + 700 * k, 1, 0.12 + 0.45 * k);
+      tone(t, 0.08, "sine", 140 + 40 * k, 70, 0.1 + 0.35 * k);
+      noise(t, 0.025, "bandpass", 2600, 5, 0.03 + 0.1 * k);
+    } else {
+      noise(t, 0.04, "bandpass", kind === "die" ? 2800 + Math.random() * 1200 : 1300, 6, 0.06 + 0.3 * k);
+      tone(t, 0.025, "triangle", kind === "die" ? 1500 : 600, 900, 0.04 + 0.12 * k);
+    }
+  },
+  stamp(heavy = 1) {
+    if (!ready())
+      return;
+    const t = ac.currentTime;
+    tone(t, 0.22, "sine", 110, 42, 0.55 * heavy);
+    noise(t, 0.12, "lowpass", 700, 1, 0.45 * heavy);
+    noise(t, 0.03, "bandpass", 2200, 3, 0.15 * heavy);
+  },
+  pop(step = 0) {
+    if (!ready())
+      return;
+    const t = ac.currentTime;
+    const f = 520 * Math.pow(2, step / 6);
+    tone(t, 0.11, "triangle", f, f * 1.5, 0.22);
+  },
+  tick(i = 0) {
+    if (!ready())
+      return;
+    tone(ac.currentTime, 0.03, "triangle", 1700 + i % 4 * 90, 1500, 0.07);
+  },
+  chips() {
+    if (!ready())
+      return;
+    const t = ac.currentTime;
+    for (let i = 0;i < 4; i++) {
+      noise(t + i * 0.045, 0.04, "bandpass", 3200 + Math.random() * 1500, 8, 0.12);
+      tone(t + i * 0.045, 0.03, "sine", 2400 + Math.random() * 600, 2200, 0.05);
+    }
+  },
+  win() {
+    if (!ready())
+      return;
+    const t = ac.currentTime;
+    [523, 659, 784, 1047].forEach((f, i) => tone(t + i * 0.09, 0.22, "triangle", f, f, 0.2));
+  },
+  lose() {
+    if (!ready())
+      return;
+    const t = ac.currentTime;
+    tone(t, 0.3, "triangle", 392, 370, 0.18);
+    tone(t + 0.28, 0.5, "triangle", 330, 262, 0.18);
+  }
+};
+var sw = null;
+function iosTap() {
+  if (!sw) {
+    const label = document.createElement("label");
+    label.style.cssText = "position:fixed;left:-99px;top:0;width:1px;height:1px;overflow:hidden;opacity:0";
+    label.setAttribute("aria-hidden", "true");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.setAttribute("switch", "");
+    input.tabIndex = -1;
+    label.append(input);
+    document.body.append(label);
+    sw = label;
+  }
+  sw.click();
+}
+var canVibrate = typeof navigator !== "undefined" && "vibrate" in navigator;
+function buzz(pattern = 12) {
+  try {
+    if (canVibrate)
+      navigator.vibrate(pattern);
+    else
+      iosTap();
+  } catch {}
+}
+
+// src/app/glyphs.js
+var GLYPHS = { "0": ["M24.5 0.9Q13.2 0.9 7.1-5.5Q0.9-11.9 0.9-26.0L0.9-26.0Q0.9-40.1 7.1-46.5Q13.2-52.9 24.5-52.9L24.5-52.9Q35.8-52.9 41.9-46.5Q48.0-40.1 48.0-26.0L48.0-26.0Q48.0-13.0 42.3-6.0Q36.7 0.9 24.5 0.9L24.5 0.9ZM24.5-11.0Q29.0-11.0 29.0-15.9L29.0-15.9L29.0-36.1Q29.0-41.0 24.5-41.0L24.5-41.0Q19.9-41.0 19.9-36.1L19.9-36.1L19.9-15.9Q19.9-11.0 24.5-11.0L24.5-11.0Z", 48.9], "1": ["M32.6 0L2.9 0L2.9-11.0L9.4-11.0L9.4-41.0L0.9-41.0L0.9-48.6L15.8-52.0L27.0-52.0L27.0-11.0L32.6-11.0L32.6 0Z", 34.9], "2": ["M0.8 0L0.8-5.7Q0.8-11.5 2.5-15.9Q4.2-20.3 8.1-24.2Q12.0-28.1 18.8-32.3L18.8-32.3Q20.8-33.6 21.6-34.5Q22.5-35.4 22.5-36.7L22.5-36.7Q22.5-39.4 18.5-39.4L18.5-39.4Q15.6-39.4 11.8-37.9Q8.0-36.4 4.9-34.0L4.9-34.0L0.9-48.3Q5.2-50.4 10.8-51.9Q16.3-53.4 21.9-53.4L21.9-53.4Q31.1-53.4 36.2-49.3Q41.3-45.2 41.3-37.8L41.3-37.8Q41.3-33.8 39.5-30.7Q37.8-27.7 35.3-25.6Q32.8-23.5 28.7-20.9L28.7-20.9Q24.3-17.9 22.2-15.8Q20.1-13.7 20.1-11.0L20.1-11.0L28.1-11.0L28.1-14.8L41.8-14.8L41.8 0L0.8 0Z", 43.4], "3": ["M32.5-26.5Q34.6-26.0 36.5-24.4Q38.4-22.7 39.6-20.3Q40.8-17.8 40.8-14.8L40.8-14.8Q40.8-7.4 35.6-3.2Q30.3 0.9 20.1 0.9L20.1 0.9Q15.2 0.9 10.3-0.2Q5.4-1.3 1.6-2.9L1.6-2.9L1.6-17.1Q5.7-15.3 10.2-14.2Q14.6-13.0 18.6-13.0L18.6-13.0Q21.5-13.0 22.8-13.9Q24.1-14.8 24.1-16.8L24.1-16.8Q24.1-20.7 19.4-20.7L19.4-20.7L14.6-20.7L14.6-31.6L18.3-31.6Q22.7-31.6 22.7-35.4L22.7-35.4Q22.7-39.0 18.3-39.0L18.3-39.0Q15.1-39.0 11.6-37.5Q8.2-36.0 4.9-33.6L4.9-33.6L0.9-47.8Q5.0-49.9 10.2-51.4Q15.4-52.9 20.7-52.9L20.7-52.9Q29.9-52.9 34.9-49.1Q39.8-45.2 39.8-38.1L39.8-38.1Q39.8-33.7 37.8-30.8Q35.7-28.0 32.5-26.5L32.5-26.5Z", 41.6], "4": ["M40.6 0L22.9 0L22.9-8.4L1.2-8.4L1.2-19.3L24.3-52.0L40.6-52.0L40.6-18.5L45.2-18.5L45.2-8.4L40.6-8.4L40.6 0ZM22.9-31.7L13.6-18.5L22.9-18.5L22.9-31.7Z", 46.4], "5": ["M27.2-34.4Q34.7-34.4 38.6-29.9Q42.6-25.5 42.6-18.0L42.6-18.0Q42.6-12.3 40.0-8.0Q37.4-3.7 32.3-1.4Q27.3 0.9 20.1 0.9L20.1 0.9Q15.2 0.9 10.3-0.2Q5.4-1.3 1.6-2.9L1.6-2.9L1.6-17.1Q10.3-13.0 17.4-13.0L17.4-13.0Q21.1-13.0 22.9-14.5Q24.7-16.0 24.7-19.2L24.7-19.2Q24.7-21.6 23.6-22.9Q22.5-24.3 20.2-24.3L20.2-24.3Q18.4-24.3 17.3-23.4Q16.2-22.5 15.5-20.8L15.5-20.8L1.5-20.8L4.3-52.0L39.9-52.0L39.9-39.0L17.7-39.0L17.1-32.1Q21.3-34.4 27.2-34.4L27.2-34.4Z", 43.5], "6": ["M30.0-32.8Q37.4-32.8 41.6-28.5Q45.8-24.3 45.8-16.6L45.8-16.6Q45.8-8.2 40.2-3.6Q34.6 0.9 24.5 0.9L24.5 0.9Q12.7 0.9 7.0-5.4Q1.2-11.8 1.2-25.0L1.2-25.0Q1.2-39.4 8.0-46.2Q14.8-52.9 26.7-52.9L26.7-52.9Q31.5-52.9 35.8-52.1Q40.0-51.3 42.5-49.9L42.5-49.9L42.5-36.4Q40.0-37.6 36.7-38.3Q33.4-39.0 29.7-39.0L29.7-39.0Q20.2-39.0 20.2-31.9L20.2-31.9L20.2-31.1Q22.3-31.8 24.9-32.3Q27.5-32.8 30.0-32.8L30.0-32.8ZM24.7-11.0Q27.0-11.0 28.1-12.3Q29.3-13.7 29.3-16.6L29.3-16.6Q29.3-19.3 28.1-20.8Q26.9-22.3 24.5-22.3L24.5-22.3Q22.3-22.3 20.2-21.5L20.2-21.5L20.2-16.1Q20.2-13.4 21.3-12.2Q22.5-11.0 24.7-11.0L24.7-11.0Z", 46.3], "7": ["M8.2 0Q8.2-5.9 10.7-13.2Q13.2-20.4 17.0-27.2Q20.8-34.0 24.7-39.0L24.7-39.0L14.7-39.0L14.7-32.9L0.7-32.9L0.7-52.0L42.6-52.0L42.6-41.8Q39.0-36.4 35.4-29.0Q31.8-21.7 29.4-14.0Q27.1-6.3 27.1 0L27.1 0L8.2 0Z", 43.3], "8": ["M37.0-27.0Q40.7-25.7 43.4-22.6Q46.1-19.4 46.1-14.4L46.1-14.4Q46.1-6.8 40.3-2.9Q34.6 0.9 23.4 0.9L23.4 0.9Q12.2 0.9 6.4-2.8Q0.7-6.6 0.7-14.0L0.7-14.0Q0.7-19.2 3.6-22.5Q6.5-25.7 10.5-27.0L10.5-27.0Q7.0-28.3 4.5-31.1Q2.1-34.0 2.1-38.4L2.1-38.4Q2.1-45.6 7.5-49.3Q12.9-52.9 23.4-52.9L23.4-52.9Q33.8-52.9 39.2-49.3Q44.5-45.6 44.5-38.4L44.5-38.4Q44.5-33.9 42.4-31.1Q40.2-28.3 37.0-27.0L37.0-27.0ZM23.4-41.0Q18.8-41.0 18.8-36.4L18.8-36.4Q18.8-31.9 23.4-31.9L23.4-31.9Q27.9-31.9 27.9-36.4L27.9-36.4Q27.9-41.0 23.4-41.0L23.4-41.0ZM23.4-11.0Q28.6-11.0 28.6-16.3L28.6-16.3Q28.6-19.0 27.3-20.4Q25.9-21.8 23.4-21.8L23.4-21.8Q20.9-21.8 19.5-20.4Q18.2-19.0 18.2-16.3L18.2-16.3Q18.2-11.0 23.4-11.0L23.4-11.0Z", 46.8], "9": ["M21.7-52.9Q33.6-52.9 39.4-46.6Q45.2-40.2 45.2-27.0L45.2-27.0Q45.2-12.6 38.5-5.8Q31.7 0.9 19.8 0.9L19.8 0.9Q14.9 0.9 10.7 0.1Q6.5-0.7 3.9-2.1L3.9-2.1L3.9-15.6Q6.5-14.4 9.8-13.7Q13.0-13.0 16.7-13.0L16.7-13.0Q26.3-13.0 26.3-20.1L26.3-20.1L26.3-20.9Q22.0-19.2 17.0-19.2L17.0-19.2Q9.3-19.2 5.0-23.4Q0.7-27.5 0.7-35.0L0.7-35.0Q0.7-43.9 6.1-48.4Q11.6-52.9 21.7-52.9L21.7-52.9ZM17.2-35.3Q17.2-32.6 18.3-31.1Q19.5-29.7 21.9-29.7L21.9-29.7Q24.2-29.7 26.3-30.5L26.3-30.5L26.3-35.9Q26.3-38.6 25.1-39.8Q24.0-41.0 21.7-41.0L21.7-41.0Q19.4-41.0 18.3-39.6Q17.2-38.2 17.2-35.3L17.2-35.3Z", 46.3], A: ["M39.1-52.0L50.4-11.0L53.1-11.0L53.1 0L26.9 0L26.9-11.0L30.9-11.0L29.8-16.3L20.7-16.3L19.7-11.0L23.7-11.0L23.7 0L0.8 0L0.8-11.0L3.5-11.0L14.8-52.0L39.1-52.0ZM24.9-36.7L22.2-23.4L28.3-23.4L25.6-36.7L24.9-36.7Z", 53.9], B: ["M1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L32.0-52.0Q40.4-52.0 45.0-48.6Q49.7-45.2 49.7-38.8L49.7-38.8Q49.7-34.9 47.9-32.2Q46.0-29.5 43.5-28.1Q41.0-26.7 38.6-26.3L38.6-26.3L38.6-25.6Q43.4-25.1 47.2-22.6Q51.0-20.1 51.0-13.5L51.0-13.5Q51.0-6.5 45.7-3.2Q40.4 0 32.0 0L32.0 0L1.3 0ZM23.4-30.1L27.0-30.1Q28.9-30.1 29.9-31.1Q30.9-32.1 30.9-34.4L30.9-34.4L30.9-36.8Q30.9-39.0 29.9-40.0Q28.9-41.0 27.0-41.0L27.0-41.0L23.4-41.0L23.4-30.1ZM23.4-11.0L27.5-11.0Q29.4-11.0 30.4-12.0Q31.3-13.0 31.3-15.2L31.3-15.2L31.3-18.2Q31.3-20.4 30.4-21.4Q29.4-22.5 27.5-22.5L27.5-22.5L23.4-22.5L23.4-11.0Z", 51.8], C: ["M27.3 0.9Q14.6 0.9 7.8-5.5Q0.9-11.9 0.9-26.0L0.9-26.0Q0.9-52.9 27.1-52.9L27.1-52.9Q33.5-52.9 38.9-51.4Q44.4-49.9 47.1-48.0L47.1-48.0L47.1-31.3L31.0-31.3L31.0-36.1Q31.0-38.6 29.9-39.8Q28.7-41.0 26.5-41.0L26.5-41.0Q24.2-41.0 23.1-39.8Q21.9-38.6 21.9-36.1L21.9-36.1L21.9-15.9Q21.9-13.4 23.1-12.2Q24.2-11.0 26.5-11.0L26.5-11.0Q28.7-11.0 29.9-12.2Q31.0-13.4 31.0-15.9L31.0-15.9L31.0-21.3L47.1-21.3L47.1-4.0Q44.3-2.1 38.9-0.6Q33.6 0.9 27.3 0.9L27.3 0.9Z", 48.3], D: ["M1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L28.5-52.0Q39.6-52.0 46.2-45.9Q52.8-39.8 52.8-26.0L52.8-26.0Q52.8-12.2 46.2-6.1Q39.6 0 28.5 0L28.5 0L1.3 0ZM23.4-11.0L27.3-11.0Q29.5-11.0 30.7-12.2Q31.8-13.4 31.8-15.9L31.8-15.9L31.8-36.1Q31.8-41.0 27.3-41.0L27.3-41.0L23.4-41.0L23.4-11.0Z", 53.7], E: ["M46.5 0L1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L46.5-52.0L46.5-31.8L31.5-31.8L31.5-41.0L23.4-41.0L23.4-30.5L29.3-30.5L29.3-22.9L23.4-22.9L23.4-11.0L31.5-11.0L31.5-21.5L46.5-21.5L46.5 0Z", 47.7], F: ["M32.1 0L1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L41.3-52.0L41.3-34.7L29.5-34.7L29.5-41.0L23.4-41.0L23.4-29.9L33.5-29.9L33.5-22.3L23.4-22.3L23.4-11.0L32.1-11.0L32.1 0Z", 42.2], G: ["M51.7-26.7L51.7-16.7L48.4-16.7L48.4-3.3Q45.4-1.7 39.8-0.4Q34.2 0.9 27.6 0.9L27.6 0.9Q15.1 0.9 8.0-5.6Q0.9-12.2 0.9-26.0L0.9-26.0Q0.9-40.1 8.0-46.5Q15.0-52.9 28.1-52.9L28.1-52.9Q34.5-52.9 40.0-51.6Q45.6-50.3 48.4-48.6L48.4-48.6L48.4-32.6L31.7-32.6L31.7-35.8Q31.7-38.6 30.5-39.8Q29.3-41.0 26.8-41.0L26.8-41.0Q24.3-41.0 23.1-39.8Q21.9-38.6 21.9-35.8L21.9-35.8L21.9-16.2Q21.9-13.4 23.1-12.2Q24.3-11.0 26.8-11.0L26.8-11.0Q29.3-11.0 30.5-12.2Q31.7-13.4 31.7-16.2L31.7-16.2L31.7-16.7L28.1-16.7L28.1-26.7L51.7-26.7Z", 52.3], H: ["M54.8-52.0L54.8-41.0L51.5-41.0L51.5-11.0L54.8-11.0L54.8 0L29.5 0L29.5-11.0L32.8-11.0L32.8-22.0L23.4-22.0L23.4-11.0L26.6-11.0L26.6 0L1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L26.6-52.0L26.6-41.0L23.4-41.0L23.4-30.9L32.8-30.9L32.8-41.0L29.5-41.0L29.5-52.0L54.8-52.0Z", 56.1], I: ["M26.7 0L1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L26.7-52.0L26.7-41.0L23.4-41.0L23.4-11.0L26.7-11.0L26.7 0Z", 28.1], J: ["M18.2 0.9Q13.1 0.9 8.5-0.2Q3.9-1.4 0.8-3.5L0.8-3.5L0.8-15.2L14.2-15.2L14.2-14.6Q14.2-11.0 17.6-11.0L17.6-11.0Q19.4-11.0 20.4-11.9Q21.3-12.9 21.3-15.0L21.3-15.0L21.3-41.0L15.2-41.0L15.2-52.0L43.3-52.0L43.3-41.0L40.0-41.0L40.0-18.6Q40.0-8.8 34.2-3.9Q28.5 0.9 18.2 0.9L18.2 0.9Z", 44.5], K: ["M39.9-31.8L51.4-11.0L54.7-11.0L54.7 0L36.5 0L26.5-20.7L23.4-18.2L23.4-11.0L26.6-11.0L26.6 0L1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L26.6-52.0L26.6-41.0L23.4-41.0L23.4-32.2L33.8-41.0L29.5-41.0L29.5-52.0L54.4-52.0L54.4-41.0L51.1-41.0L39.9-31.8Z", 55.8], L: ["M42.7 0L1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L29.5-52.0L29.5-41.0L23.4-41.0L23.4-11.0L29.4-11.0L29.4-17.1L42.7-17.1L42.7 0Z", 43.6], M: ["M75.1-52.0L75.1-41.0L71.7-41.0L71.7-11.0L75.1-11.0L75.1 0L49.8 0L49.8-11.0L53.0-11.0L53.0-34.4L41.6 0L31.7 0L20.1-34.0L20.1-11.0L23.3-11.0L23.3 0L1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L31.9-52.0L38.9-31.1L45.6-52.0L75.1-52.0Z", 76.4], N: ["M39.8-41.0L39.8-52.0L61.8-52.0L61.8-41.0L58.4-41.0L58.4 0L39.6 0L20.1-30.1L20.1-11.0L23.3-11.0L23.3 0L1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L25.5-52.0L43.0-25.2L43.0-41.0L39.8-41.0Z", 63], O: ["M26.5 0.9Q14.2 0.9 7.6-5.5Q0.9-11.9 0.9-26.0L0.9-26.0Q0.9-40.1 7.6-46.5Q14.2-52.9 26.5-52.9L26.5-52.9Q38.7-52.9 45.3-46.5Q52.0-40.1 52.0-26.0L52.0-26.0Q52.0-11.9 45.3-5.5Q38.7 0.9 26.5 0.9L26.5 0.9ZM26.5-11.0Q28.7-11.0 29.9-12.2Q31.0-13.4 31.0-15.9L31.0-15.9L31.0-36.1Q31.0-38.6 29.9-39.8Q28.7-41.0 26.5-41.0L26.5-41.0Q24.2-41.0 23.1-39.8Q21.9-38.6 21.9-36.1L21.9-36.1L21.9-15.9Q21.9-13.3 23.1-12.1Q24.2-11.0 26.5-11.0L26.5-11.0Z", 52.9], P: ["M1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L30.7-52.0Q39.3-52.0 43.8-48.3Q48.4-44.6 48.4-36.3L48.4-36.3Q48.4-28.0 43.8-24.3Q39.3-20.6 30.7-20.6L30.7-20.6L23.4-20.6L23.4-11.0L29.8-11.0L29.8 0L1.3 0ZM23.4-30.1L25.7-30.1Q29.5-30.1 29.5-34.4L29.5-34.4L29.5-36.8Q29.5-39.0 28.6-40.0Q27.6-41.0 25.7-41.0L25.7-41.0L23.4-41.0L23.4-30.1Z", 49.3], Q: ["M53.1 5.2Q38.9 5.2 30.4 4.3Q21.9 3.5 15.7 0.6Q9.6-2.2 5.4-7.9L5.4-7.9Q0.9-14.4 0.9-26.0L0.9-26.0Q0.9-39.6 7.7-46.3Q14.4-52.9 26.5-52.9L26.5-52.9Q38.5-52.9 45.2-47.0Q52.0-41.1 52.0-29.3L52.0-29.3Q52.0-24.3 50.4-19.8Q48.7-15.4 44.7-11.6L44.7-11.6L45.0-11.0L53.1-11.0L53.1 5.2ZM26.5-11.0Q31.0-11.0 31.0-15.9L31.0-15.9L31.0-36.1Q31.0-41.0 26.5-41.0L26.5-41.0Q21.9-41.0 21.9-36.1L21.9-36.1L21.9-15.9Q21.9-11.0 26.5-11.0L26.5-11.0Z", 54.1], R: ["M1.3 0L1.3-11.0L4.7-11.0L4.7-41.0L1.3-41.0L1.3-52.0L32.0-52.0Q40.6-52.0 45.2-48.5Q49.7-44.9 49.7-37.0L49.7-37.0Q49.7-32.5 47.9-29.2Q46.1-25.9 42.8-24.7L42.8-24.7L42.8-24.0Q49.3-23.0 49.3-16.1L49.3-16.1L49.3-11.0L52.4-11.0L52.4 0L31.2 0L31.2-15.7Q31.2-18.3 30.4-19.7Q29.7-21.0 28.0-21.5Q26.4-21.9 23.4-21.9L23.4-21.9L23.4-11.0L27.8-11.0L27.8 0L1.3 0ZM23.4-30.1L27.0-30.1Q28.9-30.1 29.9-31.1Q30.9-32.1 30.9-34.4L30.9-34.4L30.9-36.8Q30.9-39.0 29.9-40.0Q28.9-41.0 27.0-41.0L27.0-41.0L23.4-41.0L23.4-30.1Z", 53.5], S: ["M22.1 0.9Q15.6 0.9 9.9-0.2Q4.2-1.3 1.1-2.7L1.1-2.7L1.1-15.9L15.8-15.9Q15.8-13.8 16.8-12.9Q17.7-12.0 20.2-12.0L20.2-12.0Q22.3-12.0 23.2-12.6Q24.1-13.2 24.1-14.5L24.1-14.5Q24.1-15.6 23.2-16.3Q22.3-17.1 20.2-17.9L20.2-17.9L14.4-19.9Q7.0-22.7 3.8-26.5Q0.5-30.3 0.5-36.8L0.5-36.8Q0.5-44.7 5.7-48.8Q10.9-52.9 23.0-52.9L23.0-52.9Q28.8-52.9 33.9-51.8Q39.0-50.6 42.2-48.7L42.2-48.7L42.2-36.7L28.8-36.7Q28.8-40.0 24.7-40.0L24.7-40.0Q22.7-40.0 21.8-39.5Q21.0-39.0 21.0-37.8L21.0-37.8Q21.0-36.6 22.0-36.0Q22.9-35.3 25.1-34.6L25.1-34.6L30.9-32.6Q38.0-30.1 41.3-26.3Q44.5-22.5 44.5-16.2L44.5-16.2Q44.5-7.8 38.8-3.4Q33.1 0.9 22.1 0.9L22.1 0.9Z", 45], T: ["M51.2-52.0L51.2-35.8L39.7-35.8L39.7-41.0L35.4-41.0L35.4-11.0L40.1-11.0L40.1 0L12.0 0L12.0-11.0L16.7-11.0L16.7-41.0L12.4-41.0L12.4-35.8L0.9-35.8L0.9-52.0L51.2-52.0Z", 52.1], U: ["M26.3 0.9Q15.8 0.9 10.1-3.7Q4.4-8.3 4.4-18.6L4.4-18.6L4.4-41.0L1.1-41.0L1.1-52.0L25.8-52.0L25.8-41.0L23.1-41.0L23.1-15.2Q23.1-13.0 24.1-12.0Q25.1-11.0 27.0-11.0L27.0-11.0Q28.9-11.0 29.9-12.0Q30.9-13.0 30.9-15.2L30.9-15.2L30.9-41.0L28.2-41.0L28.2-52.0L51.1-52.0L51.1-41.0L47.8-41.0L47.8-18.6Q47.8-8.3 42.2-3.7Q36.7 0.9 26.3 0.9L26.3 0.9Z", 52.2], V: ["M29.4-41.0L29.4-52.0L51.7-52.0L51.7-41.0L49.1-41.0L37.1 0L15.4 0L3.5-41.0L0.8-41.0L0.8-52.0L26.5-52.0L26.5-41.0L23.0-41.0L27.6-18.6L28.3-18.6L32.9-41.0L29.4-41.0Z", 52.5], W: ["M58.5-41.0L58.5-52.0L79.9-52.0L79.9-41.0L77.2-41.0L67.2 0L47.3 0L41.2-28.9L40.5-28.9L34.1 0L14.1 0L3.5-41.0L0.8-41.0L0.8-52.0L25.5-52.0L25.5-41.0L23.0-41.0L25.6-24.0L26.3-24.0L32.6-52.0L51.9-52.0L57.7-24.0L58.4-24.0L61.0-41.0L58.5-41.0Z", 80.7], X: ["M36.2-26.8L49.7-11.0L52.5-11.0L52.5 0L27.3 0L27.3-11.0L30.0-11.0L26.1-16.4L25.5-16.4L21.6-11.0L24.3-11.0L24.3 0L0.9 0L0.9-11.0L4.4-11.0L17.2-25.4L3.9-41.0L1.1-41.0L1.1-52.0L26.1-52.0L26.1-41.0L23.6-41.0L27.3-35.6L27.9-35.6L31.6-41.0L29.1-41.0L29.1-52.0L52.3-52.0L52.3-41.0L48.8-41.0L36.2-26.8Z", 53.5], Y: ["M30.5-41.0L30.5-52.0L51.1-52.0L51.1-41.0L48.4-41.0L35.5-17.9L35.5-11.0L38.8-11.0L38.8 0L13.4 0L13.4-11.0L16.8-11.0L16.8-17.9L3.5-41.0L0.8-41.0L0.8-52.0L26.7-52.0L26.7-41.0L24.3-41.0L28.3-30.7L28.9-30.7L32.9-41.0L30.5-41.0Z", 51.9], Z: ["M31.8-11.0L31.8-16.4L45.1-16.4L45.1 0L0.9 0L0.9-9.6L21.5-41.0L14.6-41.0L14.6-35.6L1.3-35.6L1.3-52.0L44.0-52.0L44.0-42.4L23.5-11.0L31.8-11.0Z", 46.1], "+": ["M24.9-6.3L13.7-6.3L13.7-17.3L2.7-17.3L2.7-28.5L13.7-28.5L13.7-39.5L24.9-39.5L24.9-28.5L35.8-28.5L35.8-17.3L24.9-17.3L24.9-6.3Z", 38.5], "!": ["M18.2-14.6L4.4-14.6L1.3-48.7L1.3-52.0L21.3-52.0L21.3-48.7L18.2-14.6ZM18.8 0L3.7 0L3.7-11.0L18.8-11.0L18.8 0Z", 22.7], $: ["M18.2 8.8L18.2 0.8Q13.1 0.5 8.6-0.6Q4.1-1.6 1.7-2.7L1.7-2.7L1.7-15.9L16.4-15.9Q16.4-13.8 17.2-12.9Q18.1-12.0 20.5-12.0L20.5-12.0Q22.7-12.0 23.6-12.6Q24.6-13.3 24.6-14.6L24.6-14.6Q24.6-15.6 23.8-16.3Q22.9-17.1 20.7-17.9L20.7-17.9Q13.3-20.7 9.3-23.0Q5.2-25.3 3.1-28.5Q1.1-31.7 1.1-36.8L1.1-36.8Q1.1-43.7 5.1-47.7Q9.1-51.7 18.2-52.7L18.2-52.7L18.2-60.4L27.0-60.4L27.0-52.8Q32.4-52.5 36.8-51.2Q41.2-50.0 43.4-48.7L43.4-48.7L43.4-36.7L29.3-36.7Q29.3-40.0 25.7-40.0L25.7-40.0Q23.5-40.0 22.5-39.5Q21.5-38.9 21.5-37.5L21.5-37.5Q21.5-36.4 22.4-35.9Q23.3-35.4 25.7-34.6L25.7-34.6Q31.9-32.6 35.9-30.6Q39.8-28.5 42.2-25.1Q44.6-21.7 44.6-16.2L44.6-16.2Q44.6-8.6 40.1-4.3Q35.6-0.1 27.0 0.7L27.0 0.7L27.0 8.8L18.2 8.8Z", 45.7], ",": ["M8.4 10.8L2.7 10.8L6.1 0L2.7 0L2.7-11.0L13.2-11.0L13.2 0L8.4 10.8Z", 16.4], " ": ["", 20.1] };
+
+// src/app/moments.js
+var SHADOW2 = 3;
+var LINE2 = 2.6;
+var jit = (a) => (Math.random() * 2 - 1) * a;
+function stampSvg(text, color, cls = "stampw") {
+  let x = 0;
+  let back = "";
+  let front = "";
+  for (const ch of text.toUpperCase()) {
+    const g = GLYPHS[ch];
+    if (!g)
+      continue;
+    const [d, adv] = g;
+    if (d) {
+      const t = `translate(${(x + jit(0.8)).toFixed(1)} ${jit(1.8).toFixed(1)}) rotate(${jit(4).toFixed(1)} ${adv / 2} -26)`;
+      back += `<path d="${d}" transform="${t} translate(${SHADOW2} ${SHADOW2})"/>`;
+      front += `<path d="${d}" transform="${t}"/>`;
+    }
+    x += adv + 1.5;
+  }
+  const w = x + 10;
+  return `<svg class="${cls}" viewBox="-5 -62 ${w.toFixed(0)} 74" style="aspect-ratio:${(w / 74).toFixed(3)}" aria-hidden="true">` + `<g fill="${INK}" stroke="${INK}" stroke-width="${LINE2}" stroke-linejoin="round">${back}</g>` + `<g fill="${color}" stroke="${INK}" stroke-width="${LINE2}" stroke-linejoin="round" paint-order="stroke fill">${front}</g></svg>`;
+}
+function pencilLine(x0, y0, x1, y1, color, w = 5) {
+  let out = "";
+  for (let pass = 0;pass < 2; pass++) {
+    const pts = [];
+    for (let i = 0;i <= 6; i++) {
+      const k = i / 6;
+      pts.push(`${(x0 + (x1 - x0) * k + jit(0.6)).toFixed(1)} ${(y0 + (y1 - y0) * k + jit(1.6)).toFixed(1)}`);
+    }
+    out += `<path class="pl${pass}" d="M${pts.join(" L")}" stroke="${color}" stroke-width="${pass ? w * 0.55 : w}" stroke-linecap="round" stroke-linejoin="round" fill="none" opacity="${pass ? 0.75 : 1}" pathLength="1"/>`;
+  }
+  return out;
+}
+function underline(color) {
+  return `<svg class="uline" viewBox="0 0 100 12" preserveAspectRatio="none" aria-hidden="true">${pencilLine(3, 6, 97, 7, color, 4)}</svg>`;
+}
+function stamp(host, text, color, rot = -6) {
+  const el = document.createElement("div");
+  el.className = "stampfx";
+  el.style.setProperty("--r", `${rot}deg`);
+  el.innerHTML = stampSvg(text, color);
+  host.append(el);
+  return el;
+}
+function unstamp(el) {
+  el.classList.add("lift");
+  return new Promise((r) => setTimeout(() => (el.remove(), r()), 260));
+}
+
 // src/app/main.js
 var $ = (id) => document.getElementById(id);
 var wait2 = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -2067,18 +2476,20 @@ var format = 3;
 var bet = 0;
 var armedAt = null;
 var armTimer = 0;
-var jit = (a) => (Math.random() * 2 - 1) * a;
+var holding = false;
+var finalSeen = false;
+var jit2 = (a) => (Math.random() * 2 - 1) * a;
 function blobPath(w, h, amp = 2) {
   const r = h / 2;
   const pts = [];
   const side = (x0, y0, x1, y1, n = 5) => {
     for (let i = 0;i <= n; i++)
-      pts.push([x0 + (x1 - x0) * i / n + jit(amp), y0 + (y1 - y0) * i / n + jit(amp)]);
+      pts.push([x0 + (x1 - x0) * i / n + jit2(amp), y0 + (y1 - y0) * i / n + jit2(amp)]);
   };
   const arc = (cx, cy, a0) => {
     for (let k = 0;k < 5; k++) {
       const a = (a0 + k * 36) * Math.PI / 180;
-      pts.push([cx + r * Math.cos(a) + jit(amp * 0.6), cy + r * Math.sin(a) + jit(amp * 0.6)]);
+      pts.push([cx + r * Math.cos(a) + jit2(amp * 0.6), cy + r * Math.sin(a) + jit2(amp * 0.6)]);
     }
   };
   side(r, 0, w - r, 0);
@@ -2098,7 +2509,7 @@ function inkify(btn) {
 function wline(x0, x1, n = 8, amp = 0.9) {
   const p = [];
   for (let i = 0;i <= n; i++)
-    p.push(`${(x0 + (x1 - x0) * i / n).toFixed(1)} ${jit(amp).toFixed(2)}`);
+    p.push(`${(x0 + (x1 - x0) * i / n).toFixed(1)} ${jit2(amp).toFixed(2)}`);
   return "M" + p.join(" L");
 }
 function drawBar(svg, score, ghost = 0) {
@@ -2128,14 +2539,6 @@ function show(id) {
   for (const s of document.querySelectorAll(".screen"))
     s.hidden = s.id !== id;
 }
-var tipTimer = 0;
-function tip(text, ms = 1600) {
-  const t = $("tip");
-  t.textContent = text;
-  t.style.opacity = "1";
-  clearTimeout(tipTimer);
-  tipTimer = setTimeout(() => t.style.opacity = "0", ms);
-}
 var LOCK = '<svg width="20" height="22" viewBox="0 0 18 20" aria-hidden="true"><path d="M5 9 V6 a4 4 0 0 1 8 0 V9" fill="none" stroke="#5A544C" stroke-width="2.2" stroke-linecap="round"/><path d="M2.5 9.5 L15.5 9 L15 18 L3 18.5 Z" fill="#5A544C"/></svg>';
 var TRAIL = [[26, 86], [70, 74], [28, 61], [72, 48], [26, 35], [72, 23], [28, 11], [68, 1]].map(([x, y]) => [x, y * 0.8]);
 var TILT = [-5, 4, -3, 5, -4, 3, -5, 4];
@@ -2143,7 +2546,7 @@ function roughRect(w, h, r = 12, amp = 1.5) {
   const p = [];
   const side = (x0, y0, x1, y1) => {
     for (let i = 0;i <= 4; i++)
-      p.push([x0 + (x1 - x0) * i / 4 + jit(amp), y0 + (y1 - y0) * i / 4 + jit(amp)]);
+      p.push([x0 + (x1 - x0) * i / 4 + jit2(amp), y0 + (y1 - y0) * i / 4 + jit2(amp)]);
   };
   const arc = (cx, cy, a0) => {
     for (let k = 0;k < 4; k++) {
@@ -2379,7 +2782,9 @@ function renderHud() {
   $("you-pips").innerHTML = pips(m.wins[0]);
   $("stake").textContent = a.kind === "ladder" ? money(a.buyIn) : money(a.bet);
   const sp = g.current === 0 ? selPoints() ?? 0 : 0;
-  $("turn-points").textContent = g.phase === "keep" || g.phase === "decide" ? pts(g.turnPoints) : "";
+  const tp = $("turn-points");
+  tp._tok = (tp._tok || 0) + 1;
+  tp.textContent = g.phase === "keep" || g.phase === "decide" ? pts(g.turnPoints) : "";
   $("turn-plus").textContent = sp ? ` +${pts(sp)}` : "";
   drawBar($("cpu-bar"), g.scores[1], g.current === 1 ? g.turnPoints : 0);
   drawBar($("you-bar"), g.scores[0], g.current === 0 ? g.turnPoints + sp : 0);
@@ -2393,7 +2798,7 @@ function renderButtons() {
   const roll = $("btn-roll");
   const bank = $("btn-bank");
   const label = roll.querySelector("span");
-  const mine = g && g.phase !== "over" && g.current === 0 && !busy;
+  const mine = g && g.phase !== "over" && g.current === 0 && (!busy || holding);
   $("btn-all").hidden = !(mine && g.phase === "keep");
   if (!mine || g.phase === "roll") {
     roll.disabled = !mine;
@@ -2416,31 +2821,88 @@ function renderButtons() {
   bank.classList.toggle("lose", short);
   bank.textContent = valid && !opened ? `${OPENER} to open` : armedAt !== null ? "Tap again to lose" : total > 0 ? `Bank ${pts(total)}` : "Bank";
 }
-function fxLayer() {
-  const el = document.createElement("div");
-  el.className = "fx";
-  $("dice").append(el);
-  return el;
+function countTurn(from, to) {
+  const el = $("turn-points");
+  const tok = el._tok = (el._tok || 0) + 1;
+  if (to <= from)
+    return;
+  const t0 = performance.now();
+  const dur = Math.min(520, 260 + (to - from) / 4);
+  let last = -1;
+  el.parentElement.classList.remove("bump");
+  el.offsetWidth;
+  el.parentElement.classList.add("bump");
+  const step = (now) => {
+    if (el._tok !== tok)
+      return;
+    const k = Math.min(1, (now - t0) / dur);
+    const v = Math.round((from + (to - from) * (1 - Math.pow(1 - k, 2))) / 50) * 50;
+    if (v !== last) {
+      if (last >= 0)
+        sfx.tick(v / 50);
+      last = v;
+      el.textContent = pts(v);
+    }
+    if (k < 1)
+      requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
 }
-async function bustFx() {
-  const el = fxLayer();
-  let p = "";
-  for (let i = 0;i < 14; i++)
-    p += `M${8 + i * 6.6 + jit(1.5)} ${18 + jit(3)} L${i * 6.6 + jit(1.5)} ${86 + jit(3)} `;
-  el.innerHTML = `<svg class="scrib" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${p}" stroke="#C81E3A" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" opacity=".75" fill="none"/></svg><div class="word" style="color:#C81E3A">BUST</div>`;
-  await wait2(1400);
-  el.remove();
+function holdTurnTotal(before) {
+  const el = $("turn-points");
+  el._tok = (el._tok || 0) + 1;
+  el.textContent = before > 0 ? pts(before) : "";
 }
-async function hotFx() {
-  const el = fxLayer();
-  let rays = "";
-  for (let k = 0;k < 16; k++) {
-    const a = k * Math.PI / 8;
-    rays += `M${50 + 22 * Math.cos(a)} ${50 + 22 * Math.sin(a)} L${50 + 40 * Math.cos(a)} ${50 + 40 * Math.sin(a)} `;
+async function bustFx(seat) {
+  await wait2(280);
+  view.bust();
+  const turn = $("turn");
+  const num = $("turn-points");
+  let strike = null;
+  if (num.textContent) {
+    strike = document.createElement("div");
+    strike.className = "strike";
+    strike.innerHTML = `<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${pencilLine(-6, 62, 106, 40, "#C81E3A", 7)}</svg>`;
+    num.append(strike);
   }
-  el.innerHTML = `<svg class="scrib" viewBox="0 0 100 100" aria-hidden="true"><path d="${rays}" stroke="#FF7A00" stroke-width="4" stroke-linecap="round" vector-effect="non-scaling-stroke" fill="none"/></svg><div class="word hot" style="color:#FF7A00">HOT DICE!</div>`;
-  await wait2(1100);
-  el.remove();
+  await wait2(strike ? 260 : 120);
+  sfx.stamp();
+  if (seat === 0)
+    buzz([35, 40, 60]);
+  view.kick(0.17);
+  const el = stamp($("dice"), "BUST", "#C81E3A", -7);
+  if (strike)
+    turn.classList.add("fall");
+  await wait2(1050);
+  await unstamp(el);
+  turn.classList.remove("fall");
+  strike?.remove();
+  num._tok = (num._tok || 0) + 1;
+  num.textContent = "";
+}
+async function hotFx(seat) {
+  const n = view.trayCount;
+  for (let i = 0;i < n; i++) {
+    view.hop(i);
+    sfx.pop(i);
+    if (seat === 0)
+      buzz(8);
+    await wait2(80);
+  }
+  await wait2(160);
+  sfx.stamp(0.7);
+  view.kick(0.08);
+  const el = stamp($("dice"), "HOT DICE", "#FF7A00", 5);
+  await wait2(820);
+  unstamp(el);
+  view.recallTray();
+}
+async function lastTurnFx() {
+  sfx.stamp(0.6);
+  view.kick(0.06);
+  const el = stamp($("dice"), "LAST TURN", "#FFD400", -4);
+  await wait2(1000);
+  await unstamp(el);
 }
 async function bankFx(points, seat) {
   const app = $("app");
@@ -2451,6 +2913,10 @@ async function bankFx(points, seat) {
   const f = document.createElement("div");
   f.className = "fly num";
   f.textContent = `+${pts(points)}`;
+  sfx.chips();
+  if (seat === 0)
+    buzz(20);
+  $("turn-points").textContent = "";
   f.style.left = `${from.left - base.left + from.width / 2 - 40}px`;
   f.style.top = `${from.top - base.top}px`;
   if (seat === 1)
@@ -2465,10 +2931,15 @@ async function bankFx(points, seat) {
   const start = end - points;
   const t0 = performance.now();
   sc.classList.add("bump");
+  let lastV = -1;
   await new Promise((done) => {
     const step = (now) => {
       const k = Math.min(1, (now - t0) / 450);
-      sc.textContent = pts(Math.round((start + points * k) / 50) * 50);
+      const val = Math.round((start + points * k) / 50) * 50;
+      if (val !== lastV && k > 0)
+        sfx.tick(val / 50);
+      lastV = val;
+      sc.textContent = pts(val);
       if (k < 1)
         requestAnimationFrame(step);
       else
@@ -2522,38 +2993,52 @@ function startPicking() {
   view.setSelectable(true, (i) => {
     if (busy)
       return;
+    sfx.tick(selected.length + 3);
     selected = selected.includes(i) ? selected.filter((x) => x !== i) : [...selected, i];
     view.setSelected(selected);
     renderHud();
   });
   renderHud();
 }
-async function commitKeep() {
+async function commitKeep(then) {
   const g = d.game;
   if (g.phase !== "keep")
-    return;
+    return then?.();
   const picks = selected;
   selected = [];
   view.setSelectable(false, null);
+  const before = g.turnPoints;
   d.playerKeep(picks);
-  await view.keep(picks);
-  if (d.game.log.at(-1).hotDice) {
-    await hotFx();
-    view.clearTray();
+  $("turn-plus").textContent = "";
+  countTurn(before, d.game.turnPoints);
+  const moving = view.keep(picks);
+  const hot = d.game.log.at(-1).hotDice;
+  if (!hot)
+    then?.();
+  await moving;
+  if (hot) {
+    await hotFx(0);
+    then?.();
   }
 }
-async function onRoll() {
-  if (busy || !d.isPlayerTurn)
+var prepHold = () => commitKeep(() => view.grab(d.game.diceLeft, "player"));
+async function onRoll(power, held) {
+  if (!held && (busy || !d.isPlayerTurn))
     return;
   busy = true;
   renderButtons();
-  await commitKeep();
+  if (!held)
+    await commitKeep();
+  const before = d.game.turnPoints;
   d.playerRoll();
   const g = d.game;
+  const bust = bustedLastRoll(g);
   renderHud();
-  await view.throw(lastRoll(g), "player");
-  if (bustedLastRoll(g)) {
-    await bustFx();
+  if (bust)
+    holdTurnTotal(before);
+  await view.throw(lastRoll(g), "player", false, power);
+  if (bust) {
+    await bustFx(0);
     view.clearAll();
     busy = false;
     return afterTurn();
@@ -2603,14 +3088,20 @@ async function runCpu() {
   renderHud();
   while (d.game && d.game.phase !== "over" && d.game.current === 1) {
     if (d.game.phase === "roll")
-      await wait2(600);
+      await wait2(450);
+    const before = d.game.turnPoints;
     const act = d.cpuStep();
     const g = d.game;
     if (act.t === "roll") {
+      const bust = bustedLastRoll(g);
       renderHud();
+      if (bust)
+        holdTurnTotal(before);
+      view.grab(lastRoll(g).length, "cpu");
+      await wait2(520 + Math.random() * 380);
       await view.throw(lastRoll(g), "cpu");
-      if (bustedLastRoll(g)) {
-        await bustFx();
+      if (bust) {
+        await bustFx(1);
         view.clearAll();
       } else
         await wait2(450);
@@ -2618,12 +3109,12 @@ async function runCpu() {
       const e = g.log.at(-1);
       view.setSelected(act.indices);
       renderHud();
+      $("turn-points").textContent = pts(before);
       await wait2(850);
+      countTurn(before, g.turnPoints);
       await view.keep(act.indices);
-      if (e.hotDice) {
-        await hotFx();
-        view.clearTray();
-      }
+      if (e.hotDice)
+        await hotFx(1);
       await wait2(300);
     } else if (act.t === "bank") {
       const e = g.log.findLast((x) => x.t === "bank");
@@ -2637,17 +3128,26 @@ async function runCpu() {
   busy = false;
   afterTurn();
 }
-function afterTurn() {
+async function afterTurn() {
   const g = d.game;
   renderHud();
   if (!g)
     return;
   if (g.phase === "over")
     return gameOver();
+  if (g.finalTurnBy !== null && !finalSeen) {
+    finalSeen = true;
+    busy = true;
+    renderButtons();
+    await wait2(250);
+    await lastTurnFx();
+    busy = false;
+    renderHud();
+  }
   if (g.current === 1)
     return void runCpu();
 }
-function gameOver() {
+async function gameOver() {
   const g = d.game;
   const a = d.active;
   const m = a.match;
@@ -2655,17 +3155,61 @@ function gameOver() {
   const wins = [m.wins[0] + (won ? 1 : 0), m.wins[1] + (won ? 0 : 1)];
   const need = (m.format + 1) / 2;
   const matchDone = wins[0] >= need || wins[1] >= need;
-  $("over-title").textContent = won ? "You win!" : "You lose";
-  $("over-title").style.color = won ? "var(--good)" : "var(--bad)";
+  const color = won ? "#2F8A3D" : "#C81E3A";
+  busy = true;
+  renderButtons();
+  await wait2(450);
+  const over = $("over");
+  over.classList.remove("show");
+  $("over-title").innerHTML = stampSvg(won ? "YOU WIN" : "YOU LOST", color, "stampw big");
+  $("over-title").setAttribute("aria-label", won ? "You win" : "You lost");
+  $("over-row").innerHTML = won ? ["$", "D", "I", "C", "E", "Y"].map((c, i) => `<i style="--i:${i};--r:${(i % 2 ? 6 : -6) + Math.round(Math.random() * 6 - 3)}deg">${letterSvg(c)}</i>`).join("") : "";
   $("over-score").textContent = `${pts(g.scores[0])} – ${pts(g.scores[1])}` + (m.format > 1 ? ` · ${wins[0]}–${wins[1]}` : "");
-  const stamp = $("over-stamp");
-  stamp.hidden = !matchDone;
+  const box = $("over-stamp");
+  box.hidden = !matchDone;
+  let net = 0;
   if (matchDone) {
-    const net = a.kind === "ladder" ? won ? a.buyIn * (WIN_MULT + FIRST_WIN_BONUS) : -a.buyIn * (1 - LOSS_REFUND) : (won ? 1 : -1) * Math.floor(a.bet * TABLE_MULT[m.format]);
-    stamp.textContent = `${net >= 0 ? "+" : "−"}${money(Math.abs(net))}`;
-    stamp.style.color = net >= 0 ? "var(--good)" : "var(--bad)";
+    net = a.kind === "ladder" ? won ? a.buyIn * (WIN_MULT + FIRST_WIN_BONUS) : -a.buyIn * (1 - LOSS_REFUND) : (won ? 1 : -1) * Math.floor(a.bet * TABLE_MULT[m.format]);
+    box.style.color = net >= 0 ? "var(--good)" : "var(--bad)";
+    box.innerHTML = `<b class="num">${net >= 0 ? "+" : "−"}$0</b>${underline(net >= 0 ? "#2F8A3D" : "#C81E3A")}`;
   }
-  $("over").hidden = false;
+  over.hidden = false;
+  over.offsetWidth;
+  over.classList.add("show");
+  await wait2(140);
+  sfx.stamp();
+  buzz(won ? [20, 50, 20] : 40);
+  setTimeout(() => won ? sfx.win() : sfx.lose(), 180);
+  if (won)
+    for (let i = 0;i < 6; i++)
+      setTimeout(() => sfx.pop(i + 2), 520 + i * 70);
+  if (matchDone) {
+    await wait2(won ? 1000 : 650);
+    const b = box.querySelector("b");
+    const abs = Math.abs(net);
+    const t0 = performance.now();
+    let lastV = -1;
+    await new Promise((done) => {
+      const step = (now) => {
+        const k = Math.min(1, (now - t0) / 700);
+        const val = Math.round(abs * (1 - Math.pow(1 - k, 3)) / 10) * 10;
+        if (val !== lastV) {
+          if (k > 0 && Math.floor(val / (abs / 12 || 1)) !== Math.floor(lastV / (abs / 12 || 1)))
+            net >= 0 && sfx.tick(val);
+          lastV = val;
+          b.textContent = `${net >= 0 ? "+" : "−"}${money(val)}`;
+        }
+        if (k < 1)
+          requestAnimationFrame(step);
+        else
+          done();
+      };
+      requestAnimationFrame(step);
+    });
+    if (net >= 0)
+      sfx.chips();
+  }
+  busy = false;
   $("over-next").focus();
 }
 function onOverNext() {
@@ -2685,6 +3229,7 @@ function enterGame() {
   selected = [];
   renderHud();
   const g = d.game;
+  finalSeen = g.finalTurnBy !== null;
   if (g.phase === "over")
     return gameOver();
   view.clearAll();
@@ -2700,31 +3245,49 @@ function enterGame() {
 }
 function wireHoldToRoll() {
   const rb = $("btn-roll");
-  let held = 0;
-  const release = (ev) => {
-    if (!held)
+  let hold = null;
+  const powerAt = (now) => {
+    const k = Math.max(0, Math.min(1, (now - hold.t0 - 120) / 1000));
+    return 1 - Math.pow(1 - k, 2);
+  };
+  const loop = (now) => {
+    if (!hold)
       return;
-    const long = performance.now() - held >= 280;
-    held = 0;
-    rb.classList.remove("holding");
-    if (ev.type === "pointerup" && long)
-      onRoll();
-    else if (ev.type === "pointerup")
-      tip("Hold, then let go");
+    const p = powerAt(now);
+    rb.style.transform = `rotate(${((Math.random() * 2 - 1) * (0.6 + 3 * p)).toFixed(2)}deg) scale(${(1 - 0.06 * p).toFixed(3)})`;
+    hold.raf = requestAnimationFrame(loop);
   };
   rb.addEventListener("pointerdown", (ev) => {
-    if (rb.disabled || busy)
+    if (rb.disabled || busy || hold || !d.isPlayerTurn)
       return;
     ev.preventDefault();
     rb.setPointerCapture?.(ev.pointerId);
-    held = performance.now();
+    unlock();
+    buzz(10);
+    busy = holding = true;
+    hold = { t0: performance.now(), raf: 0 };
     rb.classList.add("holding");
-    navigator.vibrate?.(15);
+    hold.prep = prepHold();
+    hold.raf = requestAnimationFrame(loop);
   });
+  const release = async () => {
+    if (!hold)
+      return;
+    const h = hold;
+    const power = powerAt(performance.now());
+    hold = null;
+    cancelAnimationFrame(h.raf);
+    rb.style.transform = "";
+    rb.classList.remove("holding");
+    buzz(power > 0.6 ? 24 : 14);
+    await h.prep;
+    holding = false;
+    onRoll(power, true);
+  };
   rb.addEventListener("pointerup", release);
   rb.addEventListener("pointercancel", release);
   rb.addEventListener("contextmenu", (ev) => ev.preventDefault());
-  rb.addEventListener("click", (ev) => ev.detail === 0 && onRoll());
+  rb.addEventListener("click", (ev) => ev.detail === 0 && onRoll(0.6));
 }
 async function boot() {
   for (const i of document.querySelectorAll(".tdice i"))
@@ -2754,6 +3317,19 @@ async function boot() {
     table.querySelector("canvas")?.remove();
     view = create2D(table);
   }
+  document.addEventListener("pointerdown", unlock, { passive: true });
+  view.setFx({
+    rattle(p, from) {
+      sfx.rattle(p);
+      if (from === "player" && holding)
+        buzz(Math.round(6 + 12 * p));
+    },
+    hit(k, kind, from) {
+      sfx.hit(k, kind);
+      if (from === "player" && kind === "floor" && k > 0.5)
+        buzz(Math.round(8 + 14 * k));
+    }
+  });
   wireHoldToRoll();
   $("btn-bank").onclick = onBank;
   $("btn-all").onclick = onTakeAll;

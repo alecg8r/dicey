@@ -150,10 +150,18 @@ export async function create3D(table, imp) {
   const v = new THREE.Vector3();
   const q = new THREE.Quaternion();
   const rnd = (a, b) => a + Math.random() * (b - a);
+  // Ease that lands and bounces twice, like a die dropped on felt.
+  const bounce = (k) => {
+    if (k < 0.55) return (k / 0.55) ** 2;
+    if (k < 0.82) return 1 - 0.12 * Math.sin(((k - 0.55) / 0.27) * Math.PI);
+    return 1 - 0.035 * Math.sin(((k - 0.82) / 0.18) * Math.PI);
+  };
 
-  function simulate(n, from) {
+  // start: optional [{p, q}] per die (dice thrown from the hand); power 0..1 sets throw strength.
+  function simulate(n, from, start = null, power = 0.6) {
     const dir = from === 'cpu' ? 1 : -1;
     const z0 = from === 'cpu' ? FAR + 0.6 : D - 0.6;
+    const pw = 0.62 + 0.38 * power;
     let best = null;
     for (let attempt = 0; attempt < 10; attempt++) {
       const world = new RAPIER.World({ x: 0, y: -42, z: 0 });
@@ -171,15 +179,21 @@ export async function create3D(table, imp) {
       const bodies = [];
       const spread = Math.min(1.05, (2 * W - 1.4) / Math.max(1, n - 1));
       for (let i = 0; i < n; i++) {
-        q.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
-        const speed = rnd(10, 14);
+        const s = start?.[i];
+        if (s) q.copy(s.q);
+        else q.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize();
+        const speed = rnd(10, 14) * pw;
         const body = world.createRigidBody(
           RAPIER.RigidBodyDesc.dynamic()
-            .setTranslation((i - (n - 1) / 2) * spread + rnd(-0.12, 0.12), 0.9 + rnd(0, 0.6) + (i % 2) * 0.5, z0 + rnd(-0.25, 0.25))
+            .setTranslation(
+              s ? s.p.x : (i - (n - 1) / 2) * spread + rnd(-0.12, 0.12),
+              s ? s.p.y : 0.9 + rnd(0, 0.6) + (i % 2) * 0.5,
+              s ? s.p.z : z0 + rnd(-0.25, 0.25),
+            )
             .setRotation({ x: q.x, y: q.y, z: q.z, w: q.w })
-            .setLinvel(rnd(-1.8, 1.8), rnd(3, 5.5), dir * speed)
+            .setLinvel(rnd(-1.8, 1.8) - (s ? s.p.x * 0.35 : 0), rnd(3, 5.5) * (s ? 0.6 : 1), dir * speed)
             // Tumble forward like a real throw (spin about the x axis), plus some wobble.
-            .setAngvel({ x: dir * rnd(10, 22), y: rnd(-8, 8), z: rnd(-8, 8) })
+            .setAngvel({ x: dir * rnd(10, 22) * pw, y: rnd(-8, 8), z: rnd(-8, 8) })
             .setLinearDamping(0.12)
             .setAngularDamping(0.35)
             .setCcdEnabled(true),
@@ -191,25 +205,33 @@ export async function create3D(table, imp) {
         bodies.push(body);
       }
       const frames = [];
-      const impacts = [];
-      const vy = new Array(n).fill(0);
+      const events = []; // [frame, strength 0..1, 'floor' | 'die' | 'wall']
+      const pv = new Array(n).fill(null);
+      const lastEv = new Array(n).fill(-9);
       let calm = 0;
       for (let step = 0; step < 480 && calm < 12; step++) {
         world.step();
         const f = new Float32Array(n * 7);
         let moving = false;
-        let hit = 0;
         bodies.forEach((bd, i) => {
           const t = bd.translation();
           const rq = bd.rotation();
           f.set([t.x, t.y, t.z, rq.x, rq.y, rq.z, rq.w], i * 7);
           const lv = bd.linvel();
           const av = bd.angvel();
-          if (vy[i] < -5 && lv.y > -1) hit = Math.max(hit, -vy[i]); // a hard landing
-          vy[i] = lv.y;
+          // A sudden change in velocity is a contact: a landing, a rail or another die.
+          const o = pv[i];
+          if (o) {
+            const dv = Math.hypot(lv.x - o[0], lv.y - o[1] + 0.7, lv.z - o[2]);
+            if (dv > 2 && step - lastEv[i] > 3) {
+              const kind = t.y < 0.8 && o[1] < -0.8 ? 'floor' : Math.abs(t.x) > W - 0.9 || t.z > D - 0.9 || t.z < FAR + 0.9 ? 'wall' : 'die';
+              events.push([frames.length, Math.min(1, dv / 13), kind]);
+              lastEv[i] = step;
+            }
+          }
+          pv[i] = [lv.x, lv.y, lv.z];
           if (Math.hypot(lv.x, lv.y, lv.z) > 0.05 || Math.hypot(av.x, av.y, av.z) > 0.05) moving = true;
         });
-        if (hit) impacts.push([frames.length, Math.min(1, hit / 14)]);
         frames.push(f);
         calm = moving ? 0 : calm + 1;
       }
@@ -231,10 +253,60 @@ export async function create3D(table, imp) {
         up.push(bi);
         if (bd < 0.985 || Math.abs(last[i * 7 + 1] - 0.5) > 0.07) flat = false;
       }
-      best = { frames, up, impacts };
+      best = { frames, up, events };
       if (flat) break;
     }
     return best;
+  }
+
+  // ---- the hand: dice held before a throw ----
+  // Slots sit near the thrower's edge, two rows apart in height so the
+  // physics never starts with dice inside each other.
+  let hand = null;
+  let lean = 0;
+  function handSlots(n, from) {
+    const dir = from === 'cpu' ? 1 : -1;
+    const zc = from === 'cpu' ? FAR + 1.0 : D - 1.05;
+    const per = n > 3 ? Math.ceil(n / 2) : n;
+    return Array.from({ length: n }, (_, i) => {
+      const row = i < per ? 0 : 1;
+      const k = row ? i - per : i;
+      const m = row ? n - per : per;
+      return new THREE.Vector3((k - (m - 1) / 2) * 1.1 + row * 0.35, 1.35 + row * 1.15, zc + row * dir * 0.45);
+    });
+  }
+  const axis = () => v.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize().clone();
+  const spin = new THREE.Quaternion();
+  const off = new THREE.Vector3();
+  function holdTick(now, dt) {
+    const h = hand;
+    // Power builds over about a second, fast at first.
+    const raw = Math.max(0, Math.min(1, (now - h.t0 - 120) / 1000));
+    h.p = h.auto ?? 1 - Math.pow(1 - raw, 2);
+    const amp = 0.035 + 0.2 * h.p;
+    h.dice.forEach((d, i) => {
+      const a = h.arrive[i];
+      const k = Math.max(0, Math.min(1, (now - a.t0) / 240));
+      const e = 1 - Math.pow(1 - k, 3);
+      d.pivot.position.lerpVectors(a.from, h.slots[i], e);
+      d.pivot.position.y += Math.sin(e * Math.PI) * a.arc;
+      d.pivot.scale.setScalar(a.s0 + (1 - a.s0) * e);
+      // Rattle: quick, uneven jolts like dice knocking around in a closed hand.
+      const t = now * 0.001;
+      off.set(
+        Math.sin(t * 31 + i * 1.7) + 0.6 * Math.sin(t * 53 + i),
+        0.6 * Math.sin(t * 41 + i * 2.3),
+        Math.sin(t * 37 + i * 0.9) + 0.5 * Math.sin(t * 61 + i * 3.1),
+      ).multiplyScalar(amp * 0.5 * e);
+      off.x += Math.sin(t * 9) * 0.12 * h.p; // the whole hand sways
+      d.pivot.position.add(off);
+      spin.setFromAxisAngle(h.axes[i], (0.004 + 0.022 * h.p) * dt);
+      d.pivot.quaternion.premultiply(spin);
+    });
+    if (now >= h.nextClick) {
+      fx.rattle?.(h.p, h.from);
+      h.nextClick = now + (150 - 105 * h.p) * rnd(0.6, 1.3);
+    }
   }
 
   // ---- playback ----
@@ -259,14 +331,28 @@ export async function create3D(table, imp) {
   }
   // Small camera kick on hard landings.
   let shake = 0;
+  let fx = {};
+  let dull = 0;
+  let dullTo = 0;
+  let shiverAt = -1e9;
 
   let boil = 0;
+  let prev = 0;
   function tick(now) {
     requestAnimationFrame(tick);
+    // Clamped frame time: a slow frame (first shader compile, a busy phone)
+    // slows the throw down for a moment instead of skipping it.
+    const dt = prev ? Math.min(now - prev, 34) : 16.7;
+    prev = now;
     if (play) {
-      const at = ((now - play.t0) / 1000) * 60;
+      play.at += dt * 0.06;
+      const at = play.at;
       apply(play.frames, at);
-      while (play.impacts.length && play.impacts[0][0] <= at) shake = Math.max(shake, 0.05 + 0.1 * play.impacts.shift()[1]);
+      while (play.events.length && play.events[0][0] <= at) {
+        const [, k, kind] = play.events.shift();
+        if (kind === 'floor' && k > 0.3) shake = Math.max(shake, 0.02 + 0.09 * k);
+        fx.hit?.(k, kind, play.from);
+      }
       if (at >= play.frames.length - 1) {
         const done = play.done;
         play = null;
@@ -275,12 +361,16 @@ export async function create3D(table, imp) {
     }
     for (const d of pool) {
       if (d.tween) {
-        const k = Math.min(1, (now - d.tween.t0) / d.tween.dur);
-        const e = 1 - Math.pow(1 - k, 3);
-        d.pivot.position.lerpVectors(d.tween.from, d.tween.to, e);
-        d.pivot.position.y += Math.sin(e * Math.PI) * 0.8;
-        d.pivot.scale.setScalar(d.tween.s0 + (d.tween.s1 - d.tween.s0) * e);
-        if (k >= 1) d.tween = null;
+        const tw = d.tween;
+        const k = Math.max(0, Math.min(1, (now - tw.t0) / tw.dur));
+        const e = tw.drop ? bounce(k) : 1 - Math.pow(1 - k, 3);
+        d.pivot.position.lerpVectors(tw.from, tw.to, e);
+        d.pivot.position.y += Math.sin(Math.min(1, e) * Math.PI) * (tw.arc ?? 0.8);
+        d.pivot.scale.setScalar(tw.s0 + (tw.s1 - tw.s0) * Math.min(1, e));
+        if (k >= 1) {
+          d.tween = null;
+          tw.end?.();
+        }
       }
       if (d.pivot.visible) {
         const h = Math.max(0, d.pivot.position.y - 0.5);
@@ -288,31 +378,59 @@ export async function create3D(table, imp) {
         d.shadow.scale.setScalar(d.pivot.scale.x * (1 + h * 0.08));
       }
     }
+    if (hand) holdTick(now, dt);
+    // Bust: the dice shiver, then fade to grey.
+    const sv = now - shiverAt;
+    const shiver = sv < 420 ? 0.09 * (1 - sv / 420) : 0;
+    if (dull !== dullTo) {
+      dull += Math.sign(dullTo - dull) * Math.min(Math.abs(dullTo - dull), dt / 380);
+      const c = 1 - 0.38 * dull;
+      for (const m of materials) m.color.setRGB(c, c * 0.985, c * 0.96);
+    }
     // Pencil "boil" only while dice move; at rest the lines hold still.
-    const moving = !!play || pool.some((d) => d.tween);
+    const moving = !!play || !!hand || pool.some((d) => d.tween);
     const b = moving ? Math.floor(now / 190) % 3 : 0;
     // Selected dice float up a touch; let go and they settle back.
     for (const d of pool) {
       const target = d.sel ? 0.22 : 0;
       d.lift += (target - d.lift) * 0.25;
       if (d.pivot.visible) {
-        v.set(0, d.lift, 0).applyQuaternion(qa.copy(d.pivot.quaternion).invert());
+        const j = shiver && roll.includes(d) ? Math.sin(sv * 0.11 + pool.indexOf(d) * 2) * shiver : 0;
+        v.set(j, d.lift, j * 0.5).applyQuaternion(qa.copy(d.pivot.quaternion).invert());
         d.mesh.position.copy(v);
       }
     }
+    // The camera leans in a touch while dice are held, and kicks on hard landings.
+    lean += ((hand ? 0.05 * hand.p : 0) - lean) * 0.12;
+    camera.position.copy(camBase).multiplyScalar(1 - lean);
     if (shake > 0.002) {
-      camera.position.set(camBase.x + (Math.random() - 0.5) * shake, camBase.y + (Math.random() - 0.5) * shake * 0.5, camBase.z + (Math.random() - 0.5) * shake);
+      camera.position.x += (Math.random() - 0.5) * shake;
+      camera.position.y += (Math.random() - 0.5) * shake * 0.5;
+      camera.position.z += (Math.random() - 0.5) * shake;
       shake *= 0.82;
-    } else if (shake) {
-      shake = 0;
-      camera.position.copy(camBase);
-    }
+    } else shake = 0;
     if (b !== boil) {
       boil = b;
       for (const d of pool) d.hull.geometry = hulls[(b + pool.indexOf(d)) % 3];
     }
     renderer.render(scene, camera);
   }
+  // Warm-up: compile shaders, upload textures and run the physics once now,
+  // while the intro plays, so the very first roll animates like every other.
+  for (const d of pool) {
+    d.pivot.visible = d.shadow.visible = true;
+    d.pivot.scale.setScalar(1e-4);
+    d.shadow.scale.setScalar(1e-4);
+  }
+  materials.forEach((m) => renderer.initTexture(m.map));
+  renderer.initTexture(shadowMat.map);
+  renderer.compile(scene, camera);
+  renderer.render(scene, camera);
+  for (const d of pool) {
+    d.pivot.visible = d.shadow.visible = false;
+    d.pivot.scale.setScalar(1);
+  }
+  simulate(6, 'player');
   requestAnimationFrame(tick);
 
   // ---- picking ----
@@ -333,14 +451,53 @@ export async function create3D(table, imp) {
 
   return {
     kind: '3d',
-    throw(faces, from, instant) {
-      roll.forEach((d) => d && hide(d));
+    setFx(f) {
+      fx = f;
+    },
+    // Pick up n dice (the ones left on the table first, then fresh ones) and hold them.
+    grab(n, from, auto) {
+      const now = performance.now();
+      const dice = roll.filter(Boolean).slice(0, n);
+      roll.forEach((d) => d && !dice.includes(d) && hide(d));
       roll = [];
-      const sim = simulate(faces.length, from);
-      const spare = free();
+      const spare = pool.filter((d) => !dice.includes(d) && !tray.includes(d));
+      const slots = handSlots(n, from);
+      const arrive = dice.map((d) => ({ from: d.pivot.position.clone(), s0: d.pivot.scale.x, arc: 0.5, t0: now }));
+      while (dice.length < n) {
+        const d = spare.shift();
+        const i = dice.length;
+        setSel(d, false);
+        d.tween = null;
+        d.pivot.visible = d.shadow.visible = true;
+        d.pivot.quaternion.setFromAxisAngle(axis(), rnd(0, 6));
+        const fromEdge = slots[i].clone();
+        fromEdge.z += from === 'cpu' ? -1.6 : 1.6;
+        d.pivot.position.copy(fromEdge);
+        arrive.push({ from: fromEdge, s0: 0.2, arc: 0, t0: now + i * 35 });
+        dice.push(d);
+      }
+      dice.forEach((d) => {
+        setSel(d, false);
+        d.tween = null;
+      });
+      hand = { dice, slots, from, arrive, axes: dice.map(axis), t0: now, p: 0, auto, nextClick: now + 60 };
+    },
+    get power() {
+      return hand ? hand.p : 0;
+    },
+    throw(faces, from, instant, power) {
+      const held = hand && hand.dice.length === faces.length && hand.from === from ? hand : null;
+      hand = null;
+      power = Math.max(0.15, power ?? held?.p ?? 0.6);
+      roll.forEach((d) => d && !held?.dice.includes(d) && hide(d));
+      roll = [];
+      const start = held && held.slots.map((p, i) => ({ p, q: held.dice[i].pivot.quaternion.clone() }));
+      const sim = simulate(faces.length, from, start, power);
+      const spare = held ? held.dice : free();
       roll = faces.map((face, i) => {
         const d = spare[i];
         d.face = face;
+        d.tween = null;
         d.pivot.scale.setScalar(1);
         // Rotate the artwork so the rolled face is the one that lands up.
         const want = AXES[FACE_ORDER.indexOf(face)];
@@ -350,13 +507,44 @@ export async function create3D(table, imp) {
         return d;
       });
       if (instant) {
+        // Coming back to a game mid-turn: the dice drop softly into place.
         apply(sim.frames, sim.frames.length - 1);
-        return Promise.resolve();
+        const now = performance.now();
+        return new Promise((done) => {
+          roll.forEach((d, i) => {
+            const to = d.pivot.position.clone();
+            d.pivot.position.y += 2.4;
+            d.tween = { from: d.pivot.position.clone(), to, s0: 1, s1: 1, t0: now + i * 55, dur: 520, arc: 0, drop: true };
+            if (i === roll.length - 1) d.tween.end = done;
+          });
+        });
       }
       apply(sim.frames, 0);
       return new Promise((done) => {
-        play = { frames: sim.frames, impacts: [...sim.impacts], t0: performance.now(), done };
+        play = { frames: sim.frames, events: [...sim.events], at: 0, from, done };
       });
+    },
+    // Bust: shiver, then everything on the table goes grey.
+    bust() {
+      shiverAt = performance.now();
+      setTimeout(() => (dullTo = 1), 160);
+    },
+    kick(k = 0.12) {
+      shake = Math.max(shake, k);
+    },
+    // Hot dice: the kept dice hop one by one.
+    hop(i, dur = 300) {
+      const d = tray[i];
+      if (!d) return;
+      d.tween = { from: d.pivot.position.clone(), to: d.pivot.position.clone(), s0: d.pivot.scale.x, s1: d.pivot.scale.x, t0: performance.now(), dur, arc: 0.9 };
+    },
+    get trayCount() {
+      return tray.length;
+    },
+    // Hot dice: the kept dice go back on the table, ready to be picked up.
+    recallTray() {
+      for (const d of tray) roll.push(d);
+      tray = [];
     },
     setSelectable(on, cb) {
       selectable = on;
@@ -396,6 +584,9 @@ export async function create3D(table, imp) {
     },
     clearAll() {
       play = null;
+      hand = null;
+      dull = dullTo = 0;
+      for (const m of materials) m.color.setRGB(1, 1, 1);
       pool.forEach(hide);
       roll = [];
       tray = [];

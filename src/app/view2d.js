@@ -82,6 +82,24 @@ export function create2D(table) {
       tray.forEach((d) => d.remove());
       tray = [];
     },
+    // Hold, bust and hot-dice touches, kept simple for the flat fallback.
+    setFx() {},
+    grab() {},
+    power: 0.6,
+    kick() {},
+    bust() {
+      for (const d of [...roll, ...tray]) if (d) d.style.filter = 'grayscale(1) opacity(.55)';
+    },
+    hop(i) {
+      tray[i]?.animate([{ translate: '0 0' }, { translate: '0 -14px' }, { translate: '0 0' }], { duration: 300, easing: 'ease-out' });
+    },
+    get trayCount() {
+      return tray.length;
+    },
+    recallTray() {
+      tray.forEach((d) => d.remove());
+      tray = [];
+    },
     clearAll() {
       layer.replaceChildren();
       roll = [];
