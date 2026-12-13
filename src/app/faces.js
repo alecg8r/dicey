@@ -205,7 +205,7 @@ function table() {
 
 // You: the player, with the most aura at the table.
 function you() {
-  const p = pen(83), skin = '#E3B892', hair = '#231F1D';
+  const p = pen(83), skin = '#F5DCC6', hair = '#3B2A20';
   // glow behind: a soft halo and a spiky burst
   p.shape(p.ell(50, 54, 43, 41, 36), { fill: "#FFF1A8", line: false, op: 0.85 });
   const burst = Array.from({ length: 28 }, (_, i) => {
