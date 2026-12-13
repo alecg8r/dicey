@@ -64,7 +64,7 @@ function felt() {
 
 // Poker table: thick padded rail around brighter felt, with a thin inner line.
 function round() {
-  const p = pen(41), rail = '#3B3029', cloth = '#BFD9B5';
+  const p = pen(41), rail = '#6E4A2E', cloth = '#2F5D46';
   p.shape(roundRect(p, 8, 190, 382, 646, 96).map(([x, y]) => [x + 4, y + 8]), { fill: '#6B655D', line: false, op: 0.18 });
   p.shape(roundRect(p, 8, 190, 382, 646, 96), { fill: rail, line: INK, w: 3, amp: 1 });
   p.shape(roundRect(p, 30, 212, 360, 624, 78), { fill: cloth, line: INK, w: 2.4, amp: 0.8 });

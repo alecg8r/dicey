@@ -407,6 +407,7 @@ function applyLooks() {
   const g = $('game');
   g.dataset.table = looks.table;
   g.dataset.feel = looks.feel;
+  g.dataset.words = looks.words || 'slam';
   $('dice').querySelector('.tbg')?.remove();
   $('dice').insertAdjacentHTML('afterbegin', tableArt(looks.table));
   document.documentElement.style.setProperty('--slam', String({ calm: 1.6, lively: 2.3, big: 3.2 }[looks.feel]));
@@ -478,18 +479,27 @@ async function bustFx(seat) {
 // the six go back to the table to be picked up again.
 async function hotFx(seat) {
   const n = view.trayCount;
-  for (let i = 0; i < n; i++) {
-    view.hop(i);
-    sfx.pop(i);
-    if (seat === 0) buzz(8);
-    await wait(80);
+  if (looks.hot === 'wave') {
+    for (let i = 0; i < n; i++) view.hop(i, 380);
+    sfx.pop(3);
+    if (seat === 0) buzz([10, 30, 10]);
+    view.kick(0.12);
+    await wait(260);
+  } else {
+    for (let i = 0; i < n; i++) {
+      view.hop(i);
+      sfx.pop(i);
+      if (seat === 0) buzz(8);
+      await wait(80);
+    }
+    await wait(160);
   }
-  await wait(160);
   sfx.stamp(0.7);
   view.kick(0.08);
   const el = stamp($('dice'), 'HOT DICE', '#FF7A00', 5);
   await wait(820);
   unstamp(el);
+  if (looks.hot === 'rain' && view.rainTray) await view.rainTray();
   view.recallTray();
 }
 

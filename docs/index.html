@@ -111,7 +111,7 @@ h1,h2,p{margin:0}
 <style>
 #scene{position:relative;width:min(100%,calc((100dvh - 250px) * 390 / 550));aspect-ratio:390/550;margin:0 auto}
 #scene>svg{position:absolute;inset:0;width:100%;height:100%}
-#bet-num{position:absolute;left:0;right:0;top:35.9%;text-align:center;font-size:clamp(44px,13vw,64px);line-height:1}
+#bet-num{position:absolute;left:0;right:0;top:35.9%;text-align:center;font-size:clamp(44px,13vw,64px);line-height:1;color:#FFFDF7}
 .lens{position:absolute;left:10%;right:10%;top:67.9%;height:18.3%;display:flex;justify-content:space-between}
 .len{position:relative;width:29%;height:100%;padding:0}
 .len svg{position:absolute;inset:0;width:100%;height:100%}
@@ -244,6 +244,10 @@ h1,h2,p{margin:0}
 .stampfx{position:absolute;left:50%;top:46%;z-index:4;width:min(78%,330px);pointer-events:none;translate:-50% -50%;rotate:var(--r);animation:slam .3s cubic-bezier(.3,1.5,.5,1) both}
 .stampfx svg,.stampw{display:block;width:100%;height:auto;overflow:visible}
 .stampfx.lift{animation:lift .26s ease-in forwards}
+#game[data-words=pop] .stampfx{animation:pop .42s cubic-bezier(.2,1.8,.4,1) both}
+#game[data-words=drop] .stampfx{animation:drop .5s cubic-bezier(.5,0,.6,1.4) both}
+@keyframes pop{0%{scale:0;opacity:0}60%{scale:1.18;opacity:1}100%{scale:1}}
+@keyframes drop{0%{translate:-50% -260%;rotate:calc(var(--r) - 24deg);opacity:0}70%{translate:-50% -46%;opacity:1}100%{translate:-50% -50%;rotate:var(--r)}}
 @keyframes slam{0%{scale:var(--slam,2.3);opacity:0}55%{scale:.93;opacity:1}100%{scale:1}}
 @keyframes lift{to{scale:1.1;translate:-50% -64%;opacity:0}}
 .strike path,.uline path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .24s ease-out forwards}
@@ -1505,6 +1509,8 @@ async function create3D(table, imp) {
   });
   function traySlots() {
     const n = tray.length;
+    if (keptMode === "column")
+      return tray.map((d, i) => ({ p: new THREE.Vector3(-W + 0.42, 0.5 * 0.6, -D + 0.6 + i * 0.66), s: 0.6 }));
     if (keptMode === "mini")
       return tray.map((d, i) => ({ p: new THREE.Vector3(-W + 0.45 + i * 0.58, 0.5 * 0.5, -D + 0.5), s: 0.5 }));
     if (keptMode === "sets") {
@@ -1624,6 +1630,15 @@ async function create3D(table, imp) {
           d.tween = { from: d.pivot.position.clone(), to, s0: d.pivot.scale.x, s1: 0.9, t0: now + 140 + i * 55, dur: 380, arc: 0.25 * feelK };
         });
         setTimeout(() => dullTo = 1, 120);
+      } else if (bustMode === "scatter") {
+        shiverAt = now;
+        live.forEach((d, i) => {
+          const from = d.pivot.position.clone();
+          const dir = new THREE.Vector3(from.x || rnd(-1, 1), 0, from.z || rnd(-1, 1)).normalize();
+          const to = from.clone().addScaledVector(dir, 2 * W + 1);
+          d.tween = { from, to, s0: d.pivot.scale.x, s1: 0.8, t0: now + 300 + i * 25, dur: 420, arc: 0.7 * feelK };
+        });
+        setTimeout(() => dullTo = 1, 200);
       } else if (bustMode === "sink") {
         shiverAt = now;
         live.forEach((d, i) => {
@@ -1645,6 +1660,15 @@ async function create3D(table, imp) {
       if (!d)
         return;
       d.tween = { from: d.pivot.position.clone(), to: d.pivot.position.clone(), s0: d.pivot.scale.x, s1: d.pivot.scale.x, t0: performance.now(), dur, arc: 0.9 * feelK };
+    },
+    rainTray() {
+      const now = performance.now();
+      tray.forEach((d, i) => {
+        const to = new THREE.Vector3(rnd(-W + 0.8, W - 0.8), 0.5, rnd(-D + 1.6, D - 1.2));
+        const from = d.pivot.position.clone();
+        d.tween = { from, to, s0: d.pivot.scale.x, s1: 1, t0: now + i * 60, dur: 640, arc: 2.2 * feelK };
+      });
+      return new Promise((r) => setTimeout(r, 640 + tray.length * 60));
     },
     get trayCount() {
       return tray.length;
@@ -2114,7 +2138,7 @@ function felt() {
   return p.done();
 }
 function round() {
-  const p = pen(41), rail = "#3B3029", cloth = "#BFD9B5";
+  const p = pen(41), rail = "#6E4A2E", cloth = "#2F5D46";
   p.shape(roundRect(p, 8, 190, 382, 646, 96).map(([x, y]) => [x + 4, y + 8]), { fill: "#6B655D", line: false, op: 0.18 });
   p.shape(roundRect(p, 8, 190, 382, 646, 96), { fill: rail, line: INK3, w: 3, amp: 1 });
   p.shape(roundRect(p, 30, 212, 360, 624, 78), { fill: cloth, line: INK3, w: 2.4, amp: 0.8 });
@@ -2209,7 +2233,7 @@ var SLIDERS = {
 
 // src/app/looks.js
 var KEY2 = "dicey-looks";
-var DEFAULT = { table: "night", kept: "sets", bust: "stamp", feel: "lively" };
+var DEFAULT = { table: "night", kept: "sets", bust: "stamp", feel: "lively", hot: "hop", words: "slam" };
 var FEEL_K = { calm: 0.55, lively: 1, big: 1.6 };
 function loadLooks() {
   try {
@@ -3037,6 +3061,7 @@ function applyLooks() {
   const g = $("game");
   g.dataset.table = looks.table;
   g.dataset.feel = looks.feel;
+  g.dataset.words = looks.words || "slam";
   $("dice").querySelector(".tbg")?.remove();
   $("dice").insertAdjacentHTML("afterbegin", tableArt(looks.table));
   document.documentElement.style.setProperty("--slam", String({ calm: 1.6, lively: 2.3, big: 3.2 }[looks.feel]));
@@ -3105,19 +3130,31 @@ async function bustFx(seat) {
 }
 async function hotFx(seat) {
   const n = view.trayCount;
-  for (let i = 0;i < n; i++) {
-    view.hop(i);
-    sfx.pop(i);
+  if (looks.hot === "wave") {
+    for (let i = 0;i < n; i++)
+      view.hop(i, 380);
+    sfx.pop(3);
     if (seat === 0)
-      buzz(8);
-    await wait2(80);
+      buzz([10, 30, 10]);
+    view.kick(0.12);
+    await wait2(260);
+  } else {
+    for (let i = 0;i < n; i++) {
+      view.hop(i);
+      sfx.pop(i);
+      if (seat === 0)
+        buzz(8);
+      await wait2(80);
+    }
+    await wait2(160);
   }
-  await wait2(160);
   sfx.stamp(0.7);
   view.kick(0.08);
   const el = stamp($("dice"), "HOT DICE", "#FF7A00", 5);
   await wait2(820);
   unstamp(el);
+  if (looks.hot === "rain" && view.rainTray)
+    await view.rainTray();
   view.recallTray();
 }
 async function lastTurnFx() {

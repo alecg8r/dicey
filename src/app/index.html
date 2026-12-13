@@ -111,7 +111,7 @@ h1,h2,p{margin:0}
 <style>
 #scene{position:relative;width:min(100%,calc((100dvh - 250px) * 390 / 550));aspect-ratio:390/550;margin:0 auto}
 #scene>svg{position:absolute;inset:0;width:100%;height:100%}
-#bet-num{position:absolute;left:0;right:0;top:35.9%;text-align:center;font-size:clamp(44px,13vw,64px);line-height:1}
+#bet-num{position:absolute;left:0;right:0;top:35.9%;text-align:center;font-size:clamp(44px,13vw,64px);line-height:1;color:#FFFDF7}
 .lens{position:absolute;left:10%;right:10%;top:67.9%;height:18.3%;display:flex;justify-content:space-between}
 .len{position:relative;width:29%;height:100%;padding:0}
 .len svg{position:absolute;inset:0;width:100%;height:100%}
@@ -244,6 +244,10 @@ h1,h2,p{margin:0}
 .stampfx{position:absolute;left:50%;top:46%;z-index:4;width:min(78%,330px);pointer-events:none;translate:-50% -50%;rotate:var(--r);animation:slam .3s cubic-bezier(.3,1.5,.5,1) both}
 .stampfx svg,.stampw{display:block;width:100%;height:auto;overflow:visible}
 .stampfx.lift{animation:lift .26s ease-in forwards}
+#game[data-words=pop] .stampfx{animation:pop .42s cubic-bezier(.2,1.8,.4,1) both}
+#game[data-words=drop] .stampfx{animation:drop .5s cubic-bezier(.5,0,.6,1.4) both}
+@keyframes pop{0%{scale:0;opacity:0}60%{scale:1.18;opacity:1}100%{scale:1}}
+@keyframes drop{0%{translate:-50% -260%;rotate:calc(var(--r) - 24deg);opacity:0}70%{translate:-50% -46%;opacity:1}100%{translate:-50% -50%;rotate:var(--r)}}
 @keyframes slam{0%{scale:var(--slam,2.3);opacity:0}55%{scale:.93;opacity:1}100%{scale:1}}
 @keyframes lift{to{scale:1.1;translate:-50% -64%;opacity:0}}
 .strike path,.uline path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .24s ease-out forwards}

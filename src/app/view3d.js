@@ -455,6 +455,7 @@ export async function create3D(table, imp) {
   //   mini: small dice tucked into the far left corner, leaving the table clear.
   function traySlots() {
     const n = tray.length;
+    if (keptMode === 'column') return tray.map((d, i) => ({ p: new THREE.Vector3(-W + 0.42, 0.5 * 0.6, -D + 0.6 + i * 0.66), s: 0.6 }));
     if (keptMode === 'mini') return tray.map((d, i) => ({ p: new THREE.Vector3(-W + 0.45 + i * 0.58, 0.5 * 0.5, -D + 0.5), s: 0.5 }));
     if (keptMode === 'sets') {
       const step = 0.8, gap = 0.42;
@@ -575,6 +576,15 @@ export async function create3D(table, imp) {
           d.tween = { from: d.pivot.position.clone(), to, s0: d.pivot.scale.x, s1: 0.9, t0: now + 140 + i * 55, dur: 380, arc: 0.25 * feelK };
         });
         setTimeout(() => (dullTo = 1), 120);
+      } else if (bustMode === 'scatter') {
+        shiverAt = now;
+        live.forEach((d, i) => {
+          const from = d.pivot.position.clone();
+          const dir = new THREE.Vector3(from.x || rnd(-1, 1), 0, from.z || rnd(-1, 1)).normalize();
+          const to = from.clone().addScaledVector(dir, 2 * W + 1);
+          d.tween = { from, to, s0: d.pivot.scale.x, s1: 0.8, t0: now + 300 + i * 25, dur: 420, arc: 0.7 * feelK };
+        });
+        setTimeout(() => (dullTo = 1), 200);
       } else if (bustMode === 'sink') {
         shiverAt = now;
         live.forEach((d, i) => {
@@ -596,6 +606,16 @@ export async function create3D(table, imp) {
       const d = tray[i];
       if (!d) return;
       d.tween = { from: d.pivot.position.clone(), to: d.pivot.position.clone(), s0: d.pivot.scale.x, s1: d.pivot.scale.x, t0: performance.now(), dur, arc: 0.9 * feelK };
+    },
+    // Hot dice, "rain": the kept dice fly up and drop back onto the table.
+    rainTray() {
+      const now = performance.now();
+      tray.forEach((d, i) => {
+        const to = new THREE.Vector3(rnd(-W + 0.8, W - 0.8), 0.5, rnd(-D + 1.6, D - 1.2));
+        const from = d.pivot.position.clone();
+        d.tween = { from, to, s0: d.pivot.scale.x, s1: 1, t0: now + i * 60, dur: 640, arc: 2.2 * feelK };
+      });
+      return new Promise((r) => setTimeout(r, 640 + tray.length * 60));
     },
     get trayCount() {
       return tray.length;
