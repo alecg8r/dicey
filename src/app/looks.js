@@ -9,7 +9,7 @@ export const LOOK_OPTIONS = [
   { key: 'bust', label: 'Bust', opts: [['stamp', 'Stamp'], ['sweep', 'Sweep'], ['sink', 'Sink']] },
   { key: 'feel', label: 'Feel', opts: [['calm', 'Calm'], ['lively', 'Lively'], ['big', 'Big']] },
 ];
-const DEFAULT = { table: 'night', kept: 'sets', bust: 'stamp', feel: 'calm', hot: 'hop', words: 'pop', shadow: 'hatch', sel: 'outline', over: 'stamp' };
+const DEFAULT = { table: 'night', kept: 'sets', bust: 'stamp', feel: 'calm', hot: 'hop', words: 'pop', shadow: 'soft', sel: 'gold', over: 'rain' };
 export const FEEL_K = { calm: 0.55, lively: 1, big: 1.6 };
 
 // Alec's picks (Dec 13): dark table and kept dice grouped in sets, for every game.

@@ -257,6 +257,7 @@ h1,h2,p{margin:0}
 /* end of game */
 #over h2{width:min(86%,360px)}
 #over{isolation:isolate}
+#over-row,#over-score{display:none!important}
 #over .rain{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;opacity:.85}
 #over .rain i{position:absolute;top:-70px;width:44px;height:44px;animation:rainfall var(--t) var(--d) cubic-bezier(.5,0,.8,.6) both}
 #over .rain i svg{width:100%;height:100%}
@@ -2292,7 +2293,7 @@ var SLIDERS = {
 
 // src/app/looks.js
 var KEY2 = "dicey-looks";
-var DEFAULT = { table: "night", kept: "sets", bust: "stamp", feel: "calm", hot: "hop", words: "pop", shadow: "hatch", sel: "outline", over: "stamp" };
+var DEFAULT = { table: "night", kept: "sets", bust: "stamp", feel: "calm", hot: "hop", words: "pop", shadow: "soft", sel: "gold", over: "rain" };
 var FEEL_K = { calm: 0.55, lively: 1, big: 1.6 };
 function loadLooks() {
   try {
