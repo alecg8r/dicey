@@ -22,6 +22,7 @@ import { COLORS } from './theme.js';
 import { letterSvg } from './letters.js';
 import { FACES, HOUSE, YOU, faceSvg } from './faces.js';
 import { TABLE_SCENE } from './tablescene.js';
+import { SLIDERS } from './sliders.js';
 import { startIntro } from './intro.js';
 import { storage, connect } from './cloud.js';
 import { sfx, buzz, unlock } from './feel.js';
@@ -248,12 +249,8 @@ const wob = (x0, x1, y, amp, n, seed) => {
   }
   return d;
 };
-const CHALK_BASE =
-  `<path d="${wob(0, 262, 22, 1.4, 16, 1)}" stroke="#FFFDF7" stroke-width="4" stroke-linecap="round" fill="none" opacity=".9"/>` +
-  NOTCHES.map((v) => `<path d="M${(262 * v) / 1000} 13 L${(262 * v) / 1000} 31" stroke="#FFFDF7" stroke-width="2.4" stroke-linecap="round"/>`).join('');
 function drawChalk(f) {
-  const x = Math.max(0.5, 262 * f);
-  $('chalk-art').innerHTML = CHALK_BASE + `<path d="${wob(0, x, 22, 1, Math.max(1, Math.round(x / 20)), 2)}" stroke="#2A2723" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+  $('chalk-art').innerHTML = SLIDERS.marker.draw(f);
 }
 function snapSlider() {
   const sl = $('bet-slider');

@@ -100,4 +100,4 @@ function night() {
 
 const MAKERS = { felt, round, paper, night };
 export const tableScene = (look = 'felt') => (MAKERS[look] || felt)();
-export const TABLE_SCENE = tableScene('felt');
+export const TABLE_SCENE = tableScene('round');

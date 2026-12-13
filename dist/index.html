@@ -123,8 +123,8 @@ h1,h2,p{margin:0}
 #bet-slider{position:absolute;left:-28px;right:-28px;width:calc(100% + 56px);top:0;height:100%;-webkit-appearance:none;appearance:none;background:transparent;margin:0;touch-action:none}
 #bet-slider::-webkit-slider-runnable-track{height:44px;background:transparent}
 #bet-slider::-moz-range-track{height:44px;background:transparent}
-#bet-slider::-webkit-slider-thumb{-webkit-appearance:none;width:56px;height:24px;margin-top:10px;border-radius:50%;background:#C81E3A;border:2.5px solid var(--ink);box-shadow:inset 0 0 0 5px #C81E3A,inset 0 0 0 7px #FFFDF7,0 3px 0 rgba(42,39,35,.2)}
-#bet-slider::-moz-range-thumb{width:52px;height:22px;border-radius:50%;background:#C81E3A;border:2.5px solid var(--ink)}
+#bet-slider::-webkit-slider-thumb{-webkit-appearance:none;width:56px;height:44px;background:transparent;border:0}
+#bet-slider::-moz-range-thumb{width:56px;height:44px;background:transparent;border:0}
 #bet-slider:focus-visible{outline:3px dashed var(--pen);outline-offset:2px}
 #chalk.off{opacity:.4}
 .len:disabled{opacity:.45}
@@ -2066,11 +2066,71 @@ function night() {
 }
 var MAKERS = { felt, round, paper, night };
 var tableScene = (look = "felt") => (MAKERS[look] || felt)();
-var TABLE_SCENE = tableScene("felt");
+var TABLE_SCENE = tableScene("round");
+
+// src/app/sliders.js
+var INK4 = "#2A2723";
+var PAPER4 = "#FFFDF7";
+var RED = "#C81E3A";
+var NOTCHES = [0.1, 0.25, 0.5, 1];
+var W2 = 262;
+var Y = 22;
+var wob = (x0, x1, y, amp, n, seed) => {
+  let d = "";
+  for (let i = 0;i <= n; i++) {
+    const r = Math.sin(seed * 97 + i * 12.9898) * 43758.5453;
+    d += (i ? " L" : "M") + (x0 + (x1 - x0) * i / n).toFixed(1) + " " + (y + (r - Math.floor(r) - 0.5) * 2 * amp).toFixed(1);
+  }
+  return d;
+};
+var at = (f) => Math.max(0, Math.min(W2, W2 * f));
+var flatChip = (x, col = RED) => `<g transform="translate(${x.toFixed(1)} ${Y})">` + `<ellipse cx="1.5" cy="6" rx="27" ry="10" fill="${INK4}" opacity=".18"/>` + `<path d="M-26 0 v5 a26 9.5 0 0 0 52 0 v-5" fill="#9A1730" stroke="${INK4}" stroke-width="2.4"/>` + `<ellipse rx="26" ry="9.5" fill="${col}" stroke="${INK4}" stroke-width="2.4"/>` + `<ellipse rx="15.5" ry="5.5" fill="none" stroke="${PAPER4}" stroke-width="2.2"/></g>`;
+function chalk(f, line = PAPER4) {
+  const x = at(f);
+  return `<path d="${wob(0, W2, Y, 1.2, 16, 1)}" stroke="${line}" stroke-width="4" stroke-linecap="round" fill="none" opacity=".9"/>` + NOTCHES.map((v) => `<path d="M${W2 * v} ${Y - 8} L${W2 * v} ${Y + 8}" stroke="${line}" stroke-width="2.4" stroke-linecap="round"/>`).join("") + `<path d="${wob(0, Math.max(0.5, x), Y, 0.8, Math.max(1, Math.round(x / 20)), 2)}" stroke="${INK4}" stroke-width="6" stroke-linecap="round" fill="none"/>` + flatChip(x);
+}
+function marker(f) {
+  const x = at(f);
+  const cap = (x1) => `M12 ${Y - 11} L${x1 - 12} ${Y - 11} A11 11 0 0 1 ${x1 - 12} ${Y + 11} L12 ${Y + 11} A11 11 0 0 1 12 ${Y - 11} Z`;
+  const die = `<g transform="translate(${x.toFixed(1)} ${Y}) rotate(-6)">` + `<rect x="-17" y="-13" width="34" height="34" rx="8" fill="${INK4}" opacity=".18"/>` + `<rect x="-17" y="-17" width="34" height="38" rx="8" fill="#E4DED2" stroke="${INK4}" stroke-width="2.4"/>` + `<rect x="-17" y="-17" width="34" height="34" rx="8" fill="${PAPER4}" stroke="${INK4}" stroke-width="2.4"/></g>` + letterAt("$", x, Y, 30, -6);
+  return `<path d="${cap(W2)}" fill="${PAPER4}" stroke="${INK4}" stroke-width="2.6"/>` + (x > 14 ? `<path d="${cap(Math.max(24, x + 6))}" fill="#FFD400" opacity=".85"/>` : "") + `<path d="${cap(W2)}" fill="none" stroke="${INK4}" stroke-width="2.6"/>` + die;
+}
+function chips(f) {
+  const n = 10, cols = ["#C81E3A", "#3FA34D", "#4FA8E0", "#8E6BD1", "#FF7A00"];
+  const on = Math.max(1, Math.round(f * n));
+  let s = "";
+  for (let i = 0;i < n; i++) {
+    const x = 13 + i * (W2 - 26) / (n - 1);
+    if (i < on) {
+      const c = cols[Math.min(4, Math.floor(i / n * 5))];
+      s += `<g transform="translate(${x.toFixed(1)} ${Y - 3})"><ellipse cy="9" rx="13" ry="5" fill="${INK4}" opacity=".16"/>` + `<path d="M-12 0 v5 a12 4.6 0 0 0 24 0 v-5" fill="${c}" stroke="${INK4}" stroke-width="2"/>` + `<ellipse rx="12" ry="4.6" fill="${c}" stroke="${INK4}" stroke-width="2"/><ellipse rx="6.5" ry="2.3" fill="none" stroke="${PAPER4}" stroke-width="1.6"/></g>`;
+    } else {
+      s += `<ellipse cx="${x.toFixed(1)}" cy="${Y + 2}" rx="12" ry="4.6" fill="none" stroke="#5A544C" stroke-width="1.8" stroke-dasharray="0" opacity=".55"/>`;
+    }
+  }
+  return s;
+}
+function ruler(f, line = INK4) {
+  const x = at(f);
+  let s = `<path d="${wob(0, W2, Y + 6, 0.7, 14, 4)}" stroke="${line}" stroke-width="2.4" stroke-linecap="round" fill="none" opacity=".55"/>`;
+  for (let i = 0;i <= 20; i++) {
+    const v = i / 20, big = NOTCHES.includes(v) || v === 0;
+    s += `<path d="M${(W2 * v).toFixed(1)} ${Y + 6} L${(W2 * v).toFixed(1)} ${Y + 6 - (big ? 12 : 6)}" stroke="${line}" stroke-width="${big ? 2.4 : 1.6}" stroke-linecap="round" opacity="${W2 * v <= x + 0.5 ? 1 : 0.45}"/>`;
+  }
+  s += `<path d="${wob(0, Math.max(0.5, x), Y + 6, 0.5, Math.max(1, Math.round(x / 18)), 5)}" stroke="${line}" stroke-width="5" stroke-linecap="round" fill="none"/>`;
+  s += `<path d="M${(x - 9).toFixed(1)} ${Y - 16} L${(x + 9).toFixed(1)} ${Y - 16} L${x.toFixed(1)} ${Y - 3} Z" fill="${RED}" stroke="${INK4}" stroke-width="2.2" stroke-linejoin="round"/>`;
+  return s;
+}
+var SLIDERS = {
+  chalk: { name: "Chalk + chip", draw: chalk },
+  marker: { name: "Marker", draw: marker },
+  chips: { name: "Chip row", draw: chips },
+  ruler: { name: "Ruler", draw: ruler }
+};
 
 // src/app/intro.js
 var LETTERS = ["D", "I", "C", "E", "Y"];
-var W2 = 58;
+var W3 = 58;
 var GAP = 10;
 var DEG = Math.PI / 180;
 var lift = (phi) => Math.abs(Math.cos(phi)) + Math.abs(Math.sin(phi));
@@ -2079,8 +2139,8 @@ var easeInOut = (u) => u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
 function startIntro(veil, targets) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const box = veil.getBoundingClientRect();
-  const s = W2 / 2;
-  const rowW = W2 * 5 + GAP * 4;
+  const s = W3 / 2;
+  const rowW = W3 * 5 + GAP * 4;
   const left = (box.width - rowW) / 2;
   const cy = box.height * 0.46;
   const floor = cy + s;
@@ -2092,17 +2152,17 @@ function startIntro(veil, targets) {
   const dice = LETTERS.map((ch, i) => {
     const sh = document.createElement("div");
     sh.className = "ish";
-    sh.style.width = `${W2 * 0.9}px`;
+    sh.style.width = `${W3 * 0.9}px`;
     sh.style.opacity = "0";
     const el = document.createElement("i");
     el.className = "idie";
     el.innerHTML = letterSvg(ch);
-    el.style.cssText = `--c:${COLORS[ch]};width:${W2}px;height:${W2}px;font-size:42px;transform:translateY(-200px)`;
+    el.style.cssText = `--c:${COLORS[ch]};width:${W3}px;height:${W3}px;font-size:42px;transform:translateY(-200px)`;
     layer.append(sh, el);
-    const R = 1.5 * W2;
-    const a3 = 0.45 * W2;
-    const a2 = 0.85 * W2;
-    const a1 = 1.3 * W2;
+    const R = 1.5 * W3;
+    const a3 = 0.45 * W3;
+    const a2 = 0.85 * W3;
+    const a1 = 1.3 * W3;
     const tf = 430;
     const t1 = 320;
     const t2 = 170;
@@ -2120,18 +2180,18 @@ function startIntro(veil, targets) {
       t2,
       tr,
       delay,
-      tx: left + i * (W2 + GAP) + s,
+      tx: left + i * (W3 + GAP) + s,
       aEnd: rots[i],
-      y0: -W2 * rnd(1.4, 2.4),
-      h1: W2 * rnd(0.75, 0.95),
-      h2: W2 * rnd(0.16, 0.24),
+      y0: -W3 * rnd(1.4, 2.4),
+      h1: W3 * rnd(0.75, 0.95),
+      h2: W3 * rnd(0.16, 0.24),
       spin: rnd(1.2, 2),
       end: delay + tf + t1 + t2 + tr + 240
     };
   });
   const total = Math.max(...dice.map((d) => d.end));
   const dir = -1;
-  const angle = (d, dist) => dist <= d.R ? d.aEnd - dir * (dist / W2) * 90 : d.aEnd - dir * (d.R / W2) * 90 - dir * ((dist - d.R) / W2) * 90 * d.spin;
+  const angle = (d, dist) => dist <= d.R ? d.aEnd - dir * (dist / W3) * 90 : d.aEnd - dir * (d.R / W3) * 90 - dir * ((dist - d.R) / W3) * 90 * d.spin;
   function pose(d, t) {
     let dist, y, sy = 1;
     const ground = (th) => floor - s * lift((th - d.aEnd) * DEG);
@@ -2175,8 +2235,8 @@ function startIntro(veil, targets) {
       return;
     d.el.style.transform = `translate(${q.x - s}px,${q.y - s}px) rotate(${q.th}deg) scale(${2 - q.sy},${q.sy})`;
     const h = Math.max(0, floor - s - q.y);
-    const f = 1 - Math.min(1, h / (W2 * 3));
-    d.sh.style.transform = `translate(${q.x - W2 * 0.45}px,${floor - 4}px) scaleX(${0.5 + 0.5 * f})`;
+    const f = 1 - Math.min(1, h / (W3 * 3));
+    d.sh.style.transform = `translate(${q.x - W3 * 0.45}px,${floor - 4}px) scaleX(${0.5 + 0.5 * f})`;
     d.sh.style.opacity = String(f);
   }
   let t0 = 0;
@@ -2690,24 +2750,14 @@ function renderLadder() {
   $("ladder-play").querySelector("span").textContent = paused ? "Resume" : "Play";
   show("ladder");
 }
-var NOTCHES = [100, 250, 500, 1000];
-var wob = (x0, x1, y, amp, n, seed) => {
-  let d = "";
-  for (let i = 0;i <= n; i++) {
-    const r = Math.sin(seed * 97 + i * 12.9898) * 43758.5453;
-    d += (i ? " L" : "M") + (x0 + (x1 - x0) * i / n).toFixed(1) + " " + (y + (r - Math.floor(r) - 0.5) * 2 * amp).toFixed(1);
-  }
-  return d;
-};
-var CHALK_BASE = `<path d="${wob(0, 262, 22, 1.4, 16, 1)}" stroke="#FFFDF7" stroke-width="4" stroke-linecap="round" fill="none" opacity=".9"/>` + NOTCHES.map((v) => `<path d="M${262 * v / 1000} 13 L${262 * v / 1000} 31" stroke="#FFFDF7" stroke-width="2.4" stroke-linecap="round"/>`).join("");
+var NOTCHES2 = [100, 250, 500, 1000];
 function drawChalk(f) {
-  const x = Math.max(0.5, 262 * f);
-  $("chalk-art").innerHTML = CHALK_BASE + `<path d="${wob(0, x, 22, 1, Math.max(1, Math.round(x / 20)), 2)}" stroke="#2A2723" stroke-width="6" stroke-linecap="round" fill="none"/>`;
+  $("chalk-art").innerHTML = SLIDERS.marker.draw(f);
 }
 function snapSlider() {
   const sl = $("bet-slider");
   const v = Number(sl.value);
-  for (const n of NOTCHES)
+  for (const n of NOTCHES2)
     if (Math.abs(v - n) <= 18)
       sl.value = String(n);
 }
