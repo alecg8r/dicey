@@ -182,6 +182,22 @@ function renderHome() {
   show('home');
 }
 
+// A short stack of betting chips, drawn in the same pencil style as the dice.
+const CHIPS = (() => {
+  const chip = (x, y, fill) =>
+    `<path d="M${x - 30} ${y} v8 a30 10 0 0 0 60 0 v-8" fill="${fill}" stroke="#2A2723" stroke-width="2.4" stroke-linejoin="round"/>` +
+    `<ellipse cx="${x}" cy="${y}" rx="30" ry="10" fill="${fill}" stroke="#2A2723" stroke-width="2.4"/>` +
+    `<ellipse cx="${x}" cy="${y}" rx="19" ry="6" fill="none" stroke="#FFFDF7" stroke-width="2.4" stroke-dasharray="5 5"/>` +
+    [-22, -8, 8, 22].map((dx) => `<path d="M${x + dx} ${y + 8 + (Math.abs(dx) > 15 ? -1 : 1.5)} v6" stroke="#FFFDF7" stroke-width="3"/>`).join('');
+  const stack = [
+    [46, 70, '#C81E3A'],
+    [49, 58, '#3FA34D'],
+    [45, 46, '#C81E3A'],
+    [50, 34, '#4FA8E0'],
+  ];
+  return `<svg viewBox="0 0 96 96" aria-hidden="true"><ellipse cx="48" cy="84" rx="34" ry="6" fill="#6B655D" fill-opacity=".18"/>${stack.map(([x, y, f]) => chip(x, y, f)).join('')}</svg>`;
+})();
+
 function renderPick() {
   const p = d.profile;
   $('bank-p').textContent = money(p.bankroll);
@@ -192,6 +208,7 @@ function renderPick() {
   $('pick-sub').textContent = done && !lad ? 'all 8 beaten' : `${OPPONENTS[i].name} · ${short(BUY_INS[i])}`;
   $('pick-dots').innerHTML = BUY_INS.map((_, k) => `<i class="${k < p.stage ? 'b' : k === p.stage && !done ? 'n' : ''}"></i>`).join('');
   $('pick-tag').textContent = lad ? `paused ${lad.match.wins[0]}–${lad.match.wins[1]}` : '';
+  $('pick-tsub').textContent = `The House · ${p.table ? short(p.table.bet) : 'your bet'}`;
   $('pick-ttag').textContent = p.table ? `paused ${p.table.match.wins[0]}–${p.table.match.wins[1]}` : '';
   show('pick');
 }
@@ -672,7 +689,7 @@ async function boot() {
     $('ladder-play').click();
   };
   $('home-play').onclick = renderPick;
-  $('pick-hface').innerHTML = faceSvg(HOUSE, 96);
+  $('pick-chips').innerHTML = CHIPS;
   $('ladder-play').onclick = () => {
     d.setMode('ladder');
     if (!d.active) d.startLadder();
