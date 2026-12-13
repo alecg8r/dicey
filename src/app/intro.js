@@ -33,6 +33,7 @@ export function startIntro(veil, targets) {
     const sh = document.createElement('div');
     sh.className = 'ish';
     sh.style.width = `${W * 0.9}px`;
+    sh.style.opacity = '0';
     const el = document.createElement('i');
     el.className = 'idie';
     el.textContent = ch;
