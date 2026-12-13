@@ -134,6 +134,8 @@ export async function create3D(table, imp) {
   const pool = Array.from({ length: 6 }, makeDie);
   let roll = []; // dice of the current throw, by roll index (null once kept)
   let tray = [];
+  // Player-chosen looks: where kept dice go, how a bust plays, how big moments feel.
+  let keptMode = 'row', bustMode = 'stamp', feelK = 1, groupId = 0;
   const free = () => pool.filter((d) => !roll.includes(d) && !tray.includes(d));
   const hide = (d) => {
     d.pivot.visible = d.shadow.visible = false;
@@ -350,7 +352,7 @@ export async function create3D(table, imp) {
       apply(play.frames, at);
       while (play.events.length && play.events[0][0] <= at) {
         const [, k, kind] = play.events.shift();
-        if (kind === 'floor' && k > 0.3) shake = Math.max(shake, 0.02 + 0.09 * k);
+        if (kind === 'floor' && k > 0.3) shake = Math.max(shake, (0.02 + 0.09 * k) * feelK);
         fx.hit?.(k, kind, play.from);
       }
       if (at >= play.frames.length - 1) {
@@ -447,12 +449,46 @@ export async function create3D(table, imp) {
     if (hit) onPick(roll.findIndex((d) => d && d.mesh === hit.object));
   });
 
-  const trayPos = (i) => new THREE.Vector3((i - 2.5) * 0.98, 0.5 * TRAY_SCALE, TRAY_Z);
+  // Where each kept die sits, for the chosen layout.
+  //   row:  one even row along the far edge.
+  //   sets: each keep is its own little cluster, so you can read how the turn was built.
+  //   mini: small dice tucked into the far left corner, leaving the table clear.
+  function traySlots() {
+    const n = tray.length;
+    if (keptMode === 'mini') return tray.map((d, i) => ({ p: new THREE.Vector3(-W + 0.45 + i * 0.58, 0.5 * 0.5, -D + 0.5), s: 0.5 }));
+    if (keptMode === 'sets') {
+      const step = 0.8, gap = 0.42;
+      let x = 0;
+      const xs = tray.map((d, i) => (i && d.group !== tray[i - 1].group ? (x += step + gap) : i ? (x += step) : x));
+      const k = Math.min(1, (2 * W - 0.6) / Math.max(1, x + step));
+      return tray.map((d, i) => {
+        const r = Math.sin(pool.indexOf(d) * 7.3 + d.group * 3.1);
+        return { p: new THREE.Vector3((xs[i] - x / 2) * k, 0.5 * TRAY_SCALE * k, TRAY_Z + r * 0.09), s: TRAY_SCALE * k };
+      });
+    }
+    return tray.map((d, i) => ({ p: new THREE.Vector3((i - (n > 6 ? n : 6) / 2 + 0.5) * 0.98, 0.5 * TRAY_SCALE, TRAY_Z), s: TRAY_SCALE }));
+  }
+  // Slide every kept die to its slot; the new ones arc over from the table.
+  function layoutTray(fresh = [], now = performance.now()) {
+    traySlots().forEach(({ p, s }, i) => {
+      const d = tray[i];
+      const isNew = fresh.includes(d);
+      if (!isNew && d.pivot.position.distanceTo(p) < 0.01 && Math.abs(d.pivot.scale.x - s) < 0.01) return;
+      d.tween = { from: d.pivot.position.clone(), to: p, s0: d.pivot.scale.x, s1: s, t0: now + (isNew ? fresh.indexOf(d) * 45 : 0), dur: isNew ? 420 : 300, arc: isNew ? 0.8 * feelK : 0 };
+    });
+  }
 
   return {
     kind: '3d',
     setFx(f) {
       fx = f;
+    },
+    setLooks(o) {
+      const relayout = o.kept && o.kept !== keptMode;
+      if (o.kept) keptMode = o.kept;
+      if (o.bust) bustMode = o.bust;
+      if (o.feel) feelK = o.feel;
+      if (relayout && tray.length) layoutTray();
     },
     // Pick up n dice (the ones left on the table first, then fresh ones) and hold them.
     grab(n, from, auto) {
@@ -525,18 +561,41 @@ export async function create3D(table, imp) {
       });
     },
     // Bust: shiver, then everything on the table goes grey.
+    //   stamp: shiver, then grey.   sweep: the house rakes the dice off the side.
+    //   sink:  the dice sink into the felt and are gone.
     bust() {
-      shiverAt = performance.now();
-      setTimeout(() => (dullTo = 1), 160);
+      const now = performance.now();
+      const live = roll.filter(Boolean);
+      if (bustMode === 'sweep') {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        live.sort((a, b) => side * (b.pivot.position.x - a.pivot.position.x)).forEach((d, i) => {
+          const to = d.pivot.position.clone();
+          to.x += side * (2 * W + 1.5);
+          to.z += rnd(-0.4, 0.4);
+          d.tween = { from: d.pivot.position.clone(), to, s0: d.pivot.scale.x, s1: 0.9, t0: now + 140 + i * 55, dur: 380, arc: 0.25 * feelK };
+        });
+        setTimeout(() => (dullTo = 1), 120);
+      } else if (bustMode === 'sink') {
+        shiverAt = now;
+        live.forEach((d, i) => {
+          const to = d.pivot.position.clone();
+          to.y = -0.55;
+          d.tween = { from: d.pivot.position.clone(), to, s0: d.pivot.scale.x, s1: 0.12, t0: now + 320 + i * 70, dur: 560, arc: 0.12 * feelK };
+        });
+        setTimeout(() => (dullTo = 1), 200);
+      } else {
+        shiverAt = now;
+        setTimeout(() => (dullTo = 1), 160);
+      }
     },
     kick(k = 0.12) {
-      shake = Math.max(shake, k);
+      shake = Math.max(shake, k * feelK);
     },
     // Hot dice: the kept dice hop one by one.
     hop(i, dur = 300) {
       const d = tray[i];
       if (!d) return;
-      d.tween = { from: d.pivot.position.clone(), to: d.pivot.position.clone(), s0: d.pivot.scale.x, s1: d.pivot.scale.x, t0: performance.now(), dur, arc: 0.9 };
+      d.tween = { from: d.pivot.position.clone(), to: d.pivot.position.clone(), s0: d.pivot.scale.x, s1: d.pivot.scale.x, t0: performance.now(), dur, arc: 0.9 * feelK };
     },
     get trayCount() {
       return tray.length;
@@ -554,15 +613,19 @@ export async function create3D(table, imp) {
       roll.forEach((d, i) => d && setSel(d, indices.includes(i)));
     },
     keep(indices) {
+      const fresh = [];
+      groupId++;
       for (const i of indices) {
         const d = roll[i];
         if (!d) continue;
         roll[i] = null;
         setSel(d, false);
-        d.tween = { from: d.pivot.position.clone(), to: trayPos(tray.length), s0: 1, s1: TRAY_SCALE, t0: performance.now(), dur: 420 };
+        d.group = groupId;
         tray.push(d);
+        fresh.push(d);
       }
-      return new Promise((r) => setTimeout(r, 460));
+      layoutTray(fresh);
+      return new Promise((r) => setTimeout(r, 460 + fresh.length * 45));
     },
     placeTray(faces) {
       const spare = free();
@@ -572,10 +635,14 @@ export async function create3D(table, imp) {
         d.face = face;
         d.pivot.quaternion.identity();
         d.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(...AXES[FACE_ORDER.indexOf(face)]), new THREE.Vector3(0, 1, 0));
-        d.pivot.position.copy(trayPos(tray.length));
-        d.pivot.scale.setScalar(TRAY_SCALE);
+        d.group = groupId + 1;
         d.pivot.visible = d.shadow.visible = true;
         tray.push(d);
+      });
+      groupId++;
+      traySlots().forEach(({ p, s }, i) => {
+        tray[i].pivot.position.copy(p);
+        tray[i].pivot.scale.setScalar(s);
       });
     },
     clearTray() {

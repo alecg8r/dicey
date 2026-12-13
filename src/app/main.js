@@ -23,6 +23,7 @@ import { letterSvg } from './letters.js';
 import { FACES, HOUSE, YOU, faceSvg } from './faces.js';
 import { TABLE_SCENE } from './tablescene.js';
 import { SLIDERS } from './sliders.js';
+import { LOOK_OPTIONS, loadLooks, saveLooks, tableArt, FEEL_K } from './looks.js';
 import { startIntro } from './intro.js';
 import { storage, connect } from './cloud.js';
 import { sfx, buzz, unlock } from './feel.js';
@@ -398,6 +399,31 @@ function renderButtons() {
   if (!short || armedAt !== total) armedAt = null;
   bank.classList.toggle('lose', short);
   bank.textContent = valid && !opened ? `${OPENER} to open` : armedAt !== null ? 'Tap again to lose' : total > 0 ? `Bank ${pts(total)}` : 'Bank';
+}
+
+// ---------- looks the player can try ----------
+let looks = loadLooks();
+function applyLooks() {
+  const g = $('game');
+  g.dataset.table = looks.table;
+  g.dataset.feel = looks.feel;
+  $('dice').querySelector('.tbg')?.remove();
+  $('dice').insertAdjacentHTML('afterbegin', tableArt(looks.table));
+  document.documentElement.style.setProperty('--slam', String({ calm: 1.6, lively: 2.3, big: 3.2 }[looks.feel]));
+  view?.setLooks({ kept: looks.kept, bust: looks.bust, feel: FEEL_K[looks.feel] });
+  for (const b of document.querySelectorAll('[data-look]')) b.setAttribute('aria-pressed', String(looks[b.dataset.look] === b.dataset.val));
+}
+function buildLookRows() {
+  $('look-rows').innerHTML = LOOK_OPTIONS.map(
+    (o) => `<div class="lrow"><small class="t">${o.label}</small><div>${o.opts.map(([v, n]) => `<button type="button" class="chip" data-look="${o.key}" data-val="${v}">${n}</button>`).join('')}</div></div>`,
+  ).join('');
+  for (const b of document.querySelectorAll('[data-look]'))
+    b.onclick = () => {
+      looks = { ...looks, [b.dataset.look]: b.dataset.val };
+      saveLooks(looks);
+      applyLooks();
+      sfx.tick(3);
+    };
 }
 
 // ---------- big moments ----------
@@ -884,6 +910,8 @@ async function boot() {
     table.querySelector('canvas')?.remove();
     view = create2D(table);
   }
+  buildLookRows();
+  applyLooks();
 
   document.addEventListener('pointerdown', unlock, { passive: true });
   view.setFx({

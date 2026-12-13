@@ -160,6 +160,7 @@ h1,h2,p{margin:0}
 #game{gap:4px;padding-top:6px}
 .top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
 #stake{color:var(--soft);font-size:24px}
+.top .tr{display:flex;margin-right:-8px}.top .tr button{width:44px;height:44px;display:grid;place-items:center;font-size:30px}
 .top>button:last-child{width:44px;height:44px;display:grid;place-items:center;font-size:30px;margin-right:-8px}
 .pl{display:flex;align-items:center;gap:12px;padding:2px}
 .pl .mid{flex:1;display:flex;flex-direction:column;gap:2px}
@@ -177,6 +178,17 @@ h1,h2,p{margin:0}
 .die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid var(--pen);border-radius:24% 20% 26% 18%;background:var(--card);padding:0;display:grid;place-items:center;box-shadow:3px 4px 0 rgba(90,84,76,.2);transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
 .die2d .lt,.tdice .lt,.idie .lt{width:100%;height:100%;display:block;pointer-events:none}
 .die2d.on{border-color:var(--ink);border-width:4px;background:#FFF6C9}
+.tbg{position:absolute;left:2px;top:4px;width:calc(100% - 4px);height:calc(100% - 8px);z-index:0;pointer-events:none}
+#game[data-table=night] #turn b,#game[data-table=night] #tip{color:#FFFDF7}
+#game[data-table=night] #turn em{color:#9BE3A5}
+#looks{justify-content:flex-end;background:rgba(246,241,231,.35);padding:0}
+#looks .sheet{position:relative;width:100%;box-sizing:border-box;background:var(--paper);border-top:2.6px solid var(--ink);border-radius:26px 26px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;text-align:left}
+#looks h2{font-size:30px;margin:0;line-height:1}
+#looks .x{position:absolute;top:8px;right:10px}
+.lrow small{display:block;margin-bottom:5px}
+.lrow div{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:inherit;font-size:22px;line-height:1;padding:8px 14px 9px;border:2.5px solid var(--pen);border-radius:14px 11px 15px 10px/11px 15px 10px 14px;background:#FFFDF7;color:var(--ink)}
+.chip[aria-pressed=true]{background:#FFE98A;border-color:var(--ink)}
 #turn{position:absolute;left:0;right:0;bottom:2px;text-align:center;line-height:1;z-index:2;pointer-events:none}
 #turn b{position:relative;display:inline-block;font-size:70px}
 #turn.bump b{animation:tbump .32s cubic-bezier(.3,1.8,.5,1)}
@@ -195,7 +207,7 @@ h1,h2,p{margin:0}
 #last{text-align:center;color:var(--bad)}
 </style>
 <section class="screen" id="game" hidden>
-  <div class="top"><button class="back" id="btn-back" aria-label="Back to menu"></button><span id="stake" class="num"></span><button data-open="rules" aria-label="How to score">?</button></div>
+  <div class="top"><button class="back" id="btn-back" aria-label="Back to menu"></button><span id="stake" class="num"></span><span class="tr"><button id="btn-looks" data-open="looks" aria-label="Looks"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3.2C6.8 3.2 2.9 6.9 2.9 11.6c0 4.2 3.3 8.3 7.6 8.3 1.6 0 2.2-.9 2.2-1.9 0-1.4-1.2-1.8-1.2-3 0-1 .8-1.7 2-1.7h2.6c2.9 0 5-1.9 5-4.6 0-3.3-4-5.5-9.1-5.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="7.6" cy="10.6" r="1.6" fill="#C81E3A"/><circle cx="11.2" cy="7.2" r="1.6" fill="#3FA34D"/><circle cx="15.8" cy="7.9" r="1.6" fill="#4FA8E0"/></svg></button><button data-open="rules" aria-label="How to score">?</button></span></div>
   <div class="pl" id="cpu-row"><span id="cpu-face" style="flex:none;width:44px;height:44px"></span><div class="mid"><div class="line1"><span class="nm"><span id="cpu-name">Stage 1</span><span class="pips" id="cpu-pips"></span><small id="cpu-vibe" class="t"></small></span><span class="sc num" id="cpu-score">0</span></div><svg class="bar" id="cpu-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
   <div id="dice" aria-label="Dice table">
     <button id="btn-all" hidden>take all</button>
@@ -232,7 +244,7 @@ h1,h2,p{margin:0}
 .stampfx{position:absolute;left:50%;top:46%;z-index:4;width:min(78%,330px);pointer-events:none;translate:-50% -50%;rotate:var(--r);animation:slam .3s cubic-bezier(.3,1.5,.5,1) both}
 .stampfx svg,.stampw{display:block;width:100%;height:auto;overflow:visible}
 .stampfx.lift{animation:lift .26s ease-in forwards}
-@keyframes slam{0%{scale:2.3;opacity:0}55%{scale:.93;opacity:1}100%{scale:1}}
+@keyframes slam{0%{scale:var(--slam,2.3);opacity:0}55%{scale:.93;opacity:1}100%{scale:1}}
 @keyframes lift{to{scale:1.1;translate:-50% -64%;opacity:0}}
 .strike path,.uline path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .24s ease-out forwards}
 .strike .pl1,.uline .pl1{animation-delay:.12s}
@@ -279,6 +291,9 @@ h1,h2,p{margin:0}
 <div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
   <h2 id="over-title"></h2><div class="orow" id="over-row" aria-hidden="true"></div><p class="num t lg" id="over-score"></p><p class="num" id="over-stamp" hidden></p>
   <button class="ink" id="over-next"><span>Next</span></button>
+</div>
+<div class="veil" id="looks" hidden role="dialog" aria-modal="true" aria-label="Looks">
+  <div class="sheet"><button class="x" data-close="looks" aria-label="Close"></button><h2>Looks</h2><div id="look-rows"></div></div>
 </div>
 <div class="veil" id="rules" hidden role="dialog" aria-modal="true" aria-label="How to score">
   <ul class="rules">

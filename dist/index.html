@@ -160,6 +160,7 @@ h1,h2,p{margin:0}
 #game{gap:4px;padding-top:6px}
 .top{display:flex;justify-content:space-between;align-items:center;min-height:44px}
 #stake{color:var(--soft);font-size:24px}
+.top .tr{display:flex;margin-right:-8px}.top .tr button{width:44px;height:44px;display:grid;place-items:center;font-size:30px}
 .top>button:last-child{width:44px;height:44px;display:grid;place-items:center;font-size:30px;margin-right:-8px}
 .pl{display:flex;align-items:center;gap:12px;padding:2px}
 .pl .mid{flex:1;display:flex;flex-direction:column;gap:2px}
@@ -177,6 +178,17 @@ h1,h2,p{margin:0}
 .die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid var(--pen);border-radius:24% 20% 26% 18%;background:var(--card);padding:0;display:grid;place-items:center;box-shadow:3px 4px 0 rgba(90,84,76,.2);transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
 .die2d .lt,.tdice .lt,.idie .lt{width:100%;height:100%;display:block;pointer-events:none}
 .die2d.on{border-color:var(--ink);border-width:4px;background:#FFF6C9}
+.tbg{position:absolute;left:2px;top:4px;width:calc(100% - 4px);height:calc(100% - 8px);z-index:0;pointer-events:none}
+#game[data-table=night] #turn b,#game[data-table=night] #tip{color:#FFFDF7}
+#game[data-table=night] #turn em{color:#9BE3A5}
+#looks{justify-content:flex-end;background:rgba(246,241,231,.35);padding:0}
+#looks .sheet{position:relative;width:100%;box-sizing:border-box;background:var(--paper);border-top:2.6px solid var(--ink);border-radius:26px 26px 0 0;padding:18px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;text-align:left}
+#looks h2{font-size:30px;margin:0;line-height:1}
+#looks .x{position:absolute;top:8px;right:10px}
+.lrow small{display:block;margin-bottom:5px}
+.lrow div{display:flex;gap:8px;flex-wrap:wrap}
+.chip{font:inherit;font-size:22px;line-height:1;padding:8px 14px 9px;border:2.5px solid var(--pen);border-radius:14px 11px 15px 10px/11px 15px 10px 14px;background:#FFFDF7;color:var(--ink)}
+.chip[aria-pressed=true]{background:#FFE98A;border-color:var(--ink)}
 #turn{position:absolute;left:0;right:0;bottom:2px;text-align:center;line-height:1;z-index:2;pointer-events:none}
 #turn b{position:relative;display:inline-block;font-size:70px}
 #turn.bump b{animation:tbump .32s cubic-bezier(.3,1.8,.5,1)}
@@ -195,7 +207,7 @@ h1,h2,p{margin:0}
 #last{text-align:center;color:var(--bad)}
 </style>
 <section class="screen" id="game" hidden>
-  <div class="top"><button class="back" id="btn-back" aria-label="Back to menu"></button><span id="stake" class="num"></span><button data-open="rules" aria-label="How to score">?</button></div>
+  <div class="top"><button class="back" id="btn-back" aria-label="Back to menu"></button><span id="stake" class="num"></span><span class="tr"><button id="btn-looks" data-open="looks" aria-label="Looks"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path d="M12 3.2C6.8 3.2 2.9 6.9 2.9 11.6c0 4.2 3.3 8.3 7.6 8.3 1.6 0 2.2-.9 2.2-1.9 0-1.4-1.2-1.8-1.2-3 0-1 .8-1.7 2-1.7h2.6c2.9 0 5-1.9 5-4.6 0-3.3-4-5.5-9.1-5.5z" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round"/><circle cx="7.6" cy="10.6" r="1.6" fill="#C81E3A"/><circle cx="11.2" cy="7.2" r="1.6" fill="#3FA34D"/><circle cx="15.8" cy="7.9" r="1.6" fill="#4FA8E0"/></svg></button><button data-open="rules" aria-label="How to score">?</button></span></div>
   <div class="pl" id="cpu-row"><span id="cpu-face" style="flex:none;width:44px;height:44px"></span><div class="mid"><div class="line1"><span class="nm"><span id="cpu-name">Stage 1</span><span class="pips" id="cpu-pips"></span><small id="cpu-vibe" class="t"></small></span><span class="sc num" id="cpu-score">0</span></div><svg class="bar" id="cpu-bar" viewBox="0 -7 100 14" preserveAspectRatio="none" aria-hidden="true"></svg></div></div>
   <div id="dice" aria-label="Dice table">
     <button id="btn-all" hidden>take all</button>
@@ -232,7 +244,7 @@ h1,h2,p{margin:0}
 .stampfx{position:absolute;left:50%;top:46%;z-index:4;width:min(78%,330px);pointer-events:none;translate:-50% -50%;rotate:var(--r);animation:slam .3s cubic-bezier(.3,1.5,.5,1) both}
 .stampfx svg,.stampw{display:block;width:100%;height:auto;overflow:visible}
 .stampfx.lift{animation:lift .26s ease-in forwards}
-@keyframes slam{0%{scale:2.3;opacity:0}55%{scale:.93;opacity:1}100%{scale:1}}
+@keyframes slam{0%{scale:var(--slam,2.3);opacity:0}55%{scale:.93;opacity:1}100%{scale:1}}
 @keyframes lift{to{scale:1.1;translate:-50% -64%;opacity:0}}
 .strike path,.uline path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .24s ease-out forwards}
 .strike .pl1,.uline .pl1{animation-delay:.12s}
@@ -279,6 +291,9 @@ h1,h2,p{margin:0}
 <div class="veil" id="over" hidden role="dialog" aria-modal="true" aria-labelledby="over-title">
   <h2 id="over-title"></h2><div class="orow" id="over-row" aria-hidden="true"></div><p class="num t lg" id="over-score"></p><p class="num" id="over-stamp" hidden></p>
   <button class="ink" id="over-next"><span>Next</span></button>
+</div>
+<div class="veil" id="looks" hidden role="dialog" aria-modal="true" aria-label="Looks">
+  <div class="sheet"><button class="x" data-close="looks" aria-label="Close"></button><h2>Looks</h2><div id="look-rows"></div></div>
 </div>
 <div class="veil" id="rules" hidden role="dialog" aria-modal="true" aria-label="How to score">
   <ul class="rules">
@@ -1073,6 +1088,7 @@ function create2D(table) {
       tray = [];
     },
     setFx() {},
+    setLooks() {},
     grab() {},
     power: 0.6,
     kick() {},
@@ -1211,6 +1227,7 @@ async function create3D(table, imp) {
   const pool = Array.from({ length: 6 }, makeDie);
   let roll = [];
   let tray = [];
+  let keptMode = "row", bustMode = "stamp", feelK = 1, groupId = 0;
   const free = () => pool.filter((d) => !roll.includes(d) && !tray.includes(d));
   const hide = (d) => {
     d.pivot.visible = d.shadow.visible = false;
@@ -1393,7 +1410,7 @@ async function create3D(table, imp) {
       while (play.events.length && play.events[0][0] <= at) {
         const [, k, kind] = play.events.shift();
         if (kind === "floor" && k > 0.3)
-          shake = Math.max(shake, 0.02 + 0.09 * k);
+          shake = Math.max(shake, (0.02 + 0.09 * k) * feelK);
         fx.hit?.(k, kind, play.from);
       }
       if (at >= play.frames.length - 1) {
@@ -1487,11 +1504,46 @@ async function create3D(table, imp) {
     if (hit)
       onPick(roll.findIndex((d) => d && d.mesh === hit.object));
   });
-  const trayPos = (i) => new THREE.Vector3((i - 2.5) * 0.98, 0.5 * TRAY_SCALE, TRAY_Z);
+  function traySlots() {
+    const n = tray.length;
+    if (keptMode === "mini")
+      return tray.map((d, i) => ({ p: new THREE.Vector3(-W + 0.45 + i * 0.58, 0.5 * 0.5, -D + 0.5), s: 0.5 }));
+    if (keptMode === "sets") {
+      const step = 0.8, gap = 0.42;
+      let x = 0;
+      const xs = tray.map((d, i) => i && d.group !== tray[i - 1].group ? x += step + gap : i ? x += step : x);
+      const k = Math.min(1, (2 * W - 0.6) / Math.max(1, x + step));
+      return tray.map((d, i) => {
+        const r = Math.sin(pool.indexOf(d) * 7.3 + d.group * 3.1);
+        return { p: new THREE.Vector3((xs[i] - x / 2) * k, 0.5 * TRAY_SCALE * k, TRAY_Z + r * 0.09), s: TRAY_SCALE * k };
+      });
+    }
+    return tray.map((d, i) => ({ p: new THREE.Vector3((i - (n > 6 ? n : 6) / 2 + 0.5) * 0.98, 0.5 * TRAY_SCALE, TRAY_Z), s: TRAY_SCALE }));
+  }
+  function layoutTray(fresh = [], now = performance.now()) {
+    traySlots().forEach(({ p, s }, i) => {
+      const d = tray[i];
+      const isNew = fresh.includes(d);
+      if (!isNew && d.pivot.position.distanceTo(p) < 0.01 && Math.abs(d.pivot.scale.x - s) < 0.01)
+        return;
+      d.tween = { from: d.pivot.position.clone(), to: p, s0: d.pivot.scale.x, s1: s, t0: now + (isNew ? fresh.indexOf(d) * 45 : 0), dur: isNew ? 420 : 300, arc: isNew ? 0.8 * feelK : 0 };
+    });
+  }
   return {
     kind: "3d",
     setFx(f) {
       fx = f;
+    },
+    setLooks(o) {
+      const relayout = o.kept && o.kept !== keptMode;
+      if (o.kept)
+        keptMode = o.kept;
+      if (o.bust)
+        bustMode = o.bust;
+      if (o.feel)
+        feelK = o.feel;
+      if (relayout && tray.length)
+        layoutTray();
     },
     grab(n, from, auto) {
       const now = performance.now();
@@ -1562,17 +1614,38 @@ async function create3D(table, imp) {
       });
     },
     bust() {
-      shiverAt = performance.now();
-      setTimeout(() => dullTo = 1, 160);
+      const now = performance.now();
+      const live = roll.filter(Boolean);
+      if (bustMode === "sweep") {
+        const side = Math.random() < 0.5 ? -1 : 1;
+        live.sort((a, b) => side * (b.pivot.position.x - a.pivot.position.x)).forEach((d, i) => {
+          const to = d.pivot.position.clone();
+          to.x += side * (2 * W + 1.5);
+          to.z += rnd(-0.4, 0.4);
+          d.tween = { from: d.pivot.position.clone(), to, s0: d.pivot.scale.x, s1: 0.9, t0: now + 140 + i * 55, dur: 380, arc: 0.25 * feelK };
+        });
+        setTimeout(() => dullTo = 1, 120);
+      } else if (bustMode === "sink") {
+        shiverAt = now;
+        live.forEach((d, i) => {
+          const to = d.pivot.position.clone();
+          to.y = -0.55;
+          d.tween = { from: d.pivot.position.clone(), to, s0: d.pivot.scale.x, s1: 0.12, t0: now + 320 + i * 70, dur: 560, arc: 0.12 * feelK };
+        });
+        setTimeout(() => dullTo = 1, 200);
+      } else {
+        shiverAt = now;
+        setTimeout(() => dullTo = 1, 160);
+      }
     },
     kick(k = 0.12) {
-      shake = Math.max(shake, k);
+      shake = Math.max(shake, k * feelK);
     },
     hop(i, dur = 300) {
       const d = tray[i];
       if (!d)
         return;
-      d.tween = { from: d.pivot.position.clone(), to: d.pivot.position.clone(), s0: d.pivot.scale.x, s1: d.pivot.scale.x, t0: performance.now(), dur, arc: 0.9 };
+      d.tween = { from: d.pivot.position.clone(), to: d.pivot.position.clone(), s0: d.pivot.scale.x, s1: d.pivot.scale.x, t0: performance.now(), dur, arc: 0.9 * feelK };
     },
     get trayCount() {
       return tray.length;
@@ -1590,16 +1663,20 @@ async function create3D(table, imp) {
       roll.forEach((d, i) => d && setSel(d, indices.includes(i)));
     },
     keep(indices) {
+      const fresh = [];
+      groupId++;
       for (const i of indices) {
         const d = roll[i];
         if (!d)
           continue;
         roll[i] = null;
         setSel(d, false);
-        d.tween = { from: d.pivot.position.clone(), to: trayPos(tray.length), s0: 1, s1: TRAY_SCALE, t0: performance.now(), dur: 420 };
+        d.group = groupId;
         tray.push(d);
+        fresh.push(d);
       }
-      return new Promise((r) => setTimeout(r, 460));
+      layoutTray(fresh);
+      return new Promise((r) => setTimeout(r, 460 + fresh.length * 45));
     },
     placeTray(faces) {
       const spare = free();
@@ -1610,10 +1687,14 @@ async function create3D(table, imp) {
         d.face = face;
         d.pivot.quaternion.identity();
         d.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(...AXES[FACE_ORDER.indexOf(face)]), new THREE.Vector3(0, 1, 0));
-        d.pivot.position.copy(trayPos(tray.length));
-        d.pivot.scale.setScalar(TRAY_SCALE);
+        d.group = groupId + 1;
         d.pivot.visible = d.shadow.visible = true;
         tray.push(d);
+      });
+      groupId++;
+      traySlots().forEach(({ p, s }, i) => {
+        tray[i].pivot.position.copy(p);
+        tray[i].pivot.scale.setScalar(s);
       });
     },
     clearTray() {
@@ -2126,6 +2207,72 @@ var SLIDERS = {
   chips: { name: "Chip row", draw: chips },
   ruler: { name: "Ruler", draw: ruler }
 };
+
+// src/app/looks.js
+var KEY2 = "dicey-looks";
+var LOOK_OPTIONS = [
+  { key: "table", label: "Table", opts: [["paper", "Paper"], ["felt", "Felt"], ["poker", "Poker"], ["night", "Night"]] },
+  { key: "kept", label: "Kept dice", opts: [["row", "Row"], ["sets", "Sets"], ["mini", "Corner"]] },
+  { key: "bust", label: "Bust", opts: [["stamp", "Stamp"], ["sweep", "Sweep"], ["sink", "Sink"]] },
+  { key: "feel", label: "Feel", opts: [["calm", "Calm"], ["lively", "Lively"], ["big", "Big"]] }
+];
+var DEFAULT = { table: "paper", kept: "row", bust: "stamp", feel: "lively" };
+var FEEL_K = { calm: 0.55, lively: 1, big: 1.6 };
+function loadLooks() {
+  try {
+    const s = JSON.parse(localStorage.getItem(KEY2) || "{}");
+    const out = { ...DEFAULT };
+    for (const o of LOOK_OPTIONS)
+      if (o.opts.some(([v]) => v === s[o.key]))
+        out[o.key] = s[o.key];
+    return out;
+  } catch {
+    return { ...DEFAULT };
+  }
+}
+function saveLooks(l) {
+  try {
+    localStorage.setItem(KEY2, JSON.stringify(l));
+  } catch {}
+}
+function box(p, x0, y0, x1, y1, r) {
+  const k = r * 0.3;
+  return p.smooth([
+    [x0 + r, y0],
+    [(x0 + x1) / 2, y0],
+    [x1 - r, y0],
+    [x1 - k, y0 + k],
+    [x1, y0 + r],
+    [x1, (y0 + y1) / 2],
+    [x1, y1 - r],
+    [x1 - k, y1 - k],
+    [x1 - r, y1],
+    [(x0 + x1) / 2, y1],
+    [x0 + r, y1],
+    [x0 + k, y1 - k],
+    [x0, y1 - r],
+    [x0, (y0 + y1) / 2],
+    [x0, y0 + r],
+    [x0 + k, y0 + k]
+  ], true, 8);
+}
+var TABLES = {
+  felt: { rail: "#A97C55", cloth: "#DCE6D2", w: 14, r: 40, line: null },
+  poker: { rail: "#3B3029", cloth: "#BFD9B5", w: 22, r: 70, line: "#FFFDF7" },
+  night: { rail: "#6E4A2E", cloth: "#2F5D46", w: 14, r: 40, line: null }
+};
+function tableArt(name) {
+  const t = TABLES[name];
+  if (!t)
+    return "";
+  const p = pen(31);
+  p.shape(box(p, 6, 6, 394, 594, t.r).map(([x, y]) => [x + 3, y + 6]), { fill: "#6B655D", line: false, op: 0.16 });
+  p.shape(box(p, 6, 6, 394, 594, t.r), { fill: t.rail, line: "#2A2723", w: 3, amp: 1.2 });
+  p.shape(box(p, 6 + t.w, 6 + t.w, 394 - t.w, 594 - t.w, t.r - t.w * 0.6), { fill: t.cloth, line: darken(t.rail, 0.4), w: 2.4, amp: 1 });
+  if (t.line)
+    p.shape(box(p, 6 + t.w + 14, 6 + t.w + 14, 394 - t.w - 14, 594 - t.w - 14, t.r - t.w - 8), { line: t.line, w: 2, amp: 0.6 });
+  return `<svg class="tbg" viewBox="0 0 400 600" preserveAspectRatio="none" aria-hidden="true">${p.done()}</svg>`;
+}
 
 // src/app/intro.js
 var LETTERS = ["D", "I", "C", "E", "Y"];
@@ -2903,6 +3050,28 @@ function renderButtons() {
   bank.classList.toggle("lose", short);
   bank.textContent = valid && !opened ? `${OPENER} to open` : armedAt !== null ? "Tap again to lose" : total > 0 ? `Bank ${pts(total)}` : "Bank";
 }
+var looks = loadLooks();
+function applyLooks() {
+  const g = $("game");
+  g.dataset.table = looks.table;
+  g.dataset.feel = looks.feel;
+  $("dice").querySelector(".tbg")?.remove();
+  $("dice").insertAdjacentHTML("afterbegin", tableArt(looks.table));
+  document.documentElement.style.setProperty("--slam", String({ calm: 1.6, lively: 2.3, big: 3.2 }[looks.feel]));
+  view?.setLooks({ kept: looks.kept, bust: looks.bust, feel: FEEL_K[looks.feel] });
+  for (const b of document.querySelectorAll("[data-look]"))
+    b.setAttribute("aria-pressed", String(looks[b.dataset.look] === b.dataset.val));
+}
+function buildLookRows() {
+  $("look-rows").innerHTML = LOOK_OPTIONS.map((o) => `<div class="lrow"><small class="t">${o.label}</small><div>${o.opts.map(([v, n]) => `<button type="button" class="chip" data-look="${o.key}" data-val="${v}">${n}</button>`).join("")}</div></div>`).join("");
+  for (const b of document.querySelectorAll("[data-look]"))
+    b.onclick = () => {
+      looks = { ...looks, [b.dataset.look]: b.dataset.val };
+      saveLooks(looks);
+      applyLooks();
+      sfx.tick(3);
+    };
+}
 function countTurn(from, to) {
   const el = $("turn-points");
   const tok = el._tok = (el._tok || 0) + 1;
@@ -3399,6 +3568,8 @@ async function boot() {
     table.querySelector("canvas")?.remove();
     view = create2D(table);
   }
+  buildLookRows();
+  applyLooks();
   document.addEventListener("pointerdown", unlock, { passive: true });
   view.setFx({
     rattle(p, from) {

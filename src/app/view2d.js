@@ -84,6 +84,7 @@ export function create2D(table) {
     },
     // Hold, bust and hot-dice touches, kept simple for the flat fallback.
     setFx() {},
+    setLooks() {},
     grab() {},
     power: 0.6,
     kick() {},
