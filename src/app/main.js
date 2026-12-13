@@ -115,7 +115,8 @@ function tip(text, ms = 1600) {
 
 // Ladder: a trail of opponent cards winding up the page, first at the bottom.
 const LOCK = '<svg width="20" height="22" viewBox="0 0 18 20" aria-hidden="true"><path d="M5 9 V6 a4 4 0 0 1 8 0 V9" fill="none" stroke="#5A544C" stroke-width="2.2" stroke-linecap="round"/><path d="M2.5 9.5 L15.5 9 L15 18 L3 18.5 Z" fill="#5A544C"/></svg>';
-const TRAIL = [[26, 86], [70, 74], [28, 61], [72, 48], [26, 35], [72, 23], [28, 11], [68, 1]];
+// Card tops in % of the trail area; kept to the upper 80% so the first card clears the Play button.
+const TRAIL = [[26, 86], [70, 74], [28, 61], [72, 48], [26, 35], [72, 23], [28, 11], [68, 1]].map(([x, y]) => [x, y * 0.8]);
 const TILT = [-5, 4, -3, 5, -4, 3, -5, 4];
 const SKIN = ['#F3D9B8', '#E8C39E', '#D9A77E', '#F1D3C2', '#C98E62', '#EBCFAE', '#B97A50', '#F0DCC8'];
 const HAIR = ['#2A2723', '#8A4B2A', '#C9A15A', '#2A2723', '#555', '#A33', '#2A2723', '#E9E2D3'];
@@ -372,7 +373,7 @@ function renderButtons() {
   label.textContent = !valid ? 'Pick dice' : left === 0 || left === 6 ? 'Roll 6' : `Roll ${left}`;
   const opened = g.onBoard[0] || total >= OPENER;
   bank.disabled = !valid || !opened;
-  bank.textContent = valid && !opened ? `${OPENER} to open` : `Bank ${pts(total)}`;
+  bank.textContent = valid && !opened ? `${OPENER} to open` : total > 0 ? `Bank ${pts(total)}` : 'Bank';
 }
 
 // ---------- big moments ----------

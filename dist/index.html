@@ -32,7 +32,7 @@ h1,h2,p{margin:0}
 .bank{margin-left:auto;font-size:32px;line-height:1}
 /* bottom action area, same on every screen */
 .foot{display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:6px}
-.need{color:var(--bad);font-size:var(--f-body);min-height:1.1em}
+.need{color:var(--bad);font-size:var(--f-body)}.need:empty{display:none}
 /* ink blob button: the dark shape is an SVG drawn behind the label */
 .ink{position:relative;min-height:66px;min-width:220px;padding:0 28px;color:var(--paper);font-size:var(--f-btn);touch-action:none}
 .ink.xl{min-width:270px;min-height:88px;font-size:48px}
@@ -1394,7 +1394,7 @@ function tip(text, ms = 1600) {
   tipTimer = setTimeout(() => t.style.opacity = "0", ms);
 }
 var LOCK = '<svg width="20" height="22" viewBox="0 0 18 20" aria-hidden="true"><path d="M5 9 V6 a4 4 0 0 1 8 0 V9" fill="none" stroke="#5A544C" stroke-width="2.2" stroke-linecap="round"/><path d="M2.5 9.5 L15.5 9 L15 18 L3 18.5 Z" fill="#5A544C"/></svg>';
-var TRAIL = [[26, 86], [70, 74], [28, 61], [72, 48], [26, 35], [72, 23], [28, 11], [68, 1]];
+var TRAIL = [[26, 86], [70, 74], [28, 61], [72, 48], [26, 35], [72, 23], [28, 11], [68, 1]].map(([x, y]) => [x, y * 0.8]);
 var TILT = [-5, 4, -3, 5, -4, 3, -5, 4];
 function roughRect(w, h, r = 12, amp = 1.5) {
   const p = [];
@@ -1656,7 +1656,7 @@ function renderButtons() {
   label.textContent = !valid ? "Pick dice" : left === 0 || left === 6 ? "Roll 6" : `Roll ${left}`;
   const opened = g.onBoard[0] || total >= OPENER;
   bank.disabled = !valid || !opened;
-  bank.textContent = valid && !opened ? `${OPENER} to open` : `Bank ${pts(total)}`;
+  bank.textContent = valid && !opened ? `${OPENER} to open` : total > 0 ? `Bank ${pts(total)}` : "Bank";
 }
 function fxLayer() {
   const el = document.createElement("div");
