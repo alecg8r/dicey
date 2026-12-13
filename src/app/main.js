@@ -328,7 +328,7 @@ function renderTable() {
   $('table-play').disabled = !t && bet < 1;
   $('table-play').querySelector('span').textContent = t ? 'Resume' : 'Play';
   $('table-new').hidden = !t;
-  $('forfeit-amt').textContent = '−' + money(swing);
+  $('forfeit-amt').textContent = '−' + money(bet);
   show('table');
 }
 
