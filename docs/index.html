@@ -256,6 +256,16 @@ h1,h2,p{margin:0}
 @keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
 /* end of game */
 #over h2{width:min(86%,360px)}
+#over{isolation:isolate}
+#over .rain{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1;opacity:.85}
+#over .rain i{position:absolute;top:-70px;width:44px;height:44px;animation:rainfall var(--t) var(--d) cubic-bezier(.5,0,.8,.6) both}
+#over .rain i svg{width:100%;height:100%}
+@keyframes rainfall{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(110dvh) rotate(var(--r))}}
+#over[data-over=dark]{background:rgba(27,52,40,.96);color:#FFFDF7}
+#over[data-over=dark] #over-score{color:#CFE3D3}
+#over[data-over=pop].show h2{animation:pop .5s .05s cubic-bezier(.2,1.8,.4,1) both;rotate:0deg}
+#over[data-over=pop].show .orow i{animation:dropin .5s calc(.4s + var(--i) * 90ms) cubic-bezier(.5,0,.6,1.4) both}
+@keyframes dropin{0%{translate:0 -160px;opacity:0}70%{translate:0 6px;opacity:1}100%{translate:0 0}}
 #over.show h2{animation:slam .34s .1s cubic-bezier(.3,1.5,.5,1) both;rotate:-4deg}
 .orow{display:flex;gap:6px;min-height:0}.orow:empty{display:none}
 .orow i{width:40px;height:40px;display:grid;place-items:center;overflow:hidden;background:var(--card);border:2.5px solid var(--pen);border-radius:12px 9px 13px 8px/9px 13px 8px 12px;box-shadow:2px 3px 0 rgba(107,101,93,.18);transform:rotate(var(--r))}
@@ -1212,7 +1222,35 @@ async function create3D(table, imp) {
     }
     return new THREE.CanvasTexture(c);
   }
-  const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false });
+  function shadowTex(kind) {
+    if (kind === "hatch")
+      return shadowTexture();
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    const x = c.getContext("2d");
+    if (kind === "ink") {
+      x.fillStyle = "rgba(8,14,10,0.62)";
+      x.beginPath();
+      x.arc(64, 64, 50, 0, Math.PI * 2);
+      x.fill();
+    } else {
+      const g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+      g.addColorStop(0, "rgba(6,12,8,0.85)");
+      g.addColorStop(0.5, "rgba(6,12,8,0.5)");
+      g.addColorStop(1, "rgba(10,16,12,0)");
+      x.fillStyle = g;
+      x.fillRect(0, 0, 128, 128);
+    }
+    return new THREE.CanvasTexture(c);
+  }
+  const SHADOWS = {};
+  for (const k of ["hatch", "soft", "ink", "long"])
+    SHADOWS[k] = shadowTex(k);
+  const SH_OFF = { hatch: [0.14, 0.16, 1], soft: [0.06, 0.1, 1.05], ink: [0.2, 0.24, 0.92], long: [0.42, 0.36, 1.2] };
+  let shadowMode = "hatch", selMode = "outline";
+  const shadowMat = new THREE.MeshBasicMaterial({ map: SHADOWS.hatch, transparent: true, depthWrite: false });
+  const ringGeo = new THREE.RingGeometry(0.62, 0.78, 40);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 16765952, transparent: true, opacity: 0.95, depthWrite: false });
   const shadowGeo = new THREE.PlaneGeometry(1.7, 1.7);
   function makeDie() {
     const pivot = new THREE.Group;
@@ -1223,9 +1261,12 @@ async function create3D(table, imp) {
     pivot.add(mesh);
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
     shadow.rotation.x = -Math.PI / 2;
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.visible = false;
     pivot.visible = shadow.visible = false;
-    scene.add(pivot, shadow);
-    return { pivot, mesh, hull, hullMat, shadow, face: "$", tween: null, sel: false, lift: 0 };
+    scene.add(pivot, shadow, ring);
+    return { pivot, mesh, hull, hullMat, shadow, ring, face: "$", tween: null, sel: false, lift: 0 };
   }
   const pool = Array.from({ length: 6 }, makeDie);
   let roll = [];
@@ -1234,13 +1275,15 @@ async function create3D(table, imp) {
   const free = () => pool.filter((d) => !roll.includes(d) && !tray.includes(d));
   const hide = (d) => {
     d.pivot.visible = d.shadow.visible = false;
+    d.ring.visible = false;
     d.tween = null;
     setSel(d, false);
   };
   function setSel(d, on) {
     d.sel = on;
-    d.hullMat.color.set(on ? COLORS[d.face] : PEN);
-    d.hull.scale.setScalar(on ? 1.09 : 1);
+    const col = selMode === "gold" ? 16765952 : selMode === "glow" ? 10216357 : COLORS[d.face];
+    d.hullMat.color.set(on && selMode !== "ring" ? col : PEN);
+    d.hull.scale.setScalar(on ? selMode === "gold" ? 1.15 : selMode === "glow" ? 1.13 : selMode === "ring" ? 1 : 1.09 : 1);
   }
   const v = new THREE.Vector3;
   const q = new THREE.Quaternion;
@@ -1437,8 +1480,15 @@ async function create3D(table, imp) {
       }
       if (d.pivot.visible) {
         const h = Math.max(0, d.pivot.position.y - 0.5);
-        d.shadow.position.set(d.pivot.position.x + 0.14 + h * 0.12, 0.01, d.pivot.position.z + 0.16 + h * 0.12);
-        d.shadow.scale.setScalar(d.pivot.scale.x * (1 + h * 0.08));
+        const [ox, oz, ss] = SH_OFF[shadowMode];
+        const lh = h + d.lift;
+        d.shadow.position.set(d.pivot.position.x + ox + lh * 0.12, 0.01, d.pivot.position.z + oz + lh * 0.12);
+        d.shadow.scale.setScalar(d.pivot.scale.x * ss * (1 + lh * 0.12));
+        d.ring.visible = d.sel && selMode === "ring";
+        if (d.ring.visible) {
+          d.ring.position.set(d.pivot.position.x, 0.02, d.pivot.position.z);
+          d.ring.scale.setScalar(d.pivot.scale.x * (1 + 0.06 * Math.sin(now / 140)));
+        }
       }
     }
     if (hand)
@@ -1454,7 +1504,7 @@ async function create3D(table, imp) {
     const moving = !!play || !!hand || pool.some((d) => d.tween);
     const b = moving ? Math.floor(now / 190) % 3 : 0;
     for (const d of pool) {
-      const target = d.sel ? 0.22 : 0;
+      const target = d.sel ? selMode === "glow" ? 0.42 : selMode === "ring" ? 0.12 : 0.22 : 0;
       d.lift += (target - d.lift) * 0.25;
       if (d.pivot.visible) {
         const j = shiver && roll.includes(d) ? Math.sin(sv * 0.11 + pool.indexOf(d) * 2) * shiver : 0;
@@ -1547,6 +1597,15 @@ async function create3D(table, imp) {
         bustMode = o.bust;
       if (o.feel)
         feelK = o.feel;
+      if (o.shadow && SHADOWS[o.shadow]) {
+        shadowMode = o.shadow;
+        shadowMat.map = SHADOWS[o.shadow];
+        shadowMat.needsUpdate = true;
+      }
+      if (o.sel) {
+        selMode = o.sel;
+        pool.forEach((d) => d.sel && setSel(d, true));
+      }
       if (relayout && tray.length)
         layoutTray();
     },
@@ -2233,7 +2292,7 @@ var SLIDERS = {
 
 // src/app/looks.js
 var KEY2 = "dicey-looks";
-var DEFAULT = { table: "night", kept: "sets", bust: "stamp", feel: "calm", hot: "hop", words: "pop" };
+var DEFAULT = { table: "night", kept: "sets", bust: "stamp", feel: "calm", hot: "hop", words: "pop", shadow: "hatch", sel: "outline", over: "stamp" };
 var FEEL_K = { calm: 0.55, lively: 1, big: 1.6 };
 function loadLooks() {
   try {
@@ -3065,7 +3124,8 @@ function applyLooks() {
   $("dice").querySelector(".tbg")?.remove();
   $("dice").insertAdjacentHTML("afterbegin", tableArt(looks.table));
   document.documentElement.style.setProperty("--slam", String({ calm: 1.6, lively: 2.3, big: 3.2 }[looks.feel]));
-  view?.setLooks({ kept: looks.kept, bust: looks.bust, feel: FEEL_K[looks.feel] });
+  view?.setLooks({ kept: looks.kept, bust: looks.bust, feel: FEEL_K[looks.feel], shadow: looks.shadow, sel: looks.sel });
+  $("over").dataset.over = looks.over || "stamp";
   for (const b of document.querySelectorAll("[data-look]"))
     b.setAttribute("aria-pressed", String(looks[b.dataset.look] === b.dataset.val));
 }
@@ -3156,6 +3216,17 @@ async function hotFx(seat) {
   if (looks.hot === "rain" && view.rainTray)
     await view.rainTray();
   view.recallTray();
+}
+function overFx(won) {
+  const over = $("over");
+  over.querySelector(".rain")?.remove();
+  if ((looks.over || "stamp") !== "rain")
+    return;
+  const r = document.createElement("div");
+  r.className = "rain";
+  const L = ["$", "D", "I", "C", "E", "Y"];
+  r.innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 6.2 + Math.random() * 4).toFixed(1)}%;--d:${(Math.random() * 0.9).toFixed(2)}s;--t:${(1.3 + Math.random() * 0.8).toFixed(2)}s;--r:${Math.round(Math.random() * 300 - 150)}deg;${won ? "" : "filter:grayscale(1);opacity:.6"}">${letterSvg(L[i % 6])}</i>`).join("");
+  over.prepend(r);
 }
 async function lastTurnFx() {
   sfx.stamp(0.6);
@@ -3436,6 +3507,7 @@ async function gameOver() {
   over.hidden = false;
   over.offsetWidth;
   over.classList.add("show");
+  overFx(won);
   await wait2(140);
   sfx.stamp();
   buzz(won ? [20, 50, 20] : 40);
@@ -3653,6 +3725,10 @@ async function boot() {
     get view() {
       return view;
     },
+    overFx,
+    stampSvg,
+    letterSvg,
+    underline,
     bustFx,
     hotFx,
     lastTurnFx,

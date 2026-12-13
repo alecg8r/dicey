@@ -115,7 +115,33 @@ export async function create3D(table, imp) {
     }
     return new THREE.CanvasTexture(c);
   }
-  const shadowMat = new THREE.MeshBasicMaterial({ map: shadowTexture(), transparent: true, depthWrite: false });
+  function shadowTex(kind) {
+    if (kind === 'hatch') return shadowTexture();
+    const c = document.createElement('canvas');
+    c.width = c.height = 128;
+    const x = c.getContext('2d');
+    if (kind === 'ink') {
+      x.fillStyle = 'rgba(8,14,10,0.62)';
+      x.beginPath();
+      x.arc(64, 64, 50, 0, Math.PI * 2);
+      x.fill();
+    } else {
+      const g = x.createRadialGradient(64, 64, 4, 64, 64, 62);
+      g.addColorStop(0, 'rgba(6,12,8,0.85)');
+      g.addColorStop(0.5, 'rgba(6,12,8,0.5)');
+      g.addColorStop(1, 'rgba(10,16,12,0)');
+      x.fillStyle = g;
+      x.fillRect(0, 0, 128, 128);
+    }
+    return new THREE.CanvasTexture(c);
+  }
+  const SHADOWS = {};
+  for (const k of ['hatch', 'soft', 'ink', 'long']) SHADOWS[k] = shadowTex(k);
+  const SH_OFF = { hatch: [0.14, 0.16, 1], soft: [0.06, 0.1, 1.05], ink: [0.2, 0.24, 0.92], long: [0.42, 0.36, 1.2] };
+  let shadowMode = 'hatch', selMode = 'outline';
+  const shadowMat = new THREE.MeshBasicMaterial({ map: SHADOWS.hatch, transparent: true, depthWrite: false });
+  const ringGeo = new THREE.RingGeometry(0.62, 0.78, 40);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffd400, transparent: true, opacity: 0.95, depthWrite: false });
   const shadowGeo = new THREE.PlaneGeometry(1.7, 1.7);
 
   function makeDie() {
@@ -127,9 +153,12 @@ export async function create3D(table, imp) {
     pivot.add(mesh);
     const shadow = new THREE.Mesh(shadowGeo, shadowMat);
     shadow.rotation.x = -Math.PI / 2;
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.rotation.x = -Math.PI / 2;
+    ring.visible = false;
     pivot.visible = shadow.visible = false;
-    scene.add(pivot, shadow);
-    return { pivot, mesh, hull, hullMat, shadow, face: '$', tween: null, sel: false, lift: 0 };
+    scene.add(pivot, shadow, ring);
+    return { pivot, mesh, hull, hullMat, shadow, ring, face: '$', tween: null, sel: false, lift: 0 };
   }
   const pool = Array.from({ length: 6 }, makeDie);
   let roll = []; // dice of the current throw, by roll index (null once kept)
@@ -139,13 +168,15 @@ export async function create3D(table, imp) {
   const free = () => pool.filter((d) => !roll.includes(d) && !tray.includes(d));
   const hide = (d) => {
     d.pivot.visible = d.shadow.visible = false;
+    d.ring.visible = false;
     d.tween = null;
     setSel(d, false);
   };
   function setSel(d, on) {
     d.sel = on;
-    d.hullMat.color.set(on ? COLORS[d.face] : PEN);
-    d.hull.scale.setScalar(on ? 1.09 : 1);
+    const col = selMode === 'gold' ? 0xffd400 : selMode === 'glow' ? 0x9be3a5 : COLORS[d.face];
+    d.hullMat.color.set(on && selMode !== 'ring' ? col : PEN);
+    d.hull.scale.setScalar(on ? (selMode === 'gold' ? 1.15 : selMode === 'glow' ? 1.13 : selMode === 'ring' ? 1 : 1.09) : 1);
   }
 
   // ---- physics ----
@@ -376,8 +407,15 @@ export async function create3D(table, imp) {
       }
       if (d.pivot.visible) {
         const h = Math.max(0, d.pivot.position.y - 0.5);
-        d.shadow.position.set(d.pivot.position.x + 0.14 + h * 0.12, 0.01, d.pivot.position.z + 0.16 + h * 0.12);
-        d.shadow.scale.setScalar(d.pivot.scale.x * (1 + h * 0.08));
+        const [ox, oz, ss] = SH_OFF[shadowMode];
+        const lh = h + d.lift;
+        d.shadow.position.set(d.pivot.position.x + ox + lh * 0.12, 0.01, d.pivot.position.z + oz + lh * 0.12);
+        d.shadow.scale.setScalar(d.pivot.scale.x * ss * (1 + lh * 0.12));
+        d.ring.visible = d.sel && selMode === 'ring';
+        if (d.ring.visible) {
+          d.ring.position.set(d.pivot.position.x, 0.02, d.pivot.position.z);
+          d.ring.scale.setScalar(d.pivot.scale.x * (1 + 0.06 * Math.sin(now / 140)));
+        }
       }
     }
     if (hand) holdTick(now, dt);
@@ -394,7 +432,7 @@ export async function create3D(table, imp) {
     const b = moving ? Math.floor(now / 190) % 3 : 0;
     // Selected dice float up a touch; let go and they settle back.
     for (const d of pool) {
-      const target = d.sel ? 0.22 : 0;
+      const target = d.sel ? (selMode === 'glow' ? 0.42 : selMode === 'ring' ? 0.12 : 0.22) : 0;
       d.lift += (target - d.lift) * 0.25;
       if (d.pivot.visible) {
         const j = shiver && roll.includes(d) ? Math.sin(sv * 0.11 + pool.indexOf(d) * 2) * shiver : 0;
@@ -489,6 +527,15 @@ export async function create3D(table, imp) {
       if (o.kept) keptMode = o.kept;
       if (o.bust) bustMode = o.bust;
       if (o.feel) feelK = o.feel;
+      if (o.shadow && SHADOWS[o.shadow]) {
+        shadowMode = o.shadow;
+        shadowMat.map = SHADOWS[o.shadow];
+        shadowMat.needsUpdate = true;
+      }
+      if (o.sel) {
+        selMode = o.sel;
+        pool.forEach((d) => d.sel && setSel(d, true));
+      }
       if (relayout && tray.length) layoutTray();
     },
     // Pick up n dice (the ones left on the table first, then fresh ones) and hold them.

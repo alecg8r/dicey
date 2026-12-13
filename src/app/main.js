@@ -411,7 +411,8 @@ function applyLooks() {
   $('dice').querySelector('.tbg')?.remove();
   $('dice').insertAdjacentHTML('afterbegin', tableArt(looks.table));
   document.documentElement.style.setProperty('--slam', String({ calm: 1.6, lively: 2.3, big: 3.2 }[looks.feel]));
-  view?.setLooks({ kept: looks.kept, bust: looks.bust, feel: FEEL_K[looks.feel] });
+  view?.setLooks({ kept: looks.kept, bust: looks.bust, feel: FEEL_K[looks.feel], shadow: looks.shadow, sel: looks.sel });
+  $('over').dataset.over = looks.over || 'stamp';
   for (const b of document.querySelectorAll('[data-look]')) b.setAttribute('aria-pressed', String(looks[b.dataset.look] === b.dataset.val));
 }
 
@@ -501,6 +502,18 @@ async function hotFx(seat) {
   unstamp(el);
   if (looks.hot === 'rain' && view.rainTray) await view.rainTray();
   view.recallTray();
+}
+
+// Win or lose screen extras: "rain" drops the letter dice down the screen.
+function overFx(won) {
+  const over = $('over');
+  over.querySelector('.rain')?.remove();
+  if ((looks.over || 'stamp') !== 'rain') return;
+  const r = document.createElement('div');
+  r.className = 'rain';
+  const L = ['$', 'D', 'I', 'C', 'E', 'Y'];
+  r.innerHTML = Array.from({ length: 16 }, (_, i) => `<i style="left:${(i * 6.2 + Math.random() * 4).toFixed(1)}%;--d:${(Math.random() * 0.9).toFixed(2)}s;--t:${(1.3 + Math.random() * 0.8).toFixed(2)}s;--r:${Math.round(Math.random() * 300 - 150)}deg;${won ? '' : 'filter:grayscale(1);opacity:.6'}">${letterSvg(L[i % 6])}</i>`).join('');
+  over.prepend(r);
 }
 
 // Last turn: a quick stamp so the moment is felt, then the "Beat" line stays.
@@ -782,6 +795,7 @@ async function gameOver() {
   over.hidden = false;
   void over.offsetWidth;
   over.classList.add('show');
+  overFx(won);
   await wait(140);
   sfx.stamp();
   buzz(won ? [20, 50, 20] : 40);
@@ -975,7 +989,7 @@ async function boot() {
   await intro.finish();
   refillMoment();
   // The animation board (a separate page) drives the moments through this.
-  window.__LAB?.({ get view() { return view; }, bustFx, hotFx, lastTurnFx, bankFx, show, wait, sfx,
+  window.__LAB?.({ get view() { return view; }, overFx, stampSvg, letterSvg, underline, bustFx, hotFx, lastTurnFx, bankFx, show, wait, sfx,
     setLooks(o) { Object.assign(looks, o); applyLooks(); }, get looks() { return looks; } });
 }
 
