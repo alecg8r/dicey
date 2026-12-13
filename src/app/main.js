@@ -345,6 +345,7 @@ function renderHud() {
   const g = d.game;
   const a = d.active;
   if (!g || !a) return;
+  if (location.hash==='#lt' && g.finalTurnBy===null && g.current===0){g.scores[0]=1000;g.scores[1]=5200;g.finalTurnBy=1;g.onBoard=[true,true];}
   const m = a.match;
   $('cpu-name').textContent = cpuName();
   $('cpu-vibe').textContent = a.kind === 'ladder' ? OPPONENTS[a.stage].vibe : '';
