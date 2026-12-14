@@ -409,13 +409,13 @@ describe('DICEY Spell', () => {
   });
 
   test('payout ladder and hit chances', () => {
-    expect(LADDER).toEqual([1, 1.25, 1.8, 3.2, 9.6]);
+    expect(LADDER).toEqual([0.95, 1.2, 1.7, 3.1, 9.3]);
     expect(payout(100, 0)).toBe(0);
-    expect(payout(100, 1)).toBe(100);
-    expect(payout(25, 2)).toBe(31);
-    expect(payout(100, 5)).toBe(960);
-    expect(payout(100, 0, 1)).toBe(150);
-    expect(payout(100, 5, 2)).toBe(2160);
+    expect(payout(100, 1)).toBe(95);
+    expect(payout(25, 2)).toBe(30);
+    expect(payout(100, 5)).toBe(930);
+    expect(payout(100, 0, 1)).toBe(930);
+    expect(payout(100, 2, 1)).toBe(1116);
     expect(hitChance(4)).toBeCloseTo(1 / 3);
   });
 
@@ -435,8 +435,7 @@ describe('DICEY Spell', () => {
       const c = d.climb;
       const win = c ? d.spellCash() : r.win;
       if (c) expect(win).toBe(payout(bet, c.kept.length, c.hot ?? 0));
-      else if (r.bust) expect(win).toBe(0);
-      else expect(win).toBe(payout(bet, 5, r.hots));
+      else expect(r.bust && win === 0).toBe(true);
       total = d.profile.bankroll;
       expect(d.climb).toBeNull();
     }
@@ -459,26 +458,26 @@ describe('DICEY Spell', () => {
     expect(again.profile.stats.hands).toBe(1);
   });
 
-  test('hot dice: all of DICEY on a first roll frees the dice and grows the stake', () => {
-    const { spellsAll } = require('../src/engine/spell');
-    expect(spellsAll(['D', 'I', 'C', 'E', 'Y'])).toBe(true);
-    expect(spellsAll(['$', 'I', '$', 'E', 'Y'])).toBe(true);
-    expect(spellsAll(['D', 'D', 'C', 'E', 'Y'])).toBe(false);
-    const r = rollSpell({ bet: 100, kept: [] }, fixed('YCDE$'));
-    expect(r.hot).toBe(true);
-    expect(r.kept).toEqual([]);
-    expect(r.hots).toBe(1);
-    expect(rollSpell({ bet: 100, kept: ['D'] }, fixed('ICDEY')).hot).toBe(false); // only on a lap's first roll
+  test('hot dice: a clean first-roll DICEY, or spelling it letter by letter', () => {
+    const { isClean } = require('../src/engine/spell');
+    expect(isClean(['Y', 'C', 'D', 'E', 'I'])).toBe(true);
+    expect(isClean(['$', 'I', 'C', 'E', 'Y'])).toBe(false);
+    const r = rollSpell({ bet: 100, kept: [] }, fixed('YCDEI'));
+    expect([r.done, r.clean, r.hots, r.kept]).toEqual([true, true, 1, []]);
+    // $ on a first roll is only a D, not hot dice
+    expect(rollSpell({ bet: 100, kept: [] }, fixed('$ICEY'))).toMatchObject({ done: false, rung: 1, kept: ['$'] });
+    // the last letter by the wild finishes the word: hot dice, all dice free
+    expect(rollSpell({ bet: 100, kept: ['D', 'I', 'C', 'E'] }, fixed('$'))).toMatchObject({ done: true, clean: false, kept: [], hots: 1 });
     const store = memoryStorage();
     const d = new Dicey(store, fixed('DICEY'));
     const start = d.profile.bankroll;
     d.spellLock(100);
-    expect(d.spellRoll().hot).toBe(true);
+    expect(d.spellRoll().clean).toBe(true);
     expect(d.climb).toEqual({ bet: 100, kept: [], hot: 1 });
     expect(new Dicey(store, seededRng(1)).climb).toEqual({ bet: 100, kept: [], hot: 1 });
-    expect(d.spellRoll().hots).toBe(2);
-    expect(d.spellCash()).toBe(225);
-    expect(d.profile.bankroll).toBe(start + 125);
+    expect(d.spellRoll().hots).toBe(2); // chains
+    expect(d.spellCash()).toBe(Math.floor(100 * 9.3 * 9.3 + 1e-9));
+    expect(d.profile.bankroll).toBe(start - 100 + Math.floor(100 * 9.3 * 9.3 + 1e-9));
     expect(d.profile.stats.hot).toBe(2);
   });
 

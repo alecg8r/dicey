@@ -4,36 +4,39 @@
 // dice left. Miss and you bust (the bet is lost). Cash out any time after a hit.
 // Fewer dice each rung, so every step is riskier: the last letter is 1 in 3.
 //
-// HOT DICE: a lap's first roll that shows all of D I C E Y at once ($ wild for
-// any) is hot dice, about 1 in 5. The stake grows 1.5x, every die frees up and the
-// climb starts again from D on the bigger stake. Cash it, or roll on and still bust.
-// Hot dice can chain (1.5x, 2.25x, ...).
+// HOT DICE: spell the whole word and the climb doesn't end. Your stake becomes
+// the full DICEY payout (x9.3), every die frees up and a new series starts from D
+// at those bigger multipliers. Cash it, or roll on and still bust. It chains.
+// Two ways in: spell D-I-C-E-Y one letter at a time ($ wild), or roll a CLEAN
+// D I C E Y (all five real letters, no $) on a series' first roll, about 1 in 65.
 //
 // LADDER[k-1] is what cashing out after k letters pays, x stake, bet included.
-// Tuned (Dec 14) so cashing at any letter returns about the same: D 96.8%,
-// I 97.0%, C 97.9%, E 97.0%, Y 97.0%; best play 97.9% (sim/spell-sim.ts).
+// Tuned (Dec 14): best play 97.3%; cashing at D/I/C/E/Y returns
+// 95.4/96.5/96.2/97.3/97.3% (sim/spell-sim.ts). Rolling on after hot dice is
+// worth 97.3% of the new stake, so it's a fair gamble, never free money.
 
 import { rollDice, type Face, type Rng } from './dice';
 
 export const WORD: Face[] = ['D', 'I', 'C', 'E', 'Y'];
-export const LADDER = [1, 1.25, 1.8, 3.2, 9.6];
-export const HOT = 1.5;
+export const LADDER = [0.95, 1.2, 1.7, 3.1, 9.3];
+/** Each hot dice multiplies the stake by the full DICEY payout. */
+export const HOT = LADDER[4];
 
 /** A climb in progress: the bet is already off the bankroll. */
 export interface SpellHand {
   bet: number;
   kept: Face[]; // the die that locked each letter so far ($ when the wild filled it)
-  hot?: number; // hot dice so far this climb: the stake is bet x 1.5^hot
+  hot?: number; // hot dice so far this climb: the stake is bet x 9.3^hot
 }
 
 export interface SpellRoll {
   faces: Face[]; // the dice just rolled (5 - letters already locked)
   hit: number; // index in faces of the die that locked, or -1 on a bust
-  kept: Face[]; // locked dice after this roll
-  rung: number; // letters locked after this roll
+  kept: Face[]; // locked dice after this roll ([] after hot dice: all free again)
+  rung: number; // letters spelled after this roll (5 on hot dice)
   bust: boolean;
-  done: boolean; // spelled the whole word
-  hot: boolean; // this roll was hot dice: all dice free, stake x1.5
+  done: boolean; // spelled the whole word: hot dice, a new series on a bigger stake
+  clean: boolean; // ...in one roll: a clean D I C E Y with no $
   hots: number; // hot dice so far this climb
 }
 
@@ -44,22 +47,21 @@ export const stakeMult = (hots = 0) => HOT ** hots;
 export const payout = (bet: number, rung: number, hots = 0) =>
   rung >= 1 || hots > 0 ? Math.floor(bet * stakeMult(hots) * (rung >= 1 ? LADDER[rung - 1] : 1) + 1e-9) : 0;
 
-/** True when the dice show every letter of DICEY, $ filling any gap. */
-export function spellsAll(faces: Face[]): boolean {
-  const missing = WORD.filter((l) => !faces.includes(l)).length;
-  return faces.filter((f) => f === '$').length >= missing;
-}
+/** A clean DICEY: all five real letters, no $. */
+export const isClean = (faces: Face[]) => faces.length === 5 && WORD.every((l) => faces.includes(l));
 
 export function rollSpell(h: SpellHand, rng: Rng): SpellRoll {
-  const need = WORD[h.kept.length];
-  const faces = rollDice(WORD.length - h.kept.length, rng);
+  const k = h.kept.length;
+  const need = WORD[k];
+  const faces = rollDice(WORD.length - k, rng);
   const hots = h.hot ?? 0;
-  if (!h.kept.length && spellsAll(faces))
-    return { faces, hit: -1, kept: [], rung: 0, bust: false, done: false, hot: true, hots: hots + 1 };
+  if (!k && isClean(faces)) return { faces, hit: -1, kept: [], rung: 5, bust: false, done: true, clean: true, hots: hots + 1 };
   let hit = faces.indexOf(need); // a real letter first, the wild only if needed
   if (hit < 0) hit = faces.indexOf('$');
-  const kept = hit < 0 ? h.kept : [...h.kept, faces[hit]];
-  return { faces, hit, kept, rung: kept.length, bust: hit < 0, done: kept.length === WORD.length, hot: false, hots };
+  if (hit < 0) return { faces, hit, kept: h.kept, rung: k, bust: true, done: false, clean: false, hots };
+  const kept = [...h.kept, faces[hit]];
+  if (kept.length === WORD.length) return { faces, hit, kept: [], rung: 5, bust: false, done: true, clean: false, hots: hots + 1 };
+  return { faces, hit, kept, rung: kept.length, bust: false, done: false, clean: false, hots };
 }
 
 /** Chance the next roll hits, with `rung` letters locked. */

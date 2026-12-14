@@ -253,35 +253,35 @@ export class Dicey {
     return this.climb!;
   }
 
-  /** Roll. With no bet locked, this locks `bet` first. A bust loses the bet;
-   *  spelling the whole word pays the top rung. */
+  /** Roll. With no bet locked, this locks `bet` first. A bust loses the stake.
+   *  Spelling the word is hot dice: the climb goes on, on a bigger stake. */
   spellRoll(bet?: number): SpellRoll & { win: number } {
     if (!this.profile.spell) this.spellLock(bet ?? NaN);
     const p = this.profile;
-    let st = { ...p.stats };
+    const st = { ...p.stats };
     const add = (k: string, n = 1) => (st[k] = (st[k] ?? 0) + n);
     const h = p.spell!;
     const r = rollSpell(h, this.rng);
-    if (r.hot) add('hot');
-    if (!r.bust && !r.done) {
+    if (!r.bust) {
+      if (r.done) {
+        add('hot');
+        add('dicey');
+        if (r.clean) add('clean');
+        st.bestHot = Math.max(st.bestHot ?? 0, r.hots);
+      }
       const next: SpellHand = { bet: h.bet, kept: r.kept };
       if (r.hots) next.hot = r.hots;
       this.commit({ ...p, spell: next, stats: st });
       return { ...r, win: 0 };
     }
-    let win = 0;
-    if (r.bust) {
-      add('busts');
-      add('bust_' + r.rung);
-      st.streak = 0;
-    } else {
-      win = payout(h.bet, r.rung, r.hots);
-      st = this.payStats(st, h.bet, win, r.rung);
-    }
-    const after: Profile = { ...p, bankroll: p.bankroll + win, spell: null, stats: st };
+    add('busts');
+    add('bust_' + r.rung);
+    if (r.hots) add('bust_hot');
+    st.streak = 0;
+    const after: Profile = { ...p, spell: null, stats: st };
     logWorth(after);
     this.commit(this.refill(after));
-    return { ...r, win };
+    return { ...r, win: 0 };
   }
 
   /** Take the money for the letters locked so far. */
@@ -301,7 +301,6 @@ export class Dicey {
     add('paid');
     add('won', win);
     add('cash_' + rung);
-    if (rung === 5) add('dicey');
     st.bestWin = Math.max(st.bestWin ?? 0, win);
     if (win > bet) {
       add('streak');

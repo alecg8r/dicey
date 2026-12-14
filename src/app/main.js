@@ -157,12 +157,12 @@ async function onRoll(power) {
   }
   await view.throw(r.faces, 'player', false, power);
   if (r.bust) return bust(r);
-  if (r.hot) return hotDice(r);
+  if (r.clean) return hotDice(r);
   // Hit: the die with the letter lifts out and locks in green.
   sfx.pop(r.rung + 1);
   buzz(14);
   await view.keep([r.hit]);
-  if (r.done) return spelled(r);
+  if (r.done) return hotDice(r);
   busy = false;
   renderGame();
 }
@@ -179,49 +179,33 @@ async function bust(r) {
   await finish();
 }
 
-// Hot dice: the first roll spelled the whole word. All five line up in green,
-// the stake grows 1.5x and every die frees up for a new climb from D.
+// Hot dice: the whole word is spelled (one letter at a time, or a clean D I C E Y
+// in one roll). The stake becomes the full DICEY payout and every die frees up:
+// cash it, or roll on into a new series at bigger multipliers.
 async function hotDice(r) {
-  const order = [];
-  for (const l of WORD) {
-    let i = r.faces.findIndex((f, j) => f === l && !order.includes(j));
-    if (i < 0) i = r.faces.findIndex((f, j) => f === '$' && !order.includes(j));
-    order.push(i);
+  if (r.clean) {
+    const order = WORD.map((l) => r.faces.indexOf(l));
+    sfx.pop(6);
+    buzz([14, 30, 14]);
+    await view.keep(order);
   }
-  sfx.pop(6);
-  buzz([14, 30, 14]);
-  await view.keep(order);
   for (let i = 0; i < 5; i++) setTimeout(() => view.hop(i, 320), i * 70);
   await wait(240);
-  mark = stamp($('dice'), 'HOT DICE', '#2BD46A', -5 + Math.random() * 4);
-  sfx.stamp?.(1.15);
-  view.kick(0.25);
-  buzz([24, 40, 30]);
-  const lad = $('ladder');
-  lad.classList.remove('heat');
-  void lad.offsetWidth;
-  lad.classList.add('heat');
-  busy = false;
-  renderGame();
-}
-
-// The whole word: top rung pays.
-async function spelled(r) {
-  ended = { rung: 5, cashed: true, hots: r.hots };
-  renderLadder();
-  for (let i = 0; i < 5; i++) setTimeout(() => view.hop(i, 320), i * 70);
-  await wait(260);
-  mark = stamp($('dice'), 'DICEY', '#FFFFFF', -4 + Math.random() * 4);
+  mark = stamp($('dice'), r.clean ? 'CLEAN DICEY' : 'HOT DICE', '#2BD46A', -5 + Math.random() * 4);
   sfx.stamp?.(1.3);
   view.kick(0.3);
   buzz([30, 40, 60]);
   rain();
+  const lad = $('ladder');
+  lad.classList.remove('heat');
+  void lad.offsetWidth;
+  lad.classList.add('heat');
   await wait(380);
   sfx.win();
-  await countResult(r.win, 1400);
-  status(`<b>DICEY</b> pays ${xs(LADDER[4] * stakeMult(r.hots))}`);
-  await bumpBank(d.profile.bankroll - r.win, d.profile.bankroll);
-  await finish();
+  busy = false;
+  renderGame();
+  const c = d.climb;
+  status(`<b class="hotx">HOT DICE</b> · stake ${xs(stakeMult(c.hot))} · cash out or roll on`);
 }
 
 // Lock the bet in: it leaves the bankroll and the button turns into Hold to roll.
@@ -262,7 +246,7 @@ async function cashOut() {
   buzz(18);
   sfx.win();
   await countResult(win, 650);
-  status(rung ? `Cashed at <b>${WORD[rung - 1]}</b> · ${xs(LADDER[rung - 1] * stakeMult(hots))}` : `Cashed <b>hot dice</b> · ${xs(stakeMult(hots))}`);
+  status(rung ? `Cashed at <b>${WORD[rung - 1]}</b> · ${xs(LADDER[rung - 1] * stakeMult(hots))}` : `Cashed <b>DICEY</b> · ${xs(stakeMult(hots))}`);
   await bumpBank(d.profile.bankroll - win, d.profile.bankroll);
   await finish();
 }

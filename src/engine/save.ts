@@ -73,7 +73,7 @@ function migrate(raw: unknown): Profile | null {
   if (okClimb) {
     out.spell = { bet: Math.floor(h.bet), kept: [...h.kept] };
     const hot = Math.floor(num(h.hot, 0));
-    if (hot >= 1) out.spell.hot = Math.min(hot, 40);
+    if (hot >= 1) out.spell.hot = Math.min(hot, 20);
   }
   else {
     if (h && num(h.bet, 0) >= 1) out.bankroll += Math.floor(h.bet); // unreadable climb: give the bet back

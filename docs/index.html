@@ -663,7 +663,7 @@ function migrate(raw) {
     out.spell = { bet: Math.floor(h.bet), kept: [...h.kept] };
     const hot = Math.floor(num(h.hot, 0));
     if (hot >= 1)
-      out.spell.hot = Math.min(hot, 40);
+      out.spell.hot = Math.min(hot, 20);
   } else {
     if (h && num(h.bet, 0) >= 1)
       out.bankroll += Math.floor(h.bet);
@@ -703,25 +703,27 @@ function browserStorage() {
 }
 // src/engine/spell.ts
 var WORD = ["D", "I", "C", "E", "Y"];
-var LADDER = [1, 1.25, 1.8, 3.2, 9.6];
-var HOT = 1.5;
+var LADDER = [0.95, 1.2, 1.7, 3.1, 9.3];
+var HOT = LADDER[4];
 var stakeMult = (hots = 0) => HOT ** hots;
 var payout = (bet, rung, hots = 0) => rung >= 1 || hots > 0 ? Math.floor(bet * stakeMult(hots) * (rung >= 1 ? LADDER[rung - 1] : 1) + 0.000000001) : 0;
-function spellsAll(faces) {
-  const missing = WORD.filter((l) => !faces.includes(l)).length;
-  return faces.filter((f) => f === "$").length >= missing;
-}
+var isClean = (faces) => faces.length === 5 && WORD.every((l) => faces.includes(l));
 function rollSpell(h, rng) {
-  const need = WORD[h.kept.length];
-  const faces = rollDice(WORD.length - h.kept.length, rng);
+  const k = h.kept.length;
+  const need = WORD[k];
+  const faces = rollDice(WORD.length - k, rng);
   const hots = h.hot ?? 0;
-  if (!h.kept.length && spellsAll(faces))
-    return { faces, hit: -1, kept: [], rung: 0, bust: false, done: false, hot: true, hots: hots + 1 };
+  if (!k && isClean(faces))
+    return { faces, hit: -1, kept: [], rung: 5, bust: false, done: true, clean: true, hots: hots + 1 };
   let hit = faces.indexOf(need);
   if (hit < 0)
     hit = faces.indexOf("$");
-  const kept = hit < 0 ? h.kept : [...h.kept, faces[hit]];
-  return { faces, hit, kept, rung: kept.length, bust: hit < 0, done: kept.length === WORD.length, hot: false, hots };
+  if (hit < 0)
+    return { faces, hit, kept: h.kept, rung: k, bust: true, done: false, clean: false, hots };
+  const kept = [...h.kept, faces[hit]];
+  if (kept.length === WORD.length)
+    return { faces, hit, kept: [], rung: 5, bust: false, done: true, clean: false, hots: hots + 1 };
+  return { faces, hit, kept, rung: kept.length, bust: false, done: false, clean: false, hots };
 }
 var hitChance = (rung) => 1 - (4 / 6) ** (WORD.length - rung);
 var BETS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 1e4, 25000, 50000, 1e5, 250000, 500000, 1e6];
@@ -948,32 +950,33 @@ class Dicey {
     if (!this.profile.spell)
       this.spellLock(bet ?? NaN);
     const p = this.profile;
-    let st = { ...p.stats };
+    const st = { ...p.stats };
     const add = (k, n = 1) => st[k] = (st[k] ?? 0) + n;
     const h = p.spell;
     const r = rollSpell(h, this.rng);
-    if (r.hot)
-      add("hot");
-    if (!r.bust && !r.done) {
+    if (!r.bust) {
+      if (r.done) {
+        add("hot");
+        add("dicey");
+        if (r.clean)
+          add("clean");
+        st.bestHot = Math.max(st.bestHot ?? 0, r.hots);
+      }
       const next = { bet: h.bet, kept: r.kept };
       if (r.hots)
         next.hot = r.hots;
       this.commit({ ...p, spell: next, stats: st });
       return { ...r, win: 0 };
     }
-    let win = 0;
-    if (r.bust) {
-      add("busts");
-      add("bust_" + r.rung);
-      st.streak = 0;
-    } else {
-      win = payout(h.bet, r.rung, r.hots);
-      st = this.payStats(st, h.bet, win, r.rung);
-    }
-    const after = { ...p, bankroll: p.bankroll + win, spell: null, stats: st };
+    add("busts");
+    add("bust_" + r.rung);
+    if (r.hots)
+      add("bust_hot");
+    st.streak = 0;
+    const after = { ...p, spell: null, stats: st };
     logWorth(after);
     this.commit(this.refill(after));
-    return { ...r, win };
+    return { ...r, win: 0 };
   }
   spellCash() {
     const h = this.climb;
@@ -991,8 +994,6 @@ class Dicey {
     add("paid");
     add("won", win);
     add("cash_" + rung);
-    if (rung === 5)
-      add("dicey");
     st.bestWin = Math.max(st.bestWin ?? 0, win);
     if (win > bet) {
       add("streak");
@@ -2582,13 +2583,13 @@ async function onRoll(power) {
   await view.throw(r.faces, "player", false, power);
   if (r.bust)
     return bust(r);
-  if (r.hot)
+  if (r.clean)
     return hotDice(r);
   sfx.pop(r.rung + 1);
   buzz(14);
   await view.keep([r.hit]);
   if (r.done)
-    return spelled(r);
+    return hotDice(r);
   busy = false;
   renderGame();
 }
@@ -2604,47 +2605,30 @@ async function bust(r) {
   await finish();
 }
 async function hotDice(r) {
-  const order = [];
-  for (const l of WORD) {
-    let i = r.faces.findIndex((f, j) => f === l && !order.includes(j));
-    if (i < 0)
-      i = r.faces.findIndex((f, j) => f === "$" && !order.includes(j));
-    order.push(i);
+  if (r.clean) {
+    const order = WORD.map((l) => r.faces.indexOf(l));
+    sfx.pop(6);
+    buzz([14, 30, 14]);
+    await view.keep(order);
   }
-  sfx.pop(6);
-  buzz([14, 30, 14]);
-  await view.keep(order);
   for (let i = 0;i < 5; i++)
     setTimeout(() => view.hop(i, 320), i * 70);
   await wait2(240);
-  mark = stamp($("dice"), "HOT DICE", "#2BD46A", -5 + Math.random() * 4);
-  sfx.stamp?.(1.15);
-  view.kick(0.25);
-  buzz([24, 40, 30]);
-  const lad = $("ladder");
-  lad.classList.remove("heat");
-  lad.offsetWidth;
-  lad.classList.add("heat");
-  busy = false;
-  renderGame();
-}
-async function spelled(r) {
-  ended = { rung: 5, cashed: true, hots: r.hots };
-  renderLadder();
-  for (let i = 0;i < 5; i++)
-    setTimeout(() => view.hop(i, 320), i * 70);
-  await wait2(260);
-  mark = stamp($("dice"), "DICEY", "#FFFFFF", -4 + Math.random() * 4);
+  mark = stamp($("dice"), r.clean ? "CLEAN DICEY" : "HOT DICE", "#2BD46A", -5 + Math.random() * 4);
   sfx.stamp?.(1.3);
   view.kick(0.3);
   buzz([30, 40, 60]);
   rain();
+  const lad = $("ladder");
+  lad.classList.remove("heat");
+  lad.offsetWidth;
+  lad.classList.add("heat");
   await wait2(380);
   sfx.win();
-  await countResult(r.win, 1400);
-  status(`<b>DICEY</b> pays ${xs(LADDER[4] * stakeMult(r.hots))}`);
-  await bumpBank(d.profile.bankroll - r.win, d.profile.bankroll);
-  await finish();
+  busy = false;
+  renderGame();
+  const c = d.climb;
+  status(`<b class="hotx">HOT DICE</b> · stake ${xs(stakeMult(c.hot))} · cash out or roll on`);
 }
 async function lockBet() {
   if (d.climb || busy)
@@ -2684,7 +2668,7 @@ async function cashOut() {
   buzz(18);
   sfx.win();
   await countResult(win, 650);
-  status(rung ? `Cashed at <b>${WORD[rung - 1]}</b> · ${xs(LADDER[rung - 1] * stakeMult(hots))}` : `Cashed <b>hot dice</b> · ${xs(stakeMult(hots))}`);
+  status(rung ? `Cashed at <b>${WORD[rung - 1]}</b> · ${xs(LADDER[rung - 1] * stakeMult(hots))}` : `Cashed <b>DICEY</b> · ${xs(stakeMult(hots))}`);
   await bumpBank(d.profile.bankroll - win, d.profile.bankroll);
   await finish();
 }
