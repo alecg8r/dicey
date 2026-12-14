@@ -5,13 +5,14 @@
 // Fewer dice each rung, so every step is riskier: the last letter is 1 in 3.
 //
 // LADDER[k-1] is what cashing out after k letters pays, x bet, bet included.
-// Exact best-play return is 97.5% (sim/spell-sim.ts); always going for the full
-// word returns 91%. Every cash-or-push call is close, so neither is a mistake.
+// Tuned (Dec 14) so cashing at any letter returns about the same, rising a little
+// with depth: D 95.5%, I 97.6%, C/E/Y 98.1% (sim/spell-sim.ts). Pushing on is
+// never a bad bet, so going for Y is a real option, not a trap.
 
 import { rollDice, type Face, type Rng } from './dice';
 
 export const WORD: Face[] = ['D', 'I', 'C', 'E', 'Y'];
-export const LADDER = [1.1, 1.4, 1.9, 3.4, 10];
+export const LADDER = [1.1, 1.4, 2, 3.6, 10.8];
 
 /** A climb in progress: the bet is already off the bankroll. */
 export interface SpellHand {

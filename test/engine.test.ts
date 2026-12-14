@@ -409,11 +409,11 @@ describe('DICEY Spell', () => {
   });
 
   test('payout ladder and hit chances', () => {
-    expect(LADDER).toEqual([1.1, 1.4, 1.9, 3.4, 10]);
+    expect(LADDER).toEqual([1.1, 1.4, 2, 3.6, 10.8]);
     expect(payout(100, 0)).toBe(0);
     expect(payout(100, 1)).toBe(110);
     expect(payout(25, 1)).toBe(27);
-    expect(payout(100, 5)).toBe(1000);
+    expect(payout(100, 5)).toBe(1080);
     expect(hitChance(4)).toBeCloseTo(1 / 3);
   });
 

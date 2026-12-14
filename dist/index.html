@@ -687,7 +687,7 @@ function browserStorage() {
 }
 // src/engine/spell.ts
 var WORD = ["D", "I", "C", "E", "Y"];
-var LADDER = [1.1, 1.4, 1.9, 3.4, 10];
+var LADDER = [1.1, 1.4, 2, 3.6, 10.8];
 var payout = (bet, rung) => rung >= 1 ? Math.floor(bet * LADDER[rung - 1] + 0.000000001) : 0;
 function rollSpell(h, rng) {
   const need = WORD[h.kept.length];

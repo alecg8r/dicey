@@ -20,7 +20,7 @@ for (let k = 0; k < n; k++) p *= hitChance(k);
 console.log('always go for the word', (p * LADDER[n - 1] * 100).toFixed(2) + '%', ' full word 1 in', Math.round(1 / p));
 
 // Monte Carlo with the real engine, best play.
-const rng = seededRng(7);
+const rng = seededRng(Number(process.env.SEED ?? 7));
 let bet = 0, back = 0;
 for (let i = 0; i < 1_000_000; i++) {
   let h = { bet: 100, kept: [] as any[] };
@@ -33,3 +33,5 @@ for (let i = 0; i < 1_000_000; i++) {
   }
 }
 console.log('engine Monte Carlo (bet 100)', ((back / bet) * 100).toFixed(2) + '%');
+let reach = 1;
+console.log('cash-at-letter return', WORD.map((l, k) => { reach *= hitChance(k); return `${l} ${(reach * LADDER[k] * 100).toFixed(1)}%`; }).join(' · '));
