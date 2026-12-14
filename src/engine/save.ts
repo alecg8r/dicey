@@ -65,12 +65,15 @@ function migrate(raw: unknown): Profile | null {
   const r = p.risk as any;
   if (r && num(r.pot, 0) >= 1 && num(r.stake, 0) >= 1) out.risk = { stake: Math.floor(r.stake), pot: Math.floor(r.pot), wins: Math.floor(num(r.wins, 0)) };
   else delete out.risk;
-  const h = p.poker as any;
-  const okHand = h && num(h.bet, 0) >= 1 && Array.isArray(h.roll) && h.roll.length === 6 && h.roll.every((f: unknown) => typeof f === 'string' && '$DICEY'.includes(f as string) && (f as string).length === 1) && Array.isArray(h.held) && h.held.length === 6;
-  if (okHand) out.poker = { bet: Math.floor(h.bet), roll: h.roll, held: h.held.map(Boolean) };
+  const old = p.poker as any; // DICEY Poker is gone: a hand left in it gives its bet back
+  if (old && num(old.bet, 0) >= 1) out.bankroll += Math.floor(old.bet);
+  delete out.poker;
+  const h = p.spell as any;
+  const okClimb = h && num(h.bet, 0) >= 1 && Array.isArray(h.kept) && h.kept.length >= 1 && h.kept.length <= 4 && h.kept.every((f: unknown) => typeof f === 'string' && f.length === 1 && '$DICEY'.includes(f));
+  if (okClimb) out.spell = { bet: Math.floor(h.bet), kept: [...h.kept] };
   else {
-    if (h && num(h.bet, 0) >= 1) out.bankroll += Math.floor(h.bet); // unreadable hand: give the bet back
-    delete out.poker;
+    if (h && num(h.bet, 0) >= 1) out.bankroll += Math.floor(h.bet); // unreadable climb: give the bet back
+    delete out.spell;
   }
   if (p.pokerBet !== undefined) out.pokerBet = Math.floor(num(p.pokerBet, 100)) || 100;
   for (const mode of ['ladder', 'table'] as const) {

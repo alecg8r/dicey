@@ -170,13 +170,32 @@ export async function create3D(table, imp) {
     d.pivot.visible = d.shadow.visible = false;
     d.ring.visible = false;
     d.tween = null;
+    d.lock = false;
     setSel(d, false);
   };
+  // Locked dice (kept for good) wear a thick green rim so they read at a glance.
+  const GREEN = 0x2bd46a;
   function setSel(d, on) {
     d.sel = on;
-    const col = selMode === 'white' ? 0xffffff : selMode === 'gold' ? 0xffd400 : selMode === 'glow' ? 0x9be3a5 : COLORS[d.face];
+    if (!on && d.lock) {
+      d.hullMat.color.set(GREEN);
+      d.hull.scale.setScalar(1.17);
+      return;
+    }
+    const col = selMode === 'green' ? GREEN : selMode === 'white' ? 0xffffff : selMode === 'gold' ? 0xffd400 : selMode === 'glow' ? 0x9be3a5 : COLORS[d.face];
     d.hullMat.color.set(on && selMode !== 'ring' ? col : PEN);
-    d.hull.scale.setScalar(on ? (selMode === 'gold' || selMode === 'white' ? 1.15 : selMode === 'glow' ? 1.13 : selMode === 'ring' ? 1 : 1.09) : 1);
+    d.hull.scale.setScalar(on ? (selMode === 'gold' || selMode === 'white' || selMode === 'green' ? 1.15 : selMode === 'glow' ? 1.13 : selMode === 'ring' ? 1 : 1.09) : 1);
+  }
+  // A die lying square on the table with its letter up and reading the right way.
+  const FACE_YAW = { $: Math.PI, D: Math.PI * 1.5, I: Math.PI, C: Math.PI * 0.5, E: Math.PI, Y: Math.PI };
+  const UP = new THREE.Vector3(0, 1, 0);
+  function upright(face) {
+    const want = new THREE.Vector3(...AXES[FACE_ORDER.indexOf(face)]);
+    return new THREE.Quaternion().setFromAxisAngle(UP, FACE_YAW[face] ?? 0).multiply(new THREE.Quaternion().setFromUnitVectors(want, UP));
+  }
+  function setLock(d, on) {
+    d.lock = on;
+    setSel(d, false);
   }
 
   // ---- physics ----
@@ -400,6 +419,7 @@ export async function create3D(table, imp) {
         d.pivot.position.lerpVectors(tw.from, tw.to, e);
         d.pivot.position.y += Math.sin(Math.min(1, e) * Math.PI) * (tw.arc ?? 0.8);
         d.pivot.scale.setScalar(tw.s0 + (tw.s1 - tw.s0) * Math.min(1, e));
+        if (tw.q1) d.pivot.quaternion.slerpQuaternions(tw.q0, tw.q1, Math.min(1, e));
         if (k >= 1) {
           d.tween = null;
           tw.end?.();
@@ -505,7 +525,7 @@ export async function create3D(table, imp) {
         return { p: new THREE.Vector3((xs[i] - x / 2) * k, 0.5 * TRAY_SCALE * k, TRAY_Z + r * 0.09), s: TRAY_SCALE * k };
       });
     }
-    return tray.map((d, i) => ({ p: new THREE.Vector3((i - (n > 6 ? n : 6) / 2 + 0.5) * 0.98, 0.5 * TRAY_SCALE, TRAY_Z), s: TRAY_SCALE }));
+    return tray.map((d, i) => ({ p: new THREE.Vector3((i - (n > 5 ? n : 5) / 2 + 0.5) * 1.02, 0.5 * TRAY_SCALE, TRAY_Z), s: TRAY_SCALE }));
   }
   // Slide every kept die to its slot; the new ones arc over from the table.
   function layoutTray(fresh = [], now = performance.now()) {
@@ -690,12 +710,18 @@ export async function create3D(table, imp) {
         const d = roll[i];
         if (!d) continue;
         roll[i] = null;
-        setSel(d, false);
+        setLock(d, true);
         d.group = groupId;
         tray.push(d);
         fresh.push(d);
       }
       layoutTray(fresh);
+      // Locked dice turn square to the table with their letter up and readable.
+      for (const d of fresh) {
+        if (!d.tween) continue;
+        d.tween.q0 = d.pivot.quaternion.clone();
+        d.tween.q1 = upright(d.face).multiply(d.mesh.quaternion.clone().invert());
+      }
       return new Promise((r) => setTimeout(r, 460 + fresh.length * 45));
     },
     placeTray(faces) {
@@ -705,9 +731,10 @@ export async function create3D(table, imp) {
         if (!d) return;
         d.face = face;
         d.pivot.quaternion.identity();
-        d.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(...AXES[FACE_ORDER.indexOf(face)]), new THREE.Vector3(0, 1, 0));
+        d.mesh.quaternion.copy(upright(face));
         d.group = groupId + 1;
         d.pivot.visible = d.shadow.visible = true;
+        setLock(d, true);
         tray.push(d);
       });
       groupId++;

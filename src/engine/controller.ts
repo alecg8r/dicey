@@ -21,7 +21,7 @@ import {
   type Profile,
 } from './career';
 import { load, save, type Storage } from './save';
-import { deal, draw, fitBet, type PokerResult } from './poker';
+import { rollSpell, payout, fitBet, type SpellRoll } from './spell';
 
 export type CpuAction = { t: 'roll' } | { t: 'keep'; indices: number[] } | { t: 'bank' } | { t: 'none' };
 
@@ -215,69 +215,92 @@ export class Dicey {
     this.profile = { ...this.profile, stats: st };
   }
 
-  // ---- DICEY Poker ----
+  // ---- DICEY Spell ----
   /** The old modes are gone: give back anything still riding in them (once). */
   retireOldModes(): void {
     const p = this.profile;
-    if (!p.ladder && !p.table && !p.risk) return;
+    if (!p.ladder && !p.table && !p.risk && !p.poker) return;
     let back = 0;
     if (p.ladder?.kind === 'ladder') back += p.ladder.buyIn;
     if (p.table?.kind === 'table') back += p.table.bet;
     back += p.risk?.pot ?? 0;
-    this.commit({ ...p, bankroll: p.bankroll + back, ladder: null, table: null, risk: null });
+    back += p.poker?.bet ?? 0;
+    this.commit({ ...p, bankroll: p.bankroll + back, ladder: null, table: null, risk: null, poker: null });
   }
 
-  get hand() {
-    return this.profile.poker ?? null;
+  /** The climb in progress, or null. */
+  get climb() {
+    return this.profile.spell ?? null;
   }
 
   /** Bet size to show: the last one picked, cut down to what the bankroll covers. */
-  get pokerBet(): number {
+  get betSize(): number {
     return fitBet(this.profile.pokerBet ?? 100, this.profile.bankroll);
   }
-  setPokerBet(bet: number): void {
-    if (this.hand) return;
+  setBetSize(bet: number): void {
+    if (this.climb) return;
     this.commit({ ...this.profile, pokerBet: bet });
   }
 
-  /** Put the bet down and roll 6. */
-  pokerDeal(bet: number) {
-    if (this.hand) throw new Error('hand in progress');
-    bet = Math.floor(bet);
-    if (bet < 1 || bet > this.profile.bankroll) throw new Error('bad bet');
-    const h = deal(bet, this.rng);
-    const st = { ...this.profile.stats, hands: (this.profile.stats.hands ?? 0) + 1, wagered: (this.profile.stats.wagered ?? 0) + bet };
-    this.commit({ ...this.profile, bankroll: this.profile.bankroll - bet, poker: h, pokerBet: bet, stats: st });
-    return h;
-  }
-
-  /** Remember which dice are held, so leaving mid-hand keeps them. */
-  pokerHold(held: boolean[]): void {
-    if (!this.hand) return;
-    this.commit({ ...this.profile, poker: { ...this.hand, held: [...held] } }, false);
-  }
-
-  /** Roll every die not held, and pay the hand. */
-  pokerDraw(held: boolean[]): PokerResult {
-    const h = this.hand;
-    if (!h) throw new Error('no hand');
-    const r = draw(h, held, this.rng);
-    const st = { ...this.profile.stats };
+  /** Roll. With no climb going, this puts `bet` down first. A bust loses the bet;
+   *  spelling the whole word pays the top rung. */
+  spellRoll(bet?: number): SpellRoll & { win: number } {
+    let p = this.profile;
+    let st = { ...p.stats };
     const add = (k: string, n = 1) => (st[k] = (st[k] ?? 0) + n);
-    if (r.hand) add('h_' + r.hand.id);
-    if (r.win > 0) {
-      add('paid');
-      add('won', r.win);
-      st.bestWin = Math.max(st.bestWin ?? 0, r.win);
+    let h = p.spell ?? null;
+    if (!h) {
+      bet = Math.floor(bet ?? NaN);
+      if (!(bet >= 1) || bet > p.bankroll) throw new Error('bad bet');
+      h = { bet, kept: [] };
+      add('hands');
+      add('wagered', bet);
+      p = { ...p, bankroll: p.bankroll - bet, pokerBet: bet };
     }
-    if (r.win > h.bet) {
-      add('streak');
-      st.bestStreak = Math.max(st.bestStreak ?? 0, st.streak);
-    } else if (r.win < h.bet) st.streak = 0;
-    const after: Profile = { ...this.profile, bankroll: this.profile.bankroll + r.win, poker: null, stats: st };
+    const r = rollSpell(h, this.rng);
+    if (!r.bust && !r.done) {
+      this.commit({ ...p, spell: { bet: h.bet, kept: r.kept }, stats: st });
+      return { ...r, win: 0 };
+    }
+    let win = 0;
+    if (r.bust) {
+      add('busts');
+      add('bust_' + r.rung);
+      st.streak = 0;
+    } else {
+      win = payout(h.bet, r.rung);
+      st = this.payStats(st, h.bet, win, r.rung);
+    }
+    const after: Profile = { ...p, bankroll: p.bankroll + win, spell: null, stats: st };
     logWorth(after);
     this.commit(this.refill(after));
-    return r;
+    return { ...r, win };
+  }
+
+  /** Take the money for the letters locked so far. */
+  spellCash(): number {
+    const h = this.climb;
+    if (!h || !h.kept.length) throw new Error('nothing to cash');
+    const win = payout(h.bet, h.kept.length);
+    const st = this.payStats({ ...this.profile.stats }, h.bet, win, h.kept.length);
+    const after: Profile = { ...this.profile, bankroll: this.profile.bankroll + win, spell: null, stats: st };
+    logWorth(after);
+    this.commit(this.refill(after));
+    return win;
+  }
+
+  private payStats(st: Record<string, number>, bet: number, win: number, rung: number) {
+    const add = (k: string, n = 1) => (st[k] = (st[k] ?? 0) + n);
+    add('paid');
+    add('won', win);
+    add('cash_' + rung);
+    if (rung === 5) add('dicey');
+    st.bestWin = Math.max(st.bestWin ?? 0, win);
+    if (win > bet) {
+      add('streak');
+      st.bestStreak = Math.max(st.bestStreak ?? 0, st.streak);
+    } else st.streak = 0;
+    return st;
   }
 
   private setGame(g: GameState): void {

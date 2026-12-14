@@ -1,8 +1,9 @@
-// DICEY Poker (Dec 13): one screen, one loop. Bet, hold to roll 6 dice, tap the
-// ones to keep, hold to roll the rest once, and the paytable pays. All rules and
-// money live in the engine; this file only shows state and forwards taps.
+// DICEY Spell (Dec 14): one screen, one press-your-luck loop. Bet, hold to roll
+// 5 dice; each roll needs the next letter of DICEY ($ is wild). A hit locks that
+// die in green and climbs the ladder; roll the dice left or cash out. A miss busts.
+// All rules and money live in the engine; this file only shows state and forwards taps.
 
-import { Dicey, PAYTABLE, BETS, handOf, START_BANKROLL } from '../engine/index.ts';
+import { Dicey, BETS, WORD, LADDER, payout, hitChance, START_BANKROLL } from '../engine/index.ts';
 import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
 import { letterSvg } from './letters.js';
@@ -21,17 +22,16 @@ const shortMoney = (n) => {
   return (n < 0 ? '−$' : '$') + v;
 };
 const imp = (u) => import(u);
-const NONE = [false, false, false, false, false, false];
+const pct = (k) => Math.round(hitChance(k) * 100) + '%';
 
 const d = new Dicey(storage);
-d.retireOldModes(); // Ladder, My Table and Risk are gone: anything riding there comes back
+d.retireOldModes(); // Ladder, My Table, Risk and Poker are gone: anything riding there comes back
 let view = null;
 let busy = false; // dice are moving or money is counting
 let holding = false; // finger on the roll button
-let held = [...NONE]; // dice kept from the first roll (by position)
-let bet = d.pokerBet;
-let mark = null; // stamped hand name on the table
-let lastHit = null; // paytable row lit by the last hand
+let bet = d.betSize;
+let mark = null; // stamped word on the table
+let ended = null; // how the last climb ended: { rung, cashed }
 
 const ICON_BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.2 2.8 L5.1 10.2 L12.8 17.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -48,38 +48,37 @@ function renderHome() {
   show('home');
 }
 
-// ---------- paytable ----------
-function buildPaytable() {
-  $('pay').innerHTML = PAYTABLE.map((r) => {
-    const md = r.id === 'jackpot' || r.id === 'dicey' ? `<span class="md">${[...r.show].map((c) => `<i>${letterSvg(c)}</i>`).join('')}</span>` : '';
-    const name = r.id === 'jackpot' ? '<b>JACKPOT</b>' : r.id === 'dicey' ? '' : r.name;
-    return `<li data-id="${r.id}"><span class="pn">${name}${md}</span><span class="px num">${r.pays}x</span><b class="pv num"></b></li>`;
-  }).join('');
+// ---------- the ladder: D I C E Y, what each rung pays ----------
+function buildLadder() {
+  $('ladder').innerHTML = WORD.map((l, i) => `<li><i>${letterSvg(l)}</i><span class="lx num">${LADDER[i]}x</span><b class="lv num"></b></li>`).join('');
 }
-function renderPaytable(now = null, hit = null) {
-  const b = d.hand?.bet ?? bet;
-  for (const li of $('pay').children) {
-    const r = PAYTABLE.find((x) => x.id === li.dataset.id);
-    li.querySelector('.pv').textContent = money(r.pays * b);
-    li.classList.toggle('now', !hit && r.id === now);
-    li.classList.toggle('hit', r.id === hit);
-  }
-  $('pay').classList.toggle('dim', !!hit);
+function renderLadder() {
+  const c = d.climb;
+  const b = c?.bet ?? bet;
+  const got = c ? c.kept.length : ended?.rung ?? 0;
+  [...$('ladder').children].forEach((li, i) => {
+    li.querySelector('.lv').textContent = shortMoney(payout(b, i + 1));
+    li.classList.toggle('got', i < got && !ended?.bust);
+    li.classList.toggle('next', !!c && i === got);
+    li.classList.toggle('cash', !!ended?.cashed && i === ended.rung - 1);
+  });
+  $('ladder').classList.toggle('dim', !!ended?.cashed);
+  $('ladder').classList.toggle('out', !!ended?.bust);
 }
 
 // ---------- the game screen ----------
-const heldCount = () => held.filter(Boolean).length;
-const heldIdx = () => held.flatMap((h, i) => (h ? [i] : []));
-
 function renderControls() {
-  const h = d.hand;
+  const c = d.climb;
   setBank();
-  $('bet').textContent = money(h?.bet ?? bet);
+  $('bet').textContent = money(c?.bet ?? bet);
   const i = BETS.indexOf(bet);
-  $('bet-dn').disabled = !!h || busy || i <= 0;
-  $('bet-up').disabled = !!h || busy || i < 0 || i >= BETS.length - 1 || BETS[i + 1] > d.profile.bankroll;
-  const label = h && heldCount() === 6 ? 'Stand' : 'Hold to roll';
-  $('btn-roll').querySelector('span').textContent = label;
+  $('bet-dn').disabled = busy || i <= 0;
+  $('bet-up').disabled = busy || i < 0 || i >= BETS.length - 1 || BETS[i + 1] > d.profile.bankroll;
+  const climbing = !!c && c.kept.length > 0;
+  document.querySelector('.betrow').hidden = climbing;
+  $('btn-cash').hidden = !climbing;
+  if (climbing) $('cash-amt').textContent = money(payout(c.bet, c.kept.length));
+  $('btn-cash').disabled = busy;
   $('btn-roll').disabled = busy && !holding;
 }
 
@@ -88,42 +87,27 @@ function status(html) {
 }
 
 function renderGame() {
-  bet = d.hand ? d.hand.bet : d.pokerBet;
+  bet = d.climb ? d.climb.bet : d.betSize;
   renderControls();
-  if (d.hand) {
-    renderPaytable(handOf(d.hand.roll)?.id);
-    status('Tap dice to keep them, then roll the rest');
-  } else if (!lastHit) {
-    renderPaytable();
-    status('Pick a bet and hold to roll');
-  }
+  renderLadder();
+  const c = d.climb;
+  if (c) {
+    const k = c.kept.length;
+    status(`Roll ${5 - k} for <b>${WORD[k]}</b> · ${pct(k)} to hit`);
+  } else if (!ended) status('Pick a bet and hold to roll');
 }
 
 function enterGame() {
   show('game');
-  if (d.hand && view) {
-    // Back to a hand in progress: the dice drop back in, with the kept ones lifted.
-    held = [...d.hand.held];
-    clearMark();
+  clearMark();
+  if (view) {
     view.dim?.(false);
     view.clearAll();
-    view.throw(d.hand.roll, 'player', true).then(startPicking);
+    // Back to a climb in progress: the locked dice are waiting in their row.
+    if (d.climb) view.placeTray(d.climb.kept);
   }
+  ended = null;
   renderGame();
-}
-
-let pickDie = null;
-function startPicking() {
-  view.setSelected(heldIdx());
-  view.setSelectable(true, pickDie = (i) => {
-    if (busy || !d.hand) return;
-    held[i] = !held[i];
-    sfx.tick(heldCount() + 3);
-    buzz(8);
-    view.setSelected(heldIdx());
-    d.pokerHold(held);
-    renderControls();
-  });
 }
 
 function clearMark() {
@@ -134,84 +118,94 @@ function clearMark() {
 }
 
 // ---------- the roll ----------
-// Pressing roll: on a deal all six are picked up; on the draw the kept dice
-// slide to the far edge and the rest are picked up. They rattle while held.
+// Pressing roll picks up every die that isn't locked; they rattle while held.
+// A new climb clears the table first.
 function prepHold() {
   view.setSelectable(false, null);
-  if (!d.hand) {
-    clearMark();
-    lastHit = null;
-    renderPaytable();
+  clearMark();
+  if (!d.climb) {
+    ended = null;
+    renderLadder();
     view.dim?.(false);
-    view.recallTray();
-    view.grab(6, 'player');
-    return Promise.resolve();
+    view.clearAll();
   }
-  const moving = view.keep(heldIdx());
-  view.grab(6 - heldCount(), 'player');
-  return moving;
+  view.grab(5 - (d.climb?.kept.length ?? 0), 'player');
+  return Promise.resolve();
 }
 
 async function onRoll(power) {
   busy = true;
+  const fresh = !d.climb;
   renderControls();
-  if (!d.hand) {
-    let h;
-    try {
-      h = d.pokerDeal(bet);
-    } catch {
-      busy = false;
-      view.clearAll();
-      return renderGame();
-    }
-    held = [...NONE];
-    setBank();
-    renderGame();
-    await view.throw(h.roll, 'player', false, power);
+  let r;
+  try {
+    r = d.spellRoll(fresh ? bet : undefined);
+  } catch {
     busy = false;
-    startPicking();
-    renderGame();
-    return;
+    view.clearAll();
+    return renderGame();
   }
-  const r = d.pokerDraw(held);
-  if (r.fresh.length) await view.throw(r.fresh, 'player', false, power);
-  else await view.keep(heldIdx());
-  await reveal(r);
+  if (fresh) setBank();
+  await view.throw(r.faces, 'player', false, power);
+  if (r.bust) return bust(r);
+  // Hit: the die with the letter lifts out and locks in green.
+  sfx.pop(r.rung + 1);
+  buzz(14);
+  await view.keep([r.hit]);
+  if (r.done) return spelled(r);
+  busy = false;
+  renderGame();
 }
 
-// The hand lands: name it, pay it, light its row.
-async function reveal(r) {
-  held = [...NONE];
-  const stake = r.win && r.hand ? r.win / r.hand.pays : 0;
-  if (!r.hand) {
-    view.dim?.(true);
-    renderPaytable();
-    status('No hand');
-    sfx.lose?.();
-  } else {
-    lastHit = r.hand.id;
-    renderPaytable(null, r.hand.id);
-    const big = r.hand.pays >= 30;
-    await wait(180);
-    mark = stamp($('dice'), r.hand.id === 'jackpot' ? 'JACKPOT' : r.hand.name, '#FFFFFF', -5 + Math.random() * 6);
-    sfx.stamp?.(big ? 1.3 : 0.8);
-    view.kick(big ? 0.3 : 0.12);
-    buzz(big ? [30, 40, 60] : 18);
-    if (big) rain();
-    await wait(380);
-    if (r.hand.pays === 1) {
-      $('result').textContent = 'Bet back';
-      $('result').className = 'on';
-      sfx.pop(2);
-      status(`<b>${r.hand.name}</b> · your ${money(stake)} back`);
-    } else {
-      sfx.win();
-      await countResult(r.win, big ? 1400 : 700);
-      status(`<b>${r.hand.name}</b> pays ${r.hand.pays}x`);
-    }
-    await bumpBank(d.profile.bankroll - r.win, d.profile.bankroll);
-  }
-  bet = d.pokerBet;
+async function bust(r) {
+  ended = { rung: r.rung, bust: true };
+  view.bust();
+  await wait(220);
+  mark = stamp($('dice'), 'BUST', '#FFFFFF', -6 + Math.random() * 5);
+  sfx.lose?.();
+  buzz([20, 30, 40]);
+  renderLadder();
+  status(`No <b>${WORD[r.rung]}</b> · bust`);
+  await finish();
+}
+
+// The whole word: top rung pays.
+async function spelled(r) {
+  ended = { rung: 5, cashed: true };
+  renderLadder();
+  for (let i = 0; i < 5; i++) setTimeout(() => view.hop(i, 320), i * 70);
+  await wait(260);
+  mark = stamp($('dice'), 'DICEY', '#FFFFFF', -4 + Math.random() * 4);
+  sfx.stamp?.(1.3);
+  view.kick(0.3);
+  buzz([30, 40, 60]);
+  rain();
+  await wait(380);
+  sfx.win();
+  await countResult(r.win, 1400);
+  status(`<b>DICEY</b> pays ${LADDER[4]}x`);
+  await bumpBank(d.profile.bankroll - r.win, d.profile.bankroll);
+  await finish();
+}
+
+async function cashOut() {
+  if (busy || !d.climb?.kept.length) return;
+  busy = true;
+  const rung = d.climb.kept.length;
+  const win = d.spellCash();
+  ended = { rung, cashed: true };
+  renderControls();
+  renderLadder();
+  buzz(18);
+  sfx.win();
+  await countResult(win, 650);
+  status(`Cashed at <b>${WORD[rung - 1]}</b> · ${LADDER[rung - 1]}x`);
+  await bumpBank(d.profile.bankroll - win, d.profile.bankroll);
+  await finish();
+}
+
+async function finish() {
+  bet = d.betSize;
   busy = false;
   renderControls();
   await refillMoment();
@@ -256,7 +250,7 @@ async function bumpBank(from, to) {
   setTimeout(() => el.classList.remove('bump'), 400);
 }
 
-// Six of a kind or the jackpot: dice rain down the whole screen.
+// The whole word: dice rain down the whole screen.
 function rain() {
   const r = document.createElement('div');
   r.className = 'rain';
@@ -300,7 +294,7 @@ async function refillMoment() {
     await bumpBank(0, amt);
   }
   el.remove();
-  bet = d.pokerBet;
+  bet = d.betSize;
   busy = false;
 }
 
@@ -325,12 +319,12 @@ function renderStats() {
   setBank();
   drawChart([START_BANKROLL, ...(p.history ?? [])].slice(-200));
   const rows = [
-    [n('hands'), 'hands'],
-    [n('hands') ? `${Math.round((n('paid') / n('hands')) * 100)}%` : '—', 'hands paid'],
+    [n('hands'), 'climbs'],
+    [n('hands') ? `${Math.round((n('paid') / n('hands')) * 100)}%` : '—', 'cashed'],
     [shortMoney(n('bestWin')), 'best win'],
-    [n('h_dicey'), '$DICEY'],
-    [n('h_six') + n('h_jackpot'), 'six of a kind'],
-    [n('h_jackpot'), 'jackpots'],
+    [n('dicey'), 'DICEY spelled'],
+    [n('busts'), 'busts'],
+    [n('bestStreak'), 'best streak'],
   ];
   $('stat-grid').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span class="t">${l}</span></div>`).join('');
   show('stats');
@@ -338,7 +332,7 @@ function renderStats() {
 
 // ---------- input ----------
 // Hold to roll: the dice are picked up and rattle harder the longer you hold;
-// let go to throw. A quick tap still rolls, just softly. With all six kept it's Stand.
+// let go to throw. A quick tap still rolls, just softly.
 function wireHoldToRoll() {
   const rb = $('btn-roll');
   let hold = null;
@@ -354,17 +348,13 @@ function wireHoldToRoll() {
   };
   const canStart = () => {
     if (busy || hold) return false;
-    if (!d.hand && (bet < 1 || bet > d.profile.bankroll)) return false;
+    if (!d.climb && (bet < 1 || bet > d.profile.bankroll)) return false;
     return true;
   };
   rb.addEventListener('pointerdown', (ev) => {
     if (!canStart()) return;
     ev.preventDefault();
     unlock();
-    if (d.hand && heldCount() === 6) {
-      buzz(14);
-      return onRoll(0.5); // Stand
-    }
     rb.setPointerCapture?.(ev.pointerId);
     buzz(10);
     busy = holding = true;
@@ -392,25 +382,23 @@ function wireHoldToRoll() {
   // Keyboard (Enter/Space): roll at medium strength.
   rb.addEventListener('click', async (ev) => {
     if (ev.detail !== 0 || !canStart()) return;
-    if (!(d.hand && heldCount() === 6)) {
-      busy = true;
-      await prepHold();
-    }
+    busy = true;
+    await prepHold();
     onRoll(0.6);
   });
 }
 
 function stepBet(dir) {
-  if (d.hand || busy) return;
+  if (d.climb || busy) return;
   const i = BETS.indexOf(bet);
   const next = BETS[Math.max(0, Math.min(BETS.length - 1, i + dir))];
   if (next > d.profile.bankroll) return;
   bet = next;
-  d.setPokerBet(bet);
+  d.setBetSize(bet);
   sfx.chips();
   buzz(6);
   renderControls();
-  renderPaytable(null, lastHit);
+  renderLadder();
 }
 
 // ---------- boot ----------
@@ -418,7 +406,7 @@ async function boot() {
   for (const i of document.querySelectorAll('.tdice i')) i.innerHTML = letterSvg(i.textContent.trim());
   const intro = startIntro($('loading'), [...document.querySelectorAll('#logo-dice i')]);
   for (const b of document.querySelectorAll('.back')) b.innerHTML = ICON_BACK;
-  buildPaytable();
+  buildLadder();
   const table = $('dice');
   table.insertAdjacentHTML('afterbegin', tableArt(loadLooks().table));
   show('game');
@@ -431,7 +419,7 @@ async function boot() {
     view = create2D(table);
   }
   const looks = loadLooks();
-  view.setLooks({ kept: looks.kept, bust: looks.bust, feel: FEEL_K[looks.feel], shadow: looks.shadow, sel: looks.sel });
+  view.setLooks({ kept: 'row', bust: looks.bust, feel: FEEL_K[looks.feel], shadow: looks.shadow, sel: 'green' });
   document.addEventListener('pointerdown', unlock, { passive: true });
   view.setFx({
     rattle(p, from) {
@@ -446,6 +434,7 @@ async function boot() {
   wireHoldToRoll();
   $('bet-dn').onclick = () => stepBet(-1);
   $('bet-up').onclick = () => stepBet(1);
+  $('btn-cash').onclick = cashOut;
   $('home-play').onclick = enterGame;
   $('go-stats').onclick = renderStats;
   $('stats-back').onclick = renderHome;
@@ -459,7 +448,7 @@ async function boot() {
   await intro.finish();
   refillMoment();
   // Test hook: only a page that set window.__LAB first (the test runner) gets this.
-  window.__LAB?.({ d, pick: (i) => pickDie?.(i), get busy() { return busy; } });
+  window.__LAB?.({ d, get view() { return view; }, get busy() { return busy; } });
 }
 
 boot();

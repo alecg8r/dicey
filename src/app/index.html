@@ -8,8 +8,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
-/* DICEY Poker, black and white (Dec 13). Fredoka for all text; dice letters are Retro Slab (letters.js). */
-:root{--bg:#0B0B0B;--fg:#F4F4F4;--soft:#8C8C8C;--line:#2E2E2E;--card:#FFFFFF;--ink:#141414}
+/* DICEY Spell, black and white with a green "locked" accent (Dec 14). Fredoka for all text; dice letters are Retro Slab (letters.js). */
+:root{--go:#2BD46A;--bg:#0B0B0B;--fg:#F4F4F4;--soft:#8C8C8C;--line:#2E2E2E;--card:#FFFFFF;--ink:#141414}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:'Fredoka',system-ui,sans-serif;font-weight:600;font-size:18px;overscroll-behavior:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -56,18 +56,19 @@ h1,h2,p{margin:0}
 
 /* game */
 #game{gap:6px;padding-top:max(6px,env(safe-area-inset-top))}
-#pay{list-style:none;margin:0;padding:0 2px;display:grid;gap:1px}
-#pay li{display:flex;align-items:center;gap:8px;padding:2px 10px;border-radius:9px;font-size:17px;line-height:1.38;color:#CFCFCF;transition:background .2s,color .2s,opacity .2s}
-#pay li .pn{flex:1;display:flex;align-items:center;gap:8px;white-space:nowrap}
-#pay li .px{font-size:13px;color:var(--soft);min-width:30px;text-align:right}
-#pay li .pv{min-width:84px;text-align:right;color:var(--fg)}
-#pay li .md{display:inline-flex;gap:2px}
-#pay li .md i{width:15px;height:15px;background:#fff;border-radius:3px;display:block;overflow:hidden}
-#pay li .md i .lt{width:100%;height:100%;display:block}
-#pay li.now{background:#262626;color:#fff}
-#pay li.hit{background:#fff;color:var(--ink)}
-#pay li.hit .pv,#pay li.hit .px{color:var(--ink)}
-#pay.dim li:not(.hit){opacity:.4}
+#ladder{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#ladder li{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;border-radius:14px;border:2px solid transparent;transition:background .2s,border-color .2s,opacity .2s}
+#ladder li i{font-style:normal;width:44px;height:44px;display:grid;place-items:center;overflow:hidden;background:#fff;border:3px solid #fff;border-radius:12px 9px 13px 8px/9px 13px 8px 12px;box-shadow:0 4px 0 #3A3A3A;transition:border-color .2s,box-shadow .2s}
+#ladder li i .lt{width:100%;height:100%;display:block}
+#ladder li .lx{font-size:13px;color:var(--soft);line-height:1}
+#ladder li .lv{font-size:15px;line-height:1.1;white-space:nowrap}
+#ladder li.got i{border-color:var(--go);box-shadow:0 0 0 3px var(--go),0 4px 0 #3A3A3A}
+#ladder li.got .lv{color:var(--go)}
+#ladder li.next{border-color:#3A3A3A}
+#ladder li.cash{background:var(--go);color:var(--ink)}
+#ladder li.cash .lx,#ladder li.cash .lv{color:var(--ink)}
+#ladder.dim li:not(.cash){opacity:.4}
+#ladder.out li{opacity:.35}
 #dice{flex:1;min-height:220px;position:relative;touch-action:manipulation}
 .v3,.v2{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
 .die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid #fff;border-radius:24% 20% 26% 18%;background:var(--card);padding:0;display:grid;place-items:center;box-shadow:0 4px 0 #3A3A3A;transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
@@ -84,6 +85,10 @@ h1,h2,p{margin:0}
 .betbox small{display:block;font-size:12px;letter-spacing:.3em;color:var(--soft)}
 .betbox b{display:block;font-size:30px;line-height:1.1}
 #btn-roll{align-self:center;width:min(100%,320px);margin-top:4px}
+#btn-cash{align-self:center;height:50px;min-width:220px;padding:0 26px;border-radius:16px;border:2.5px solid var(--go);color:var(--go);font-size:22px;font-weight:700}
+#btn-cash:active:not(:disabled){background:var(--go);color:var(--ink)}
+#btn-cash[hidden],.betrow[hidden]{display:none}
+.die2d.lock{border-color:var(--go);box-shadow:0 0 0 4px var(--go),0 4px 0 #3A3A3A}
 
 /* stamped words on the table */
 .stampfx{position:absolute;left:50%;top:44%;z-index:4;width:min(84%,340px);pointer-events:none;translate:-50% -50%;rotate:var(--r);animation:pop .42s cubic-bezier(.2,1.8,.4,1) both}
@@ -127,17 +132,18 @@ h1,h2,p{margin:0}
 
 <section class="screen" id="home" hidden>
   <div class="head"><b class="bank num" id="bank-h" aria-label="Bankroll">$0</b></div>
-  <div class="logo" aria-label="DICEY Poker"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--r:-7deg">D</i><i style="--r:5deg">I</i><i style="--r:-3deg">C</i><i style="--r:8deg">E</i><i style="--r:-5deg">Y</i></div><small>POKER</small></div>
+  <div class="logo" aria-label="DICEY"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--r:-7deg">D</i><i style="--r:5deg">I</i><i style="--r:-3deg">C</i><i style="--r:8deg">E</i><i style="--r:-5deg">Y</i></div><small>SPELL IT</small></div>
   <button class="ink xl" id="home-play"><span>Play</span></button>
   <div class="hlinks"><button class="hl" id="go-stats">Stats</button></div>
 </section>
 
 <section class="screen" id="game" hidden>
   <div class="head"><button class="back" id="btn-home" aria-label="Home"></button><b class="bank num" id="bank-g" aria-label="Bankroll">$0</b></div>
-  <ul id="pay" aria-label="Paytable"></ul>
+  <ol id="ladder" aria-label="Payout ladder"></ol>
   <div id="dice" aria-label="Dice table"><div id="result" class="num" aria-live="polite"></div></div>
   <p id="status" aria-live="polite"></p>
   <div class="betrow"><button class="step" id="bet-dn" aria-label="Lower bet">−</button><div class="betbox"><small>BET</small><b class="num" id="bet">$100</b></div><button class="step" id="bet-up" aria-label="Raise bet">+</button></div>
+  <button id="btn-cash" hidden>Cash out <span class="num" id="cash-amt"></span></button>
   <button class="ink" id="btn-roll"><span>Hold to roll</span></button>
 </section>
 

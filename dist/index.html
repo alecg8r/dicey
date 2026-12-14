@@ -8,8 +8,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap" rel="stylesheet">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <style>
-/* DICEY Poker, black and white (Dec 13). Fredoka for all text; dice letters are Retro Slab (letters.js). */
-:root{--bg:#0B0B0B;--fg:#F4F4F4;--soft:#8C8C8C;--line:#2E2E2E;--card:#FFFFFF;--ink:#141414}
+/* DICEY Spell, black and white with a green "locked" accent (Dec 14). Fredoka for all text; dice letters are Retro Slab (letters.js). */
+:root{--go:#2BD46A;--bg:#0B0B0B;--fg:#F4F4F4;--soft:#8C8C8C;--line:#2E2E2E;--card:#FFFFFF;--ink:#141414}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:'Fredoka',system-ui,sans-serif;font-weight:600;font-size:18px;overscroll-behavior:none}
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -56,18 +56,19 @@ h1,h2,p{margin:0}
 
 /* game */
 #game{gap:6px;padding-top:max(6px,env(safe-area-inset-top))}
-#pay{list-style:none;margin:0;padding:0 2px;display:grid;gap:1px}
-#pay li{display:flex;align-items:center;gap:8px;padding:2px 10px;border-radius:9px;font-size:17px;line-height:1.38;color:#CFCFCF;transition:background .2s,color .2s,opacity .2s}
-#pay li .pn{flex:1;display:flex;align-items:center;gap:8px;white-space:nowrap}
-#pay li .px{font-size:13px;color:var(--soft);min-width:30px;text-align:right}
-#pay li .pv{min-width:84px;text-align:right;color:var(--fg)}
-#pay li .md{display:inline-flex;gap:2px}
-#pay li .md i{width:15px;height:15px;background:#fff;border-radius:3px;display:block;overflow:hidden}
-#pay li .md i .lt{width:100%;height:100%;display:block}
-#pay li.now{background:#262626;color:#fff}
-#pay li.hit{background:#fff;color:var(--ink)}
-#pay li.hit .pv,#pay li.hit .px{color:var(--ink)}
-#pay.dim li:not(.hit){opacity:.4}
+#ladder{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+#ladder li{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0 7px;border-radius:14px;border:2px solid transparent;transition:background .2s,border-color .2s,opacity .2s}
+#ladder li i{font-style:normal;width:44px;height:44px;display:grid;place-items:center;overflow:hidden;background:#fff;border:3px solid #fff;border-radius:12px 9px 13px 8px/9px 13px 8px 12px;box-shadow:0 4px 0 #3A3A3A;transition:border-color .2s,box-shadow .2s}
+#ladder li i .lt{width:100%;height:100%;display:block}
+#ladder li .lx{font-size:13px;color:var(--soft);line-height:1}
+#ladder li .lv{font-size:15px;line-height:1.1;white-space:nowrap}
+#ladder li.got i{border-color:var(--go);box-shadow:0 0 0 3px var(--go),0 4px 0 #3A3A3A}
+#ladder li.got .lv{color:var(--go)}
+#ladder li.next{border-color:#3A3A3A}
+#ladder li.cash{background:var(--go);color:var(--ink)}
+#ladder li.cash .lx,#ladder li.cash .lv{color:var(--ink)}
+#ladder.dim li:not(.cash){opacity:.4}
+#ladder.out li{opacity:.35}
 #dice{flex:1;min-height:220px;position:relative;touch-action:manipulation}
 .v3,.v2{position:absolute;inset:0;width:100%;height:100%;display:block;z-index:1}
 .die2d{position:absolute;width:19%;aspect-ratio:1;border:2.5px solid #fff;border-radius:24% 20% 26% 18%;background:var(--card);padding:0;display:grid;place-items:center;box-shadow:0 4px 0 #3A3A3A;transition:left .65s cubic-bezier(.2,.8,.3,1),top .65s cubic-bezier(.2,.8,.3,1),transform .65s cubic-bezier(.2,.8,.3,1)}
@@ -84,6 +85,10 @@ h1,h2,p{margin:0}
 .betbox small{display:block;font-size:12px;letter-spacing:.3em;color:var(--soft)}
 .betbox b{display:block;font-size:30px;line-height:1.1}
 #btn-roll{align-self:center;width:min(100%,320px);margin-top:4px}
+#btn-cash{align-self:center;height:50px;min-width:220px;padding:0 26px;border-radius:16px;border:2.5px solid var(--go);color:var(--go);font-size:22px;font-weight:700}
+#btn-cash:active:not(:disabled){background:var(--go);color:var(--ink)}
+#btn-cash[hidden],.betrow[hidden]{display:none}
+.die2d.lock{border-color:var(--go);box-shadow:0 0 0 4px var(--go),0 4px 0 #3A3A3A}
 
 /* stamped words on the table */
 .stampfx{position:absolute;left:50%;top:44%;z-index:4;width:min(84%,340px);pointer-events:none;translate:-50% -50%;rotate:var(--r);animation:pop .42s cubic-bezier(.2,1.8,.4,1) both}
@@ -127,17 +132,18 @@ h1,h2,p{margin:0}
 
 <section class="screen" id="home" hidden>
   <div class="head"><b class="bank num" id="bank-h" aria-label="Bankroll">$0</b></div>
-  <div class="logo" aria-label="DICEY Poker"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--r:-7deg">D</i><i style="--r:5deg">I</i><i style="--r:-3deg">C</i><i style="--r:8deg">E</i><i style="--r:-5deg">Y</i></div><small>POKER</small></div>
+  <div class="logo" aria-label="DICEY"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--r:-7deg">D</i><i style="--r:5deg">I</i><i style="--r:-3deg">C</i><i style="--r:8deg">E</i><i style="--r:-5deg">Y</i></div><small>SPELL IT</small></div>
   <button class="ink xl" id="home-play"><span>Play</span></button>
   <div class="hlinks"><button class="hl" id="go-stats">Stats</button></div>
 </section>
 
 <section class="screen" id="game" hidden>
   <div class="head"><button class="back" id="btn-home" aria-label="Home"></button><b class="bank num" id="bank-g" aria-label="Bankroll">$0</b></div>
-  <ul id="pay" aria-label="Paytable"></ul>
+  <ol id="ladder" aria-label="Payout ladder"></ol>
   <div id="dice" aria-label="Dice table"><div id="result" class="num" aria-live="polite"></div></div>
   <p id="status" aria-live="polite"></p>
   <div class="betrow"><button class="step" id="bet-dn" aria-label="Lower bet">−</button><div class="betbox"><small>BET</small><b class="num" id="bet">$100</b></div><button class="step" id="bet-up" aria-label="Raise bet">+</button></div>
+  <button id="btn-cash" hidden>Cash out <span class="num" id="cash-amt"></span></button>
   <button class="ink" id="btn-roll"><span>Hold to roll</span></button>
 </section>
 
@@ -457,13 +463,13 @@ var LOSS_REFUND = 0.5;
 var REFILL = 1000;
 var TABLE_MULT = { 1: 1, 3: 1.25, 5: 1.5 };
 function worth(p) {
-  return p.bankroll + (p.ladder?.kind === "ladder" ? p.ladder.buyIn : 0) + (p.table?.kind === "table" ? p.table.bet : 0) + (p.risk?.pot ?? 0) + (p.poker?.bet ?? 0);
+  return p.bankroll + (p.ladder?.kind === "ladder" ? p.ladder.buyIn : 0) + (p.table?.kind === "table" ? p.table.bet : 0) + (p.risk?.pot ?? 0) + (p.poker?.bet ?? 0) + (p.spell?.bet ?? 0);
 }
 function logWorth(p) {
   p.history = [...p.history ?? [], worth(p)].slice(-300);
 }
 function refillIfBroke(p) {
-  if (p.ladder || p.table || p.risk || p.poker || p.bankroll >= 1)
+  if (p.ladder || p.table || p.risk || p.poker || p.spell || p.bankroll >= 1)
     return p;
   return { ...p, bankroll: REFILL, stats: { ...p.stats, refills: (p.stats.refills ?? 0) + 1 } };
 }
@@ -634,14 +640,18 @@ function migrate(raw) {
     out.risk = { stake: Math.floor(r.stake), pot: Math.floor(r.pot), wins: Math.floor(num(r.wins, 0)) };
   else
     delete out.risk;
-  const h = p.poker;
-  const okHand = h && num(h.bet, 0) >= 1 && Array.isArray(h.roll) && h.roll.length === 6 && h.roll.every((f) => typeof f === "string" && "$DICEY".includes(f) && f.length === 1) && Array.isArray(h.held) && h.held.length === 6;
-  if (okHand)
-    out.poker = { bet: Math.floor(h.bet), roll: h.roll, held: h.held.map(Boolean) };
+  const old = p.poker;
+  if (old && num(old.bet, 0) >= 1)
+    out.bankroll += Math.floor(old.bet);
+  delete out.poker;
+  const h = p.spell;
+  const okClimb = h && num(h.bet, 0) >= 1 && Array.isArray(h.kept) && h.kept.length >= 1 && h.kept.length <= 4 && h.kept.every((f) => typeof f === "string" && f.length === 1 && "$DICEY".includes(f));
+  if (okClimb)
+    out.spell = { bet: Math.floor(h.bet), kept: [...h.kept] };
   else {
     if (h && num(h.bet, 0) >= 1)
       out.bankroll += Math.floor(h.bet);
-    delete out.poker;
+    delete out.spell;
   }
   if (p.pokerBet !== undefined)
     out.pokerBet = Math.floor(num(p.pokerBet, 100)) || 100;
@@ -675,35 +685,20 @@ function browserStorage() {
     }
   };
 }
-// src/engine/poker.ts
-var PAYTABLE = [
-  { id: "jackpot", name: "Jackpot", pays: 125, show: "$$$$$$" },
-  { id: "six", name: "Six of a kind", pays: 30, show: "DDDDDD" },
-  { id: "five", name: "Five of a kind", pays: 5, show: "YYYYY" },
-  { id: "dicey", name: "$DICEY", pays: 4, show: "$DICEY" },
-  { id: "fourpair", name: "Four + pair", pays: 3, show: "CCCCEE" },
-  { id: "twotrips", name: "Two triples", pays: 2, show: "IIIEEE" },
-  { id: "four", name: "Four of a kind", pays: 1, show: "EEEE" },
-  { id: "threepairs", name: "Three pairs", pays: 1, show: "DDIICC" }
-];
-function handOf(dice) {
-  if (dice.length !== 6)
-    return null;
-  const c = FACES.map((f) => dice.filter((x) => x === f).length);
-  const shape = c.filter((n) => n > 0).sort((a, b) => b - a).join("");
-  const id = shape === "6" ? c[0] === 6 ? "jackpot" : "six" : shape === "51" ? "five" : shape === "111111" ? "dicey" : shape === "42" ? "fourpair" : shape === "33" ? "twotrips" : shape === "411" ? "four" : shape === "222" ? "threepairs" : null;
-  return id ? PAYTABLE.find((r) => r.id === id) : null;
+// src/engine/spell.ts
+var WORD = ["D", "I", "C", "E", "Y"];
+var LADDER = [1.1, 1.4, 1.9, 3.4, 10];
+var payout = (bet, rung) => rung >= 1 ? Math.floor(bet * LADDER[rung - 1] + 0.000000001) : 0;
+function rollSpell(h, rng) {
+  const need = WORD[h.kept.length];
+  const faces = rollDice(WORD.length - h.kept.length, rng);
+  let hit = faces.indexOf(need);
+  if (hit < 0)
+    hit = faces.indexOf("$");
+  const kept = hit < 0 ? h.kept : [...h.kept, faces[hit]];
+  return { faces, hit, kept, rung: kept.length, bust: hit < 0, done: kept.length === WORD.length };
 }
-function deal(bet, rng) {
-  return { bet, roll: rollDice(6, rng), held: [false, false, false, false, false, false] };
-}
-function draw(h, held, rng) {
-  const fresh = rollDice(held.filter((x) => !x).length, rng);
-  let k = 0;
-  const final = h.roll.map((f, i) => held[i] ? f : fresh[k++]);
-  const hand = handOf(final);
-  return { final, fresh, hand, win: hand ? h.bet * hand.pays : 0 };
-}
+var hitChance = (rung) => 1 - (4 / 6) ** (WORD.length - rung);
 var BETS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 1e4, 25000, 50000, 1e5, 250000, 500000, 1e6];
 function fitBet(bet, bankroll) {
   if (bankroll < BETS[0])
@@ -891,7 +886,7 @@ class Dicey {
   }
   retireOldModes() {
     const p = this.profile;
-    if (!p.ladder && !p.table && !p.risk)
+    if (!p.ladder && !p.table && !p.risk && !p.poker)
       return;
     let back = 0;
     if (p.ladder?.kind === "ladder")
@@ -899,58 +894,78 @@ class Dicey {
     if (p.table?.kind === "table")
       back += p.table.bet;
     back += p.risk?.pot ?? 0;
-    this.commit({ ...p, bankroll: p.bankroll + back, ladder: null, table: null, risk: null });
+    back += p.poker?.bet ?? 0;
+    this.commit({ ...p, bankroll: p.bankroll + back, ladder: null, table: null, risk: null, poker: null });
   }
-  get hand() {
-    return this.profile.poker ?? null;
+  get climb() {
+    return this.profile.spell ?? null;
   }
-  get pokerBet() {
+  get betSize() {
     return fitBet(this.profile.pokerBet ?? 100, this.profile.bankroll);
   }
-  setPokerBet(bet) {
-    if (this.hand)
+  setBetSize(bet) {
+    if (this.climb)
       return;
     this.commit({ ...this.profile, pokerBet: bet });
   }
-  pokerDeal(bet) {
-    if (this.hand)
-      throw new Error("hand in progress");
-    bet = Math.floor(bet);
-    if (bet < 1 || bet > this.profile.bankroll)
-      throw new Error("bad bet");
-    const h = deal(bet, this.rng);
-    const st = { ...this.profile.stats, hands: (this.profile.stats.hands ?? 0) + 1, wagered: (this.profile.stats.wagered ?? 0) + bet };
-    this.commit({ ...this.profile, bankroll: this.profile.bankroll - bet, poker: h, pokerBet: bet, stats: st });
-    return h;
-  }
-  pokerHold(held) {
-    if (!this.hand)
-      return;
-    this.commit({ ...this.profile, poker: { ...this.hand, held: [...held] } }, false);
-  }
-  pokerDraw(held) {
-    const h = this.hand;
-    if (!h)
-      throw new Error("no hand");
-    const r = draw(h, held, this.rng);
-    const st = { ...this.profile.stats };
+  spellRoll(bet) {
+    let p = this.profile;
+    let st = { ...p.stats };
     const add = (k, n = 1) => st[k] = (st[k] ?? 0) + n;
-    if (r.hand)
-      add("h_" + r.hand.id);
-    if (r.win > 0) {
-      add("paid");
-      add("won", r.win);
-      st.bestWin = Math.max(st.bestWin ?? 0, r.win);
+    let h = p.spell ?? null;
+    if (!h) {
+      bet = Math.floor(bet ?? NaN);
+      if (!(bet >= 1) || bet > p.bankroll)
+        throw new Error("bad bet");
+      h = { bet, kept: [] };
+      add("hands");
+      add("wagered", bet);
+      p = { ...p, bankroll: p.bankroll - bet, pokerBet: bet };
     }
-    if (r.win > h.bet) {
-      add("streak");
-      st.bestStreak = Math.max(st.bestStreak ?? 0, st.streak);
-    } else if (r.win < h.bet)
+    const r = rollSpell(h, this.rng);
+    if (!r.bust && !r.done) {
+      this.commit({ ...p, spell: { bet: h.bet, kept: r.kept }, stats: st });
+      return { ...r, win: 0 };
+    }
+    let win = 0;
+    if (r.bust) {
+      add("busts");
+      add("bust_" + r.rung);
       st.streak = 0;
-    const after = { ...this.profile, bankroll: this.profile.bankroll + r.win, poker: null, stats: st };
+    } else {
+      win = payout(h.bet, r.rung);
+      st = this.payStats(st, h.bet, win, r.rung);
+    }
+    const after = { ...p, bankroll: p.bankroll + win, spell: null, stats: st };
     logWorth(after);
     this.commit(this.refill(after));
-    return r;
+    return { ...r, win };
+  }
+  spellCash() {
+    const h = this.climb;
+    if (!h || !h.kept.length)
+      throw new Error("nothing to cash");
+    const win = payout(h.bet, h.kept.length);
+    const st = this.payStats({ ...this.profile.stats }, h.bet, win, h.kept.length);
+    const after = { ...this.profile, bankroll: this.profile.bankroll + win, spell: null, stats: st };
+    logWorth(after);
+    this.commit(this.refill(after));
+    return win;
+  }
+  payStats(st, bet, win, rung) {
+    const add = (k, n = 1) => st[k] = (st[k] ?? 0) + n;
+    add("paid");
+    add("won", win);
+    add("cash_" + rung);
+    if (rung === 5)
+      add("dicey");
+    st.bestWin = Math.max(st.bestWin ?? 0, win);
+    if (win > bet) {
+      add("streak");
+      st.bestStreak = Math.max(st.bestStreak ?? 0, st.streak);
+    } else
+      st.streak = 0;
+    return st;
   }
   setGame(g) {
     this.track(this.game, g);
@@ -1082,6 +1097,7 @@ function create2D(table) {
         roll[i] = null;
         d.classList.remove("on");
         d.onclick = null;
+        d.classList.add("lock");
         trayAt(d, tray.length);
         tray.push(d);
       }
@@ -1090,6 +1106,7 @@ function create2D(table) {
     placeTray(faces) {
       for (const f of faces) {
         const d = make(f);
+        d.classList.add("lock");
         trayAt(d, tray.length);
         tray.push(d);
       }
@@ -1280,13 +1297,30 @@ async function create3D(table, imp) {
     d.pivot.visible = d.shadow.visible = false;
     d.ring.visible = false;
     d.tween = null;
+    d.lock = false;
     setSel(d, false);
   };
+  const GREEN = 2872426;
   function setSel(d, on) {
     d.sel = on;
-    const col = selMode === "white" ? 16777215 : selMode === "gold" ? 16765952 : selMode === "glow" ? 10216357 : COLORS[d.face];
+    if (!on && d.lock) {
+      d.hullMat.color.set(GREEN);
+      d.hull.scale.setScalar(1.17);
+      return;
+    }
+    const col = selMode === "green" ? GREEN : selMode === "white" ? 16777215 : selMode === "gold" ? 16765952 : selMode === "glow" ? 10216357 : COLORS[d.face];
     d.hullMat.color.set(on && selMode !== "ring" ? col : PEN);
-    d.hull.scale.setScalar(on ? selMode === "gold" || selMode === "white" ? 1.15 : selMode === "glow" ? 1.13 : selMode === "ring" ? 1 : 1.09 : 1);
+    d.hull.scale.setScalar(on ? selMode === "gold" || selMode === "white" || selMode === "green" ? 1.15 : selMode === "glow" ? 1.13 : selMode === "ring" ? 1 : 1.09 : 1);
+  }
+  const FACE_YAW = { $: Math.PI, D: Math.PI * 1.5, I: Math.PI, C: Math.PI * 0.5, E: Math.PI, Y: Math.PI };
+  const UP = new THREE.Vector3(0, 1, 0);
+  function upright(face) {
+    const want = new THREE.Vector3(...AXES[FACE_ORDER.indexOf(face)]);
+    return new THREE.Quaternion().setFromAxisAngle(UP, FACE_YAW[face] ?? 0).multiply(new THREE.Quaternion().setFromUnitVectors(want, UP));
+  }
+  function setLock(d, on) {
+    d.lock = on;
+    setSel(d, false);
   }
   const v = new THREE.Vector3;
   const q = new THREE.Quaternion;
@@ -1476,6 +1510,8 @@ async function create3D(table, imp) {
         d.pivot.position.lerpVectors(tw.from, tw.to, e);
         d.pivot.position.y += Math.sin(Math.min(1, e) * Math.PI) * (tw.arc ?? 0.8);
         d.pivot.scale.setScalar(tw.s0 + (tw.s1 - tw.s0) * Math.min(1, e));
+        if (tw.q1)
+          d.pivot.quaternion.slerpQuaternions(tw.q0, tw.q1, Math.min(1, e));
         if (k >= 1) {
           d.tween = null;
           tw.end?.();
@@ -1576,7 +1612,7 @@ async function create3D(table, imp) {
         return { p: new THREE.Vector3((xs[i] - x / 2) * k, 0.5 * TRAY_SCALE * k, TRAY_Z + r * 0.09), s: TRAY_SCALE * k };
       });
     }
-    return tray.map((d, i) => ({ p: new THREE.Vector3((i - (n > 6 ? n : 6) / 2 + 0.5) * 0.98, 0.5 * TRAY_SCALE, TRAY_Z), s: TRAY_SCALE }));
+    return tray.map((d, i) => ({ p: new THREE.Vector3((i - (n > 5 ? n : 5) / 2 + 0.5) * 1.02, 0.5 * TRAY_SCALE, TRAY_Z), s: TRAY_SCALE }));
   }
   function layoutTray(fresh = [], now = performance.now()) {
     traySlots().forEach(({ p, s }, i) => {
@@ -1758,12 +1794,18 @@ async function create3D(table, imp) {
         if (!d)
           continue;
         roll[i] = null;
-        setSel(d, false);
+        setLock(d, true);
         d.group = groupId;
         tray.push(d);
         fresh.push(d);
       }
       layoutTray(fresh);
+      for (const d of fresh) {
+        if (!d.tween)
+          continue;
+        d.tween.q0 = d.pivot.quaternion.clone();
+        d.tween.q1 = upright(d.face).multiply(d.mesh.quaternion.clone().invert());
+      }
       return new Promise((r) => setTimeout(r, 460 + fresh.length * 45));
     },
     placeTray(faces) {
@@ -1774,9 +1816,10 @@ async function create3D(table, imp) {
           return;
         d.face = face;
         d.pivot.quaternion.identity();
-        d.mesh.quaternion.setFromUnitVectors(new THREE.Vector3(...AXES[FACE_ORDER.indexOf(face)]), new THREE.Vector3(0, 1, 0));
+        d.mesh.quaternion.copy(upright(face));
         d.group = groupId + 1;
         d.pivot.visible = d.shadow.visible = true;
+        setLock(d, true);
         tray.push(d);
       });
       groupId++;
@@ -1912,7 +1955,7 @@ var darken = (hex, k = 0.35) => {
 
 // src/app/looks.js
 var KEY2 = "dicey-looks";
-var DEFAULT = { table: "black", kept: "sets", bust: "stamp", feel: "calm", hot: "hop", words: "pop", shadow: "soft", sel: "white", over: "rain" };
+var DEFAULT = { table: "black", kept: "row", bust: "stamp", feel: "calm", hot: "hop", words: "pop", shadow: "soft", sel: "green", over: "rain" };
 var FEEL_K = { calm: 0.55, lively: 1, big: 1.6 };
 function loadLooks() {
   try {
@@ -2382,16 +2425,15 @@ var shortMoney = (n) => {
   return (n < 0 ? "−$" : "$") + v;
 };
 var imp = (u) => import(u);
-var NONE = [false, false, false, false, false, false];
+var pct = (k) => Math.round(hitChance(k) * 100) + "%";
 var d = new Dicey(storage);
 d.retireOldModes();
 var view = null;
 var busy = false;
 var holding = false;
-var held = [...NONE];
-var bet = d.pokerBet;
+var bet = d.betSize;
 var mark = null;
-var lastHit = null;
+var ended = null;
 var ICON_BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.2 2.8 L5.1 10.2 L12.8 17.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function show(id) {
   for (const s of document.querySelectorAll(".screen"))
@@ -2405,74 +2447,62 @@ function renderHome() {
   setBank();
   show("home");
 }
-function buildPaytable() {
-  $("pay").innerHTML = PAYTABLE.map((r) => {
-    const md = r.id === "jackpot" || r.id === "dicey" ? `<span class="md">${[...r.show].map((c) => `<i>${letterSvg(c)}</i>`).join("")}</span>` : "";
-    const name = r.id === "jackpot" ? "<b>JACKPOT</b>" : r.id === "dicey" ? "" : r.name;
-    return `<li data-id="${r.id}"><span class="pn">${name}${md}</span><span class="px num">${r.pays}x</span><b class="pv num"></b></li>`;
-  }).join("");
+function buildLadder() {
+  $("ladder").innerHTML = WORD.map((l, i) => `<li><i>${letterSvg(l)}</i><span class="lx num">${LADDER[i]}x</span><b class="lv num"></b></li>`).join("");
 }
-function renderPaytable(now = null, hit = null) {
-  const b = d.hand?.bet ?? bet;
-  for (const li of $("pay").children) {
-    const r = PAYTABLE.find((x) => x.id === li.dataset.id);
-    li.querySelector(".pv").textContent = money(r.pays * b);
-    li.classList.toggle("now", !hit && r.id === now);
-    li.classList.toggle("hit", r.id === hit);
-  }
-  $("pay").classList.toggle("dim", !!hit);
+function renderLadder() {
+  const c = d.climb;
+  const b = c?.bet ?? bet;
+  const got = c ? c.kept.length : ended?.rung ?? 0;
+  [...$("ladder").children].forEach((li, i) => {
+    li.querySelector(".lv").textContent = shortMoney(payout(b, i + 1));
+    li.classList.toggle("got", i < got && !ended?.bust);
+    li.classList.toggle("next", !!c && i === got);
+    li.classList.toggle("cash", !!ended?.cashed && i === ended.rung - 1);
+  });
+  $("ladder").classList.toggle("dim", !!ended?.cashed);
+  $("ladder").classList.toggle("out", !!ended?.bust);
 }
-var heldCount = () => held.filter(Boolean).length;
-var heldIdx = () => held.flatMap((h, i) => h ? [i] : []);
 function renderControls() {
-  const h = d.hand;
+  const c = d.climb;
   setBank();
-  $("bet").textContent = money(h?.bet ?? bet);
+  $("bet").textContent = money(c?.bet ?? bet);
   const i = BETS.indexOf(bet);
-  $("bet-dn").disabled = !!h || busy || i <= 0;
-  $("bet-up").disabled = !!h || busy || i < 0 || i >= BETS.length - 1 || BETS[i + 1] > d.profile.bankroll;
-  const label = h && heldCount() === 6 ? "Stand" : "Hold to roll";
-  $("btn-roll").querySelector("span").textContent = label;
+  $("bet-dn").disabled = busy || i <= 0;
+  $("bet-up").disabled = busy || i < 0 || i >= BETS.length - 1 || BETS[i + 1] > d.profile.bankroll;
+  const climbing = !!c && c.kept.length > 0;
+  document.querySelector(".betrow").hidden = climbing;
+  $("btn-cash").hidden = !climbing;
+  if (climbing)
+    $("cash-amt").textContent = money(payout(c.bet, c.kept.length));
+  $("btn-cash").disabled = busy;
   $("btn-roll").disabled = busy && !holding;
 }
 function status(html) {
   $("status").innerHTML = html;
 }
 function renderGame() {
-  bet = d.hand ? d.hand.bet : d.pokerBet;
+  bet = d.climb ? d.climb.bet : d.betSize;
   renderControls();
-  if (d.hand) {
-    renderPaytable(handOf(d.hand.roll)?.id);
-    status("Tap dice to keep them, then roll the rest");
-  } else if (!lastHit) {
-    renderPaytable();
+  renderLadder();
+  const c = d.climb;
+  if (c) {
+    const k = c.kept.length;
+    status(`Roll ${5 - k} for <b>${WORD[k]}</b> · ${pct(k)} to hit`);
+  } else if (!ended)
     status("Pick a bet and hold to roll");
-  }
 }
 function enterGame() {
   show("game");
-  if (d.hand && view) {
-    held = [...d.hand.held];
-    clearMark();
+  clearMark();
+  if (view) {
     view.dim?.(false);
     view.clearAll();
-    view.throw(d.hand.roll, "player", true).then(startPicking);
+    if (d.climb)
+      view.placeTray(d.climb.kept);
   }
+  ended = null;
   renderGame();
-}
-var pickDie = null;
-function startPicking() {
-  view.setSelected(heldIdx());
-  view.setSelectable(true, pickDie = (i) => {
-    if (busy || !d.hand)
-      return;
-    held[i] = !held[i];
-    sfx.tick(heldCount() + 3);
-    buzz(8);
-    view.setSelected(heldIdx());
-    d.pokerHold(held);
-    renderControls();
-  });
 }
 function clearMark() {
   if (mark)
@@ -2483,80 +2513,88 @@ function clearMark() {
 }
 function prepHold() {
   view.setSelectable(false, null);
-  if (!d.hand) {
-    clearMark();
-    lastHit = null;
-    renderPaytable();
+  clearMark();
+  if (!d.climb) {
+    ended = null;
+    renderLadder();
     view.dim?.(false);
-    view.recallTray();
-    view.grab(6, "player");
-    return Promise.resolve();
+    view.clearAll();
   }
-  const moving = view.keep(heldIdx());
-  view.grab(6 - heldCount(), "player");
-  return moving;
+  view.grab(5 - (d.climb?.kept.length ?? 0), "player");
+  return Promise.resolve();
 }
 async function onRoll(power) {
   busy = true;
+  const fresh = !d.climb;
   renderControls();
-  if (!d.hand) {
-    let h;
-    try {
-      h = d.pokerDeal(bet);
-    } catch {
-      busy = false;
-      view.clearAll();
-      return renderGame();
-    }
-    held = [...NONE];
-    setBank();
-    renderGame();
-    await view.throw(h.roll, "player", false, power);
+  let r;
+  try {
+    r = d.spellRoll(fresh ? bet : undefined);
+  } catch {
     busy = false;
-    startPicking();
-    renderGame();
-    return;
+    view.clearAll();
+    return renderGame();
   }
-  const r = d.pokerDraw(held);
-  if (r.fresh.length)
-    await view.throw(r.fresh, "player", false, power);
-  else
-    await view.keep(heldIdx());
-  await reveal(r);
+  if (fresh)
+    setBank();
+  await view.throw(r.faces, "player", false, power);
+  if (r.bust)
+    return bust(r);
+  sfx.pop(r.rung + 1);
+  buzz(14);
+  await view.keep([r.hit]);
+  if (r.done)
+    return spelled(r);
+  busy = false;
+  renderGame();
 }
-async function reveal(r) {
-  held = [...NONE];
-  const stake = r.win && r.hand ? r.win / r.hand.pays : 0;
-  if (!r.hand) {
-    view.dim?.(true);
-    renderPaytable();
-    status("No hand");
-    sfx.lose?.();
-  } else {
-    lastHit = r.hand.id;
-    renderPaytable(null, r.hand.id);
-    const big = r.hand.pays >= 30;
-    await wait2(180);
-    mark = stamp($("dice"), r.hand.id === "jackpot" ? "JACKPOT" : r.hand.name, "#FFFFFF", -5 + Math.random() * 6);
-    sfx.stamp?.(big ? 1.3 : 0.8);
-    view.kick(big ? 0.3 : 0.12);
-    buzz(big ? [30, 40, 60] : 18);
-    if (big)
-      rain();
-    await wait2(380);
-    if (r.hand.pays === 1) {
-      $("result").textContent = "Bet back";
-      $("result").className = "on";
-      sfx.pop(2);
-      status(`<b>${r.hand.name}</b> · your ${money(stake)} back`);
-    } else {
-      sfx.win();
-      await countResult(r.win, big ? 1400 : 700);
-      status(`<b>${r.hand.name}</b> pays ${r.hand.pays}x`);
-    }
-    await bumpBank(d.profile.bankroll - r.win, d.profile.bankroll);
-  }
-  bet = d.pokerBet;
+async function bust(r) {
+  ended = { rung: r.rung, bust: true };
+  view.bust();
+  await wait2(220);
+  mark = stamp($("dice"), "BUST", "#FFFFFF", -6 + Math.random() * 5);
+  sfx.lose?.();
+  buzz([20, 30, 40]);
+  renderLadder();
+  status(`No <b>${WORD[r.rung]}</b> · bust`);
+  await finish();
+}
+async function spelled(r) {
+  ended = { rung: 5, cashed: true };
+  renderLadder();
+  for (let i = 0;i < 5; i++)
+    setTimeout(() => view.hop(i, 320), i * 70);
+  await wait2(260);
+  mark = stamp($("dice"), "DICEY", "#FFFFFF", -4 + Math.random() * 4);
+  sfx.stamp?.(1.3);
+  view.kick(0.3);
+  buzz([30, 40, 60]);
+  rain();
+  await wait2(380);
+  sfx.win();
+  await countResult(r.win, 1400);
+  status(`<b>DICEY</b> pays ${LADDER[4]}x`);
+  await bumpBank(d.profile.bankroll - r.win, d.profile.bankroll);
+  await finish();
+}
+async function cashOut() {
+  if (busy || !d.climb?.kept.length)
+    return;
+  busy = true;
+  const rung = d.climb.kept.length;
+  const win = d.spellCash();
+  ended = { rung, cashed: true };
+  renderControls();
+  renderLadder();
+  buzz(18);
+  sfx.win();
+  await countResult(win, 650);
+  status(`Cashed at <b>${WORD[rung - 1]}</b> · ${LADDER[rung - 1]}x`);
+  await bumpBank(d.profile.bankroll - win, d.profile.bankroll);
+  await finish();
+}
+async function finish() {
+  bet = d.betSize;
   busy = false;
   renderControls();
   await refillMoment();
@@ -2640,7 +2678,7 @@ async function refillMoment() {
     await bumpBank(0, amt);
   }
   el.remove();
-  bet = d.pokerBet;
+  bet = d.betSize;
   busy = false;
 }
 function drawChart(series) {
@@ -2662,12 +2700,12 @@ function renderStats() {
   setBank();
   drawChart([START_BANKROLL, ...p.history ?? []].slice(-200));
   const rows = [
-    [n("hands"), "hands"],
-    [n("hands") ? `${Math.round(n("paid") / n("hands") * 100)}%` : "—", "hands paid"],
+    [n("hands"), "climbs"],
+    [n("hands") ? `${Math.round(n("paid") / n("hands") * 100)}%` : "—", "cashed"],
     [shortMoney(n("bestWin")), "best win"],
-    [n("h_dicey"), "$DICEY"],
-    [n("h_six") + n("h_jackpot"), "six of a kind"],
-    [n("h_jackpot"), "jackpots"]
+    [n("dicey"), "DICEY spelled"],
+    [n("busts"), "busts"],
+    [n("bestStreak"), "best streak"]
   ];
   $("stat-grid").innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span class="t">${l}</span></div>`).join("");
   show("stats");
@@ -2689,7 +2727,7 @@ function wireHoldToRoll() {
   const canStart = () => {
     if (busy || hold)
       return false;
-    if (!d.hand && (bet < 1 || bet > d.profile.bankroll))
+    if (!d.climb && (bet < 1 || bet > d.profile.bankroll))
       return false;
     return true;
   };
@@ -2698,10 +2736,6 @@ function wireHoldToRoll() {
       return;
     ev.preventDefault();
     unlock();
-    if (d.hand && heldCount() === 6) {
-      buzz(14);
-      return onRoll(0.5);
-    }
     rb.setPointerCapture?.(ev.pointerId);
     buzz(10);
     busy = holding = true;
@@ -2730,26 +2764,24 @@ function wireHoldToRoll() {
   rb.addEventListener("click", async (ev) => {
     if (ev.detail !== 0 || !canStart())
       return;
-    if (!(d.hand && heldCount() === 6)) {
-      busy = true;
-      await prepHold();
-    }
+    busy = true;
+    await prepHold();
     onRoll(0.6);
   });
 }
 function stepBet(dir) {
-  if (d.hand || busy)
+  if (d.climb || busy)
     return;
   const i = BETS.indexOf(bet);
   const next = BETS[Math.max(0, Math.min(BETS.length - 1, i + dir))];
   if (next > d.profile.bankroll)
     return;
   bet = next;
-  d.setPokerBet(bet);
+  d.setBetSize(bet);
   sfx.chips();
   buzz(6);
   renderControls();
-  renderPaytable(null, lastHit);
+  renderLadder();
 }
 async function boot() {
   for (const i of document.querySelectorAll(".tdice i"))
@@ -2757,7 +2789,7 @@ async function boot() {
   const intro = startIntro($("loading"), [...document.querySelectorAll("#logo-dice i")]);
   for (const b of document.querySelectorAll(".back"))
     b.innerHTML = ICON_BACK;
-  buildPaytable();
+  buildLadder();
   const table = $("dice");
   table.insertAdjacentHTML("afterbegin", tableArt(loadLooks().table));
   show("game");
@@ -2770,7 +2802,7 @@ async function boot() {
     view = create2D(table);
   }
   const looks = loadLooks();
-  view.setLooks({ kept: looks.kept, bust: looks.bust, feel: FEEL_K[looks.feel], shadow: looks.shadow, sel: looks.sel });
+  view.setLooks({ kept: "row", bust: looks.bust, feel: FEEL_K[looks.feel], shadow: looks.shadow, sel: "green" });
   document.addEventListener("pointerdown", unlock, { passive: true });
   view.setFx({
     rattle(p, from) {
@@ -2787,6 +2819,7 @@ async function boot() {
   wireHoldToRoll();
   $("bet-dn").onclick = () => stepBet(-1);
   $("bet-up").onclick = () => stepBet(1);
+  $("btn-cash").onclick = cashOut;
   $("home-play").onclick = enterGame;
   $("go-stats").onclick = renderStats;
   $("stats-back").onclick = renderHome;
@@ -2799,7 +2832,9 @@ async function boot() {
   renderHome();
   await intro.finish();
   refillMoment();
-  window.__LAB?.({ d, pick: (i) => pickDie?.(i), get busy() {
+  window.__LAB?.({ d, get view() {
+    return view;
+  }, get busy() {
     return busy;
   } });
 }

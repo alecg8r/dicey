@@ -15,7 +15,7 @@ import { rollDice, type Face, type Rng } from './dice';
 import { isBust, keepOptions } from './scoring';
 import { OPPONENTS, randomStyle, type Style } from './ai';
 import { newGame, type GameState, type Seat } from './game';
-import type { PokerHand } from './poker';
+import type { SpellHand } from './spell';
 
 export const SAVE_VERSION = 2;
 export const START_BANKROLL = 10_000;
@@ -54,8 +54,9 @@ export interface Profile {
   history?: number[]; // what you're worth after each match, for the stats chart
   rev?: number; // bumps on every save, so the newest copy wins when syncing
   risk?: RiskPot | null; // Risk: a pot still riding (cash out or roll again)
-  poker?: PokerHand | null; // DICEY Poker: a hand dealt but not drawn yet
-  pokerBet?: number; // last bet size picked
+  poker?: { bet: number } | null; // retired DICEY Poker hand (refunded on load)
+  spell?: SpellHand | null; // DICEY Spell: a climb in progress
+  pokerBet?: number; // last bet size picked (name kept so old saves keep it)
 }
 
 /** Risk: double or nothing against the dealer. */
@@ -67,7 +68,7 @@ export interface RiskPot {
 
 /** Bankroll plus any stake held in a paused match. */
 export function worth(p: Profile): number {
-  return p.bankroll + (p.ladder?.kind === 'ladder' ? p.ladder.buyIn : 0) + (p.table?.kind === 'table' ? p.table.bet : 0) + (p.risk?.pot ?? 0) + (p.poker?.bet ?? 0);
+  return p.bankroll + (p.ladder?.kind === 'ladder' ? p.ladder.buyIn : 0) + (p.table?.kind === 'table' ? p.table.bet : 0) + (p.risk?.pot ?? 0) + (p.poker?.bet ?? 0) + (p.spell?.bet ?? 0);
 }
 export function logWorth(p: Profile): void {
   p.history = [...(p.history ?? []), worth(p)].slice(-300);
@@ -75,7 +76,7 @@ export function logWorth(p: Profile): void {
 
 /** Broke with nothing in play? Refill to REFILL so a save never dead-ends. */
 export function refillIfBroke(p: Profile): Profile {
-  if (p.ladder || p.table || p.risk || p.poker || p.bankroll >= 1) return p;
+  if (p.ladder || p.table || p.risk || p.poker || p.spell || p.bankroll >= 1) return p;
   return { ...p, bankroll: REFILL, stats: { ...p.stats, refills: (p.stats.refills ?? 0) + 1 } };
 }
 

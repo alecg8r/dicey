@@ -395,55 +395,66 @@ describe('risk', () => {
   });
 });
 
-describe('DICEY Poker', () => {
-  const { handOf, BETS, fitBet } = require('../src/engine/poker');
+describe('DICEY Spell', () => {
+  const { rollSpell, payout, BETS, fitBet, LADDER, hitChance } = require('../src/engine/spell');
   const { Dicey, memoryStorage, seededRng } = require('../src/engine');
-  const h = (s: string) => handOf([...s])?.id ?? null;
-  test('hands', () => {
-    expect(h('$$$$$$')).toBe('jackpot');
-    expect(h('DDDDDD')).toBe('six');
-    expect(h('YYYYY$')).toBe('five');
-    expect(h('$DICEY')).toBe('dicey');
-    expect(h('CCCCEE')).toBe('fourpair');
-    expect(h('IIIEEE')).toBe('twotrips');
-    expect(h('EEEEDI')).toBe('four');
-    expect(h('DDIICC')).toBe('threepairs');
-    expect(h('DDDIIC')).toBe(null);
-    expect(h('DDIICE')).toBe(null);
+  const fixed = (faces: string) => { let i = 0; const idx = '$DICEY'; return { int: (n: number) => idx.indexOf(faces[i++ % faces.length]) % n } as any; };
+
+  test('needs the next letter; $ is wild; real letter beats the wild', () => {
+    expect(rollSpell({ bet: 10, kept: [] }, seededRng(1)).faces.length).toBe(5);
+    const r = rollSpell({ bet: 10, kept: ['D', 'I'] }, seededRng(3));
+    expect(r.faces.length).toBe(3);
+    if (!r.bust) expect(['C', '$']).toContain(r.faces[r.hit]);
+    else expect(r.faces.every((f: string) => f !== 'C' && f !== '$')).toBe(true);
   });
-  test('pays the paytable and keeps the bankroll honest', () => {
+
+  test('payout ladder and hit chances', () => {
+    expect(LADDER).toEqual([1.1, 1.4, 1.9, 3.4, 10]);
+    expect(payout(100, 0)).toBe(0);
+    expect(payout(100, 1)).toBe(110);
+    expect(payout(25, 1)).toBe(27);
+    expect(payout(100, 5)).toBe(1000);
+    expect(hitChance(4)).toBeCloseTo(1 / 3);
+  });
+
+  test('climbs, busts and cashes keep the money right, and resume works', () => {
     const store = memoryStorage();
-    const g = new Dicey(store, seededRng(3));
+    const d = new Dicey(store, seededRng(11));
+    let total = d.profile.bankroll;
     for (let i = 0; i < 400; i++) {
-      const before = g.profile.bankroll;
-      const bet = g.pokerBet;
-      if (bet < 1) break;
-      const hand = g.pokerDeal(bet);
-      expect(g.profile.bankroll).toBe(before - bet);
-      const held = hand.roll.map((f: string) => f === hand.roll[0]);
-      g.pokerHold(held);
-      const again = new Dicey(store, seededRng(9)); // leaving mid-hand keeps it
-      expect(again.hand.held).toEqual(held);
-      const r = g.pokerDraw(held);
-      r.final.forEach((f: string, i: number) => held[i] && expect(f).toBe(hand.roll[i]));
-      expect(r.win).toBe(r.hand ? bet * r.hand.pays : 0);
-      if (g.profile.bankroll > 0 && !g.takeRefill()) expect(g.profile.bankroll).toBe(before - bet + r.win);
-      expect(g.hand).toBeNull();
+      const bet = d.betSize;
+      let r = d.spellRoll(bet);
+      expect(d.profile.bankroll + (d.climb?.bet ?? 0)).toBe(total - bet + r.win + (d.climb ? bet : 0));
+      while (d.climb && d.climb.kept.length < 3) {
+        const again = new Dicey(store, seededRng(i)); // reload mid-climb
+        expect(again.climb).toEqual(d.climb);
+        r = d.spellRoll();
+      }
+      const win = d.climb ? d.spellCash() : r.win;
+      if (!r.bust || win) expect(win).toBe(payout(bet, d.climb ? 0 : r.rung) || win);
+      total = d.profile.bankroll;
+      expect(d.climb).toBeNull();
     }
+    expect(d.profile.stats.hands).toBe(400);
+    expect(d.profile.stats.paid + d.profile.stats.busts).toBe(400);
   });
-  test('bets fit the bankroll', () => {
-    expect(fitBet(100, 60)).toBe(50);
-    expect(fitBet(100, 5)).toBe(5);
-    expect(fitBet(250, 10_000)).toBe(250);
+
+  test('fitBet clamps to the bankroll', () => {
+    expect(fitBet(100, 5000)).toBe(100);
+    expect(fitBet(5000, 300)).toBe(250);
+    expect(fitBet(100, 7)).toBe(7);
     expect(BETS[0]).toBe(10);
   });
-  test('old modes give their money back', () => {
+
+  test('old modes and a Poker hand give their money back once', () => {
     const store = memoryStorage();
-    const g = new Dicey(store, seededRng(1));
-    const start = g.profile.bankroll;
-    g.profile = { ...g.profile, bankroll: start - 300, risk: { stake: 100, pot: 300, wins: 1 } };
-    g.retireOldModes();
-    expect(g.profile.bankroll).toBe(start);
-    expect(g.profile.risk).toBeNull();
+    const d = new Dicey(store);
+    const start = d.profile.bankroll;
+    (d as any).profile = { ...d.profile, risk: { stake: 100, pot: 400, wins: 2 }, poker: { bet: 50 } };
+    d.retireOldModes();
+    expect(d.profile.bankroll).toBe(start + 450);
+    d.retireOldModes();
+    expect(d.profile.bankroll).toBe(start + 450);
+    expect(d.profile.poker).toBeNull();
   });
 });

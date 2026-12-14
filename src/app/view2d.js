@@ -66,6 +66,7 @@ export function create2D(table) {
         roll[i] = null;
         d.classList.remove('on');
         d.onclick = null;
+        d.classList.add('lock');
         trayAt(d, tray.length);
         tray.push(d);
       }
@@ -74,6 +75,7 @@ export function create2D(table) {
     placeTray(faces) {
       for (const f of faces) {
         const d = make(f);
+        d.classList.add('lock');
         trayAt(d, tray.length);
         tray.push(d);
       }

@@ -5,4 +5,4 @@ export * from './ai';
 export * from './career';
 export * from './save';
 export * from './controller';
-export * from './poker';
+export * from './spell';
