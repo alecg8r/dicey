@@ -210,6 +210,7 @@ h1,h2,p{margin:0}
 .stat b{display:block;font-size:22px;line-height:1.1}
 .stat span{display:block;margin-top:3px;font-size:12px}
 .stat b.up,.phero b.up{color:var(--go)}.stat b.dn,.phero b.dn{color:#E5484D}
+.clabel{font-size:11px;letter-spacing:.22em;color:var(--soft);margin:10px 0 -2px}
 .phero{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:2px}
 .phero small{font-size:11px;letter-spacing:.22em;padding-left:.22em;color:var(--soft)}
 .phero b{font-size:44px;line-height:1.05}
@@ -257,7 +258,7 @@ h1,h2,p{margin:0}
 <section class="screen tabbed" id="stats" hidden>
   <div class="head"><button class="back" id="stats-back" aria-label="Home"></button><h1>Stats</h1><b class="bank cash" aria-label="Bankroll"><i class="bdie" aria-hidden="true"></i><span class="num" id="bank-s">0</span></b></div>
   <div class="phero"><small id="profit-label">ALL-TIME PROFIT</small><b class="num" id="profit">$0</b></div>
-  <div class="seg" id="range" role="tablist"><button data-r="day">Today</button><button data-r="week">Week</button><button data-r="all" class="on">All</button></div>
+  <small class="clabel">BANKROLL OVER TIME</small>
   <div id="chart"><svg id="chart-svg" aria-hidden="true"></svg></div>
   <div id="stat-grid" class="num"></div>
 </section>
@@ -3266,9 +3267,11 @@ function drawChart(series, base, baseLabel, leftLabel, up) {
   const col = up ? "#2BD46A" : "#E5484D";
   let o = `<defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
   const step = niceStep(hi - lo);
+  const seen = new Set([shortMoney(base)]);
   for (let v = Math.ceil(lo / step) * step;v <= hi; v += step) {
-    if (Math.abs(y(v) - y(base)) < 12)
+    if (Math.abs(y(v) - y(base)) < 12 || seen.has(shortMoney(v)))
       continue;
+    seen.add(shortMoney(v));
     o += `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#1f1f1f"/><text x="${W}" y="${y(v) - 4}" text-anchor="end">${shortMoney(v)}</text>`;
   }
   o += `<line x1="0" x2="${W}" y1="${y(base)}" y2="${y(base)}" stroke="#8a8a8a" stroke-width="1.5" stroke-dasharray="5 4"/><text class="tl" x="2" y="${y(base) - 6}">${baseLabel}</text>`;
@@ -3326,8 +3329,6 @@ function renderStats() {
   const pe = $("profit");
   pe.textContent = signed(profit);
   pe.className = "num " + (profit < 0 ? "dn" : profit > 0 ? "up" : "");
-  for (const b of $("range").children)
-    b.classList.toggle("on", b.dataset.r === statsRange);
   drawChart(series, base, baseLabel, leftLabel, profit >= 0);
   const mult = n("bestMult");
   const rows = [
@@ -3519,11 +3520,6 @@ async function boot() {
   $("btn-cash").onclick = cashOut;
   $("home-play").onclick = enterGame;
   $("go-home").onclick = renderHome;
-  for (const b of $("range").children)
-    b.onclick = () => {
-      statsRange = b.dataset.r;
-      renderStats();
-    };
   for (const el of document.querySelectorAll(".bdie"))
     el.innerHTML = skinDie("classic", "$");
   $("go-settings").onclick = renderSettings;

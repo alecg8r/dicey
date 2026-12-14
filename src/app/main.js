@@ -503,8 +503,10 @@ function drawChart(series, base, baseLabel, leftLabel, up) {
   const col = up ? '#2BD46A' : '#E5484D';
   let o = `<defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
   const step = niceStep(hi - lo);
+  const seen = new Set([shortMoney(base)]);
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
-    if (Math.abs(y(v) - y(base)) < 12) continue;
+    if (Math.abs(y(v) - y(base)) < 12 || seen.has(shortMoney(v))) continue;
+    seen.add(shortMoney(v));
     o += `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#1f1f1f"/><text x="${W}" y="${y(v) - 4}" text-anchor="end">${shortMoney(v)}</text>`;
   }
   o += `<line x1="0" x2="${W}" y1="${y(base)}" y2="${y(base)}" stroke="#8a8a8a" stroke-width="1.5" stroke-dasharray="5 4"/><text class="tl" x="2" y="${y(base) - 6}">${baseLabel}</text>`;
@@ -557,7 +559,6 @@ function renderStats() {
   const pe = $('profit');
   pe.textContent = signed(profit);
   pe.className = 'num ' + (profit < 0 ? 'dn' : profit > 0 ? 'up' : '');
-  for (const b of $('range').children) b.classList.toggle('on', b.dataset.r === statsRange);
   drawChart(series, base, baseLabel, leftLabel, profit >= 0);
   const mult = n('bestMult');
   const rows = [
@@ -745,7 +746,6 @@ async function boot() {
   $('btn-cash').onclick = cashOut;
   $('home-play').onclick = enterGame;
   $('go-home').onclick = renderHome;
-  for (const b of $('range').children) b.onclick = () => { statsRange = b.dataset.r; renderStats(); };
   for (const el of document.querySelectorAll('.bdie')) el.innerHTML = skinDie('classic', '$');
   $('go-settings').onclick = renderSettings;
   $('settings-back').onclick = renderHome;

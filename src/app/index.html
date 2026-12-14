@@ -210,6 +210,7 @@ h1,h2,p{margin:0}
 .stat b{display:block;font-size:22px;line-height:1.1}
 .stat span{display:block;margin-top:3px;font-size:12px}
 .stat b.up,.phero b.up{color:var(--go)}.stat b.dn,.phero b.dn{color:#E5484D}
+.clabel{font-size:11px;letter-spacing:.22em;color:var(--soft);margin:10px 0 -2px}
 .phero{display:flex;flex-direction:column;align-items:center;gap:2px;margin-top:2px}
 .phero small{font-size:11px;letter-spacing:.22em;padding-left:.22em;color:var(--soft)}
 .phero b{font-size:44px;line-height:1.05}
@@ -257,7 +258,7 @@ h1,h2,p{margin:0}
 <section class="screen tabbed" id="stats" hidden>
   <div class="head"><button class="back" id="stats-back" aria-label="Home"></button><h1>Stats</h1><b class="bank cash" aria-label="Bankroll"><i class="bdie" aria-hidden="true"></i><span class="num" id="bank-s">0</span></b></div>
   <div class="phero"><small id="profit-label">ALL-TIME PROFIT</small><b class="num" id="profit">$0</b></div>
-  <div class="seg" id="range" role="tablist"><button data-r="day">Today</button><button data-r="week">Week</button><button data-r="all" class="on">All</button></div>
+  <small class="clabel">BANKROLL OVER TIME</small>
   <div id="chart"><svg id="chart-svg" aria-hidden="true"></svg></div>
   <div id="stat-grid" class="num"></div>
 </section>
