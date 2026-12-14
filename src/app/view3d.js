@@ -74,6 +74,7 @@ export async function create3D(table, imp) {
     const t = new THREE.CanvasTexture(c);
     t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
+    t.userData = { c, x };
     return t;
   }
   const materials = FACE_ORDER.map((f) => new THREE.MeshLambertMaterial({ map: faceTexture(f) }));
@@ -539,6 +540,22 @@ export async function create3D(table, imp) {
 
   return {
     kind: '3d',
+    // Dice skin: one square image per face, in FACE_ORDER's letters.
+    skin(imgs) {
+      FACE_ORDER.forEach((f, i) => {
+        const t = materials[i].map;
+        const { c, x } = t.userData;
+        const img = imgs?.[f];
+        x.clearRect(0, 0, 256, 256);
+        if (img) x.drawImage(img, 0, 0, 256, 256);
+        else {
+          x.fillStyle = PAPER;
+          x.fillRect(0, 0, 256, 256);
+          drawLetter(x, f, 0, 0, 256);
+        }
+        t.needsUpdate = true;
+      });
+    },
     setFx(f) {
       fx = f;
     },

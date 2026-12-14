@@ -51,6 +51,44 @@ h1,h2,p{margin:0}
 .lvup .sk{font-size:14px;font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
+/* home (Dec 14 redesign) */
+.topbar{align-self:stretch;display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:60px}
+.badge{display:flex;align-items:center;gap:10px;text-align:left}
+.ring{--k:0;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#fff calc(var(--k)*1turn),#2b2b2b 0);transition:--k .5s}
+.ring b{width:42px;height:42px;border-radius:50%;background:var(--bg);display:grid;place-items:center;font-size:20px;line-height:1}
+.bt{display:flex;flex-direction:column;gap:2px}
+.bt b{font-size:18px;line-height:1.1}
+.pill{margin:0;background:#171717;border:2px solid #2a2a2a;border-radius:999px;padding:8px 16px;font-size:22px}
+.nextpay{margin:12px 0 0;min-height:18px}
+.nextpay b{color:#F5C518}
+.tiles{align-self:stretch;display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:auto 0 4px}
+.tile{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:14px 16px;min-height:112px;background:#161616;border:2px solid #2a2a2a;border-radius:22px;text-align:left;transition:transform .08s,border-color .2s}
+.tile:active{transform:scale(.97);border-color:#444}
+.tile b{font-size:22px;line-height:1.1;margin-top:auto}
+.tico{width:40px;height:40px;display:block}
+.tico svg{width:100%;height:100%;display:block}
+/* shop */
+#shop{gap:10px}
+#shop h1{text-align:left}
+.inuse{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 0 16px;background:#121212;border:2px solid #222;border-radius:22px}
+.inrow{display:flex;gap:6px}
+.inrow svg{width:52px;height:56px;display:block}
+.inuse .t b{color:var(--fg)}
+.shopgrid{flex:1;overflow-y:auto;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;padding-bottom:8px;-webkit-overflow-scrolling:touch}
+.sk{display:flex;flex-direction:column;gap:6px;padding:12px;background:#161616;border:2px solid #2a2a2a;border-radius:20px}
+.sk.on{border-color:var(--go)}
+.sk .pv{display:flex;justify-content:center;gap:6px;padding:12px 0 8px;background:#050505;border-radius:14px}
+.sk .pv svg{width:44%;max-width:64px;height:auto;display:block}
+.sk.lock .pv{opacity:.35}
+.sk h2{font-size:19px;line-height:1.1}
+.sk .t{font-size:13px}
+.buy{min-height:44px;border-radius:14px;font-size:17px;font-weight:700;background:#fff;color:var(--ink);box-shadow:0 3px 0 #4A4A4A}
+.buy.gold{background:#F5C518;box-shadow:0 3px 0 #141414;border:2px solid #141414}
+.buy.ask{background:var(--go);box-shadow:0 3px 0 #136b34}
+.buy.used{background:none;color:var(--go);border:2px solid var(--go);box-shadow:none}
+.buy.locked{background:#222;color:var(--soft);box-shadow:none}
+.buy:disabled{opacity:1}
+.buy.poor{background:#222;color:var(--soft);box-shadow:none}
 /* home */
 #home{align-items:center;text-align:center}
 #home .head{align-self:stretch}
@@ -159,10 +197,24 @@ h1,h2,p{margin:0}
 <div id="app">
 
 <section class="screen" id="home" hidden>
-  <div class="head"><div class="lvl" id="lvl-h" aria-label="Level"><b>LV <span class="num">1</span></b><i><s></s></i></div><b class="bank num" id="bank-h" aria-label="Bankroll">$0</b></div>
+  <div class="topbar">
+    <div class="badge" id="badge" aria-label="Level"><div class="ring" id="badge-ring"><b class="num" id="badge-lv">1</b></div><div class="bt"><b>Level <span class="num" id="badge-lv2">1</span></b><span class="t num" id="badge-xp">0 / 100 XP</span></div></div>
+    <b class="bank pill num" id="bank-h" aria-label="Bankroll">$0</b>
+  </div>
+  <div class="lvl" id="lvl-h" hidden><b>LV <span class="num">1</span></b><i><s></s></i></div>
   <div class="logo" aria-label="DICEY"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--r:-7deg">D</i><i style="--r:5deg">I</i><i style="--r:-3deg">C</i><i style="--r:8deg">E</i><i style="--r:-5deg">Y</i></div><small>SPELL IT</small></div>
   <button class="ink xl" id="home-play"><span>Play</span></button>
-  <div class="hlinks"><button class="hl" id="go-stats">Stats</button></div>
+  <p class="nextpay t" id="next-pay"></p>
+  <div class="tiles">
+    <button class="tile" id="go-shop"><span class="tico" id="shop-ico"></span><b>Shop</b><span class="t" id="shop-sub">Dice skins</span></button>
+    <button class="tile" id="go-stats"><span class="tico"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M6 32 L14 22 L21 26 L33 10" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="33" cy="10" r="3.5" fill="#2BD46A"/></svg></span><b>Stats</b><span class="t" id="stats-sub">Your record</span></button>
+  </div>
+</section>
+
+<section class="screen" id="shop" hidden>
+  <div class="head"><button class="back" id="shop-back" aria-label="Home"></button><h1>Shop</h1><b class="bank num" id="bank-sh" aria-label="Bankroll">$0</b></div>
+  <div class="inuse"><div class="inrow" id="inuse-dice"></div><span class="t">In use: <b id="inuse-name">Classic</b></span></div>
+  <div class="shopgrid" id="shop-grid"></div>
 </section>
 
 <section class="screen" id="game" hidden>

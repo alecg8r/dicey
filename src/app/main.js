@@ -3,7 +3,8 @@
 // die in green and climbs the ladder; roll the dice left or cash out. A miss busts.
 // All rules and money live in the engine; this file only shows state and forwards taps.
 
-import { Dicey, BETS, WORD, LADDER, payout, stakeMult, hitChance, START_BANKROLL, xpNeed, MAX_LEVEL } from '../engine/index.ts';
+import { Dicey, BETS, WORD, LADDER, payout, stakeMult, hitChance, START_BANKROLL, xpNeed, MAX_LEVEL, levelCash, SKINS, skinById } from '../engine/index.ts';
+import { skinDie, skinImages, look } from './skins.js';
 import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
 import { letterSvg } from './letters.js';
@@ -41,7 +42,7 @@ function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
 }
 function setBank(n = d.profile.bankroll) {
-  for (const id of ['bank-h', 'bank-g', 'bank-s']) $(id).textContent = money(n);
+  for (const id of ['bank-h', 'bank-g', 'bank-s', 'bank-sh']) $(id).textContent = money(n);
   renderLevel();
 }
 
@@ -54,6 +55,82 @@ function renderLevel(level = d.profile.level ?? 1, xp = d.profile.xp ?? 0) {
     el.querySelector('s').style.width = (k * 100).toFixed(1) + '%';
     el.setAttribute('aria-label', `Level ${level}, ${Math.round(k * 100)}% to next`);
   }
+  $('badge-ring').style.setProperty('--k', k.toFixed(3));
+  $('badge-lv').textContent = level;
+  $('badge-lv2').textContent = level;
+  $('badge-xp').textContent = level >= MAX_LEVEL ? 'Max level' : `${xp.toLocaleString('en-US')} / ${xpNeed(level).toLocaleString('en-US')} XP`;
+  $('badge').setAttribute('aria-label', `Level ${level}, ${Math.round(k * 100)}% to next`);
+  $('next-pay').innerHTML = level >= MAX_LEVEL ? '' : `Level ${level + 1} pays <b>${money(levelCash(level + 1))}</b>`;
+}
+
+// ---------- shop: dice skins ----------
+const FACES6 = ['D', 'C', '$', 'Y', 'I', 'E'];
+async function applySkin() {
+  const id = d.profile.skin ?? 'classic';
+  view?.skin2d?.(id);
+  if (view?.skin) {
+    if (id === 'classic') view.skin(null);
+    else {
+      const imgs = await skinImages(id, FACES6);
+      view.skin(Object.fromEntries(FACES6.map((f, i) => [f, imgs[i]])));
+    }
+  }
+  $('shop-ico').innerHTML = skinDie(id, 'D');
+}
+let confirmId = null;
+let confirmT = 0;
+function renderShop() {
+  setBank();
+  const p = d.profile;
+  const own = d.skinsOwned;
+  const cur = p.skin ?? 'classic';
+  $('inuse-dice').innerHTML = WORD.map((l) => skinDie(cur, l)).join('');
+  $('inuse-name').textContent = skinById(cur)?.name ?? 'Classic';
+  $('shop-grid').innerHTML = SKINS.map((s) => {
+    const has = own.includes(s.id);
+    const lock = !has && (p.level ?? 1) < s.level;
+    const poor = !has && !lock && s.price >= p.bankroll;
+    let btn;
+    if (cur === s.id) btn = '<button class="buy used" disabled>In use</button>';
+    else if (has) btn = `<button class="buy" data-eq="${s.id}">Use</button>`;
+    else if (lock) btn = `<button class="buy locked" disabled>Level ${s.level}</button>`;
+    else if (confirmId === s.id) btn = `<button class="buy ask" data-buy="${s.id}">Buy for ${shortMoney(s.price)}?</button>`;
+    else btn = `<button class="buy ${poor ? 'poor' : 'gold'}" data-buy="${s.id}"${poor ? ' disabled' : ''}>${shortMoney(s.price)}</button>`;
+    return `<div class="sk${cur === s.id ? ' on' : ''}${lock ? ' lock' : ''}"><div class="pv">${skinDie(s.id, 'D')}${skinDie(s.id, '$', true)}</div><h2>${s.name}</h2><span class="t">${look(s.id).note}</span>${btn}</div>`;
+  }).join('');
+  show('shop');
+}
+function onShopTap(e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.eq) {
+    d.equipSkin(b.dataset.eq);
+    sfx.chips();
+    buzz(14);
+    applySkin();
+    return renderShop();
+  }
+  const id = b.dataset.buy;
+  if (!id) return;
+  if (confirmId !== id || performance.now() - confirmT > 4000) {
+    confirmId = id;
+    confirmT = performance.now();
+    buzz(10);
+    return renderShop();
+  }
+  confirmId = null;
+  const before = d.profile.bankroll;
+  try {
+    d.buySkin(id);
+  } catch {
+    return renderShop();
+  }
+  sfx.win();
+  buzz([20, 30, 40]);
+  rain();
+  applySkin();
+  renderShop();
+  bumpBank(before, d.profile.bankroll, 'bank-sh');
 }
 
 // Level-ups just reached: a toast drops in, the cash counts into the bankroll.
@@ -330,8 +407,8 @@ function countResult(amt, ms) {
   });
 }
 
-async function bumpBank(from, to) {
-  const el = $('bank-g');
+async function bumpBank(from, to, id = 'bank-g') {
+  const el = $(id);
   el.classList.add('bump');
   const t0 = performance.now();
   await new Promise((done) => {
@@ -579,6 +656,7 @@ async function boot() {
   }
   const looks = loadLooks();
   view.setLooks({ kept: 'row', bust: looks.bust, feel: FEEL_K[looks.feel], shadow: looks.shadow, sel: 'green' });
+  applySkin();
   document.addEventListener('pointerdown', unlock, { passive: true });
   view.setFx({
     rattle(p, from) {
@@ -596,6 +674,10 @@ async function boot() {
   $('btn-cash').onclick = cashOut;
   $('home-play').onclick = enterGame;
   $('go-stats').onclick = renderStats;
+  $('go-shop').onclick = () => ((confirmId = null), renderShop());
+  $('shop-back').onclick = renderHome;
+  $('shop-grid').onclick = onShopTap;
+  $('shop-back').innerHTML = ICON_BACK;
   $('stats-back').onclick = renderHome;
   $('btn-home').onclick = () => {
     if (busy) return;

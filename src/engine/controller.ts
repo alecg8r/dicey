@@ -22,6 +22,7 @@ import {
 } from './career';
 import { load, save, type Storage } from './save';
 import { rollSpell, payout, fitBet, type SpellRoll, type SpellHand } from './spell';
+import { skinById } from './shop';
 import { gainXp, xpMult, XP_HAND, XP_LETTER, XP_DICEY, type LevelUp } from './levels';
 
 export type CpuAction = { t: 'roll' } | { t: 'keep'; indices: number[] } | { t: 'bank' } | { t: 'none' };
@@ -65,6 +66,26 @@ export class Dicey {
     const cash = g.ups.reduce((a, u) => a + u.cash, 0);
     this.levelUps.push(...g.ups);
     return { ...p, level: g.level, xp: g.xp, bankroll: p.bankroll + cash };
+  }
+
+  /** Skins owned, Classic included. */
+  get skinsOwned(): string[] {
+    return ['classic', ...(this.profile.skins ?? [])];
+  }
+
+  /** Buy a skin with bankroll and put it on. Needs its level, and leaves at least $1. */
+  buySkin(id: string): void {
+    const s = skinById(id);
+    const p = this.profile;
+    if (!s || this.skinsOwned.includes(id)) throw new Error('not for sale');
+    if ((p.level ?? 1) < s.level) throw new Error('level too low');
+    if (s.price >= p.bankroll) throw new Error('not enough money');
+    this.commit({ ...p, bankroll: p.bankroll - s.price, skins: [...(p.skins ?? []), id], skin: id, stats: { ...p.stats, spent: (p.stats.spent ?? 0) + s.price } });
+  }
+
+  equipSkin(id: string): void {
+    if (!this.skinsOwned.includes(id)) throw new Error('not owned');
+    this.commit({ ...this.profile, skin: id });
   }
 
   /** Was the bankroll just refilled? Answers true once. */

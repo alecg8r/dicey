@@ -537,3 +537,20 @@ describe('levels', () => {
     expect(d.takeLevelUps().map((u: any) => u.level)).toEqual([2]);
   });
 });
+
+describe('shop', () => {
+  test('buy needs level and money, equips, and survives a reload', () => {
+    const store = memoryStorage();
+    const d = new Dicey(store, seededRng(5));
+    d.profile = { ...d.profile, bankroll: 20_000, level: 9 };
+    expect(() => d.buySkin('marble')).toThrow();
+    d.buySkin('jet');
+    expect(d.profile.bankroll).toBe(15_000);
+    expect(d.profile.skin).toBe('jet');
+    expect(() => d.buySkin('jet')).toThrow();
+    d.equipSkin('classic');
+    const again = new Dicey(store, seededRng(5));
+    expect(again.skinsOwned).toEqual(['classic', 'jet']);
+    expect(again.profile.skin).toBe('classic');
+  });
+});

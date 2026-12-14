@@ -2,6 +2,8 @@
 // the game is always playable. Same interface as view3d.
 
 import { letterSvg } from './letters.js';
+import { skinFace } from './skins.js';
+let skinId = 'classic';
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -19,7 +21,7 @@ export function create2D(table) {
     d.type = 'button';
     d.className = 'die2d';
     d.setAttribute('aria-label', `${face} die`);
-    d.innerHTML = letterSvg(face);
+    d.innerHTML = skinId === 'classic' ? letterSvg(face) : skinFace(skinId, face);
     layer.append(d);
     return d;
   }
@@ -31,6 +33,9 @@ export function create2D(table) {
   const trayAt = (d, i) => place(d, 13 + i * 14.8, 9, 0, 0.62);
 
   return {
+    skin2d(id) {
+      skinId = id || 'classic';
+    },
     kind: '2d',
     async throw(faces, from, instant) {
       roll.forEach((d) => d && d.remove());

@@ -3,6 +3,7 @@
 // (localStorage now; cloud sync later).
 
 import { BUY_INS, SAVE_VERSION, START_BANKROLL, type Profile } from './career';
+import { skinById } from './shop';
 
 export interface Storage {
   get(key: string): string | null;
@@ -62,7 +63,9 @@ function migrate(raw: unknown): Profile | null {
     rev: Math.floor(num(p.rev, 0)),
     level: Math.min(100, Math.max(1, Math.floor(num(p.level, 1)))),
     xp: Math.floor(num(p.xp, 0)),
+    skins: Array.isArray(p.skins) ? p.skins.filter((id) => typeof id === 'string' && !!skinById(id)) : [],
   };
+  out.skin = out.skins!.includes(p.skin as string) ? p.skin : 'classic';
   if (!out.history) delete out.history;
   const r = p.risk as any;
   if (r && num(r.pot, 0) >= 1 && num(r.stake, 0) >= 1) out.risk = { stake: Math.floor(r.stake), pot: Math.floor(r.pot), wins: Math.floor(num(r.wins, 0)) };

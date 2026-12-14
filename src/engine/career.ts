@@ -59,6 +59,8 @@ export interface Profile {
   pokerBet?: number; // last bet size picked (name kept so old saves keep it)
   level?: number; // player level, 1..100
   xp?: number; // XP into the current level
+  skins?: string[]; // dice skins owned (classic is always owned)
+  skin?: string; // dice skin in use
 }
 
 /** Risk: double or nothing against the dealer. */
@@ -95,6 +97,8 @@ export function newProfile(rng: Rng): Profile {
     stats: {},
     level: 1,
     xp: 0,
+    skins: [],
+    skin: 'classic',
   };
 }
 
