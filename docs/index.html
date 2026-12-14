@@ -34,6 +34,21 @@ h1,h2,p{margin:0}
 .ink.xl{min-width:260px;min-height:80px;font-size:38px}
 .hl{min-height:44px;padding:2px 8px;font-size:20px;color:var(--soft)}
 .hl:active{color:var(--fg)}
+/* level chip + level-up toast */
+.lvl{display:flex;flex-direction:column;gap:4px;min-width:76px}
+.lvl b{font-size:16px;line-height:1;letter-spacing:.04em}
+.lvl i{display:block;height:7px;border-radius:4px;background:#2b2b2b;overflow:hidden}
+.lvl s{display:block;height:100%;width:0;background:#fff;border-radius:4px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.lvl.up s{background:#F5C518}
+.lvup{position:absolute;left:50%;top:30%;z-index:30;transform:translate(-50%,-40%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 22px 12px;background:#fff;color:#141414;border:3px solid #141414;border-radius:18px;box-shadow:0 5px 0 #4A4A4A;pointer-events:none;transition:transform .42s cubic-bezier(.2,1.4,.4,1),opacity .3s;white-space:nowrap}
+.lvup.in{transform:translate(-50%,0);opacity:1}
+.lvup.out{transform:translate(-50%,-30%) scale(.9);opacity:0}
+.lvup small{font-size:13px;letter-spacing:.12em;color:#555}
+.lvup b{font-size:30px;line-height:1.05;font-weight:700}
+.lvup em{font-style:normal;font-size:20px;font-weight:700}
+.lvup.gold{background:#F5C518;box-shadow:0 5px 0 #141414}
+.lvup.gold small{color:#141414}
+.lvup .sk{font-size:14px;font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* home */
@@ -144,14 +159,14 @@ h1,h2,p{margin:0}
 <div id="app">
 
 <section class="screen" id="home" hidden>
-  <div class="head"><b class="bank num" id="bank-h" aria-label="Bankroll">$0</b></div>
+  <div class="head"><div class="lvl" id="lvl-h" aria-label="Level"><b>LV <span class="num">1</span></b><i><s></s></i></div><b class="bank num" id="bank-h" aria-label="Bankroll">$0</b></div>
   <div class="logo" aria-label="DICEY"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--r:-7deg">D</i><i style="--r:5deg">I</i><i style="--r:-3deg">C</i><i style="--r:8deg">E</i><i style="--r:-5deg">Y</i></div><small>SPELL IT</small></div>
   <button class="ink xl" id="home-play"><span>Play</span></button>
   <div class="hlinks"><button class="hl" id="go-stats">Stats</button></div>
 </section>
 
 <section class="screen" id="game" hidden>
-  <div class="head"><button class="back" id="btn-home" aria-label="Home"></button><b class="bank num" id="bank-g" aria-label="Bankroll">$0</b></div>
+  <div class="head"><button class="back" id="btn-home" aria-label="Home"></button><div class="lvl" id="lvl-g" aria-label="Level"><b>LV <span class="num">1</span></b><i><s></s></i></div><b class="bank num" id="bank-g" aria-label="Bankroll">$0</b></div>
   <ol id="ladder" aria-label="Payout ladder"></ol>
   <div id="dice" aria-label="Dice table"><div id="result" class="num" aria-live="polite"></div></div>
   <p id="status" aria-live="polite"></p>
@@ -497,7 +512,9 @@ function newProfile(rng) {
     stageStyles: OPPONENTS.map((o) => o.style),
     ladder: null,
     table: null,
-    stats: {}
+    stats: {},
+    level: 1,
+    xp: 0
   };
 }
 function newMatch(format, style, rng) {
@@ -644,7 +661,9 @@ function migrate(raw) {
     table: null,
     stats: p.stats && typeof p.stats === "object" ? p.stats : {},
     history: Array.isArray(p.history) ? p.history.filter((n) => Number.isFinite(n)) : undefined,
-    rev: Math.floor(num(p.rev, 0))
+    rev: Math.floor(num(p.rev, 0)),
+    level: Math.min(100, Math.max(1, Math.floor(num(p.level, 1)))),
+    xp: Math.floor(num(p.xp, 0))
   };
   if (!out.history)
     delete out.history;
@@ -735,6 +754,43 @@ function fitBet(bet, bankroll) {
   return BETS.filter((b) => b <= Math.min(bet, bankroll)).at(-1) ?? BETS[0];
 }
 
+// src/engine/levels.ts
+var XP_HAND = 10;
+var XP_LETTER = 5;
+var XP_DICEY = 50;
+var MAX_LEVEL = 100;
+function xpMult(bet) {
+  let i = 0;
+  while (i + 1 < BETS.length && BETS[i + 1] <= bet)
+    i++;
+  return i + 1;
+}
+var xpNeed = (level) => Math.round(100 * level ** 1.5 / 50) * 50;
+function levelCash(level) {
+  const base = 50 * level;
+  if (level % 25 === 0)
+    return 1000 * level;
+  if (level % 10 === 0)
+    return base * 10;
+  if (level % 5 === 0)
+    return base * 4;
+  return base;
+}
+var milestone = (level) => level % 25 === 0 ? "big" : level % 10 === 0 ? "ten" : level % 5 === 0 ? "five" : "level";
+function gainXp(level, xp, gain) {
+  const ups = [];
+  xp += Math.max(0, Math.floor(gain));
+  while (level < MAX_LEVEL && xp >= xpNeed(level)) {
+    xp -= xpNeed(level);
+    level++;
+    const kind = milestone(level);
+    ups.push({ level, cash: levelCash(level), kind, skin: level % 10 === 0 });
+  }
+  if (level >= MAX_LEVEL)
+    xp = 0;
+  return { level, xp, ups };
+}
+
 // src/engine/controller.ts
 class Dicey {
   store;
@@ -756,6 +812,18 @@ class Dicey {
     p.stageStyles = OPPONENTS.map((o) => o.style);
     this.profile = p;
     this.commit(this.refill(p), false);
+  }
+  levelUps = [];
+  takeLevelUps() {
+    const u = this.levelUps;
+    this.levelUps = [];
+    return u;
+  }
+  xp(p, base, bet) {
+    const g = gainXp(p.level ?? 1, p.xp ?? 0, base * xpMult(bet));
+    const cash = g.ups.reduce((a, u) => a + u.cash, 0);
+    this.levelUps.push(...g.ups);
+    return { ...p, level: g.level, xp: g.xp, bankroll: p.bankroll + cash };
   }
   takeRefill() {
     const r = this.refilled;
@@ -943,7 +1011,7 @@ class Dicey {
     if (!(bet >= 1) || bet > p.bankroll)
       throw new Error("bad bet");
     const st = { ...p.stats, hands: (p.stats.hands ?? 0) + 1, wagered: (p.stats.wagered ?? 0) + bet };
-    this.commit({ ...p, bankroll: p.bankroll - bet, pokerBet: bet, spell: { bet, kept: [] }, stats: st });
+    this.commit(this.xp({ ...p, bankroll: p.bankroll - bet, pokerBet: bet, spell: { bet, kept: [] }, stats: st }, XP_HAND, bet));
     return this.climb;
   }
   spellRoll(bet) {
@@ -965,7 +1033,8 @@ class Dicey {
       const next = { bet: h.bet, kept: r.kept };
       if (r.hots)
         next.hot = r.hots;
-      this.commit({ ...p, spell: next, stats: st });
+      const gain = r.clean ? XP_DICEY + 5 * XP_LETTER : XP_LETTER + (r.done ? XP_DICEY : 0);
+      this.commit(this.xp({ ...p, spell: next, stats: st }, gain, h.bet));
       return { ...r, win: 0 };
     }
     add("busts");
@@ -2478,6 +2547,46 @@ function show(id) {
 function setBank(n = d.profile.bankroll) {
   for (const id of ["bank-h", "bank-g", "bank-s"])
     $(id).textContent = money(n);
+  renderLevel();
+}
+function renderLevel(level = d.profile.level ?? 1, xp = d.profile.xp ?? 0) {
+  const k = level >= MAX_LEVEL ? 1 : Math.min(1, xp / xpNeed(level));
+  for (const id of ["lvl-h", "lvl-g"]) {
+    const el = $(id);
+    el.querySelector("span").textContent = level;
+    el.querySelector("s").style.width = (k * 100).toFixed(1) + "%";
+    el.setAttribute("aria-label", `Level ${level}, ${Math.round(k * 100)}% to next`);
+  }
+}
+async function levelMoment(ups = d.takeLevelUps()) {
+  if (!ups.length)
+    return;
+  const cash = ups.reduce((a, u) => a + u.cash, 0);
+  const top = ups[ups.length - 1];
+  const big = ups.some((u) => u.kind !== "level");
+  const skin = ups.some((u) => u.skin);
+  const lv = $("lvl-g");
+  renderLevel(top.level, 0);
+  lv.classList.add("up");
+  const el = document.createElement("div");
+  el.className = "lvup" + (big ? " gold" : "");
+  el.setAttribute("aria-live", "polite");
+  el.innerHTML = `<small>LEVEL UP</small><b>Level ${top.level}</b><em class="num">+${money(cash)}</em>${skin ? '<span class="sk">New dice skin unlocked</span>' : ""}`;
+  $("app").append(el);
+  el.offsetWidth;
+  el.classList.add("in");
+  sfx.win();
+  buzz(big ? [30, 40, 60] : [16, 30, 16]);
+  if (skin || top.kind === "big")
+    rain();
+  const bank = d.profile.bankroll;
+  await bumpBank(bank - cash, bank);
+  renderLevel();
+  setTimeout(() => {
+    el.classList.add("out");
+    lv.classList.remove("up");
+    setTimeout(() => el.remove(), 450);
+  }, big ? 2200 : 1500);
 }
 function renderHome() {
   setBank();
@@ -2592,6 +2701,7 @@ async function onRoll(power) {
     return hotDice(r);
   busy = false;
   renderGame();
+  levelMoment();
 }
 async function bust(r) {
   ended = { rung: r.rung, bust: true, hots: r.hots };
@@ -2627,6 +2737,7 @@ async function hotDice(r) {
   sfx.win();
   busy = false;
   renderGame();
+  levelMoment();
   const c = d.climb;
   status(`<b class="hotx">HOT DICE</b> · stake ${xs(stakeMult(c.hot))} · cash out or roll on`);
 }
@@ -2650,8 +2761,15 @@ async function lockBet() {
   box.classList.remove("lockpop");
   box.offsetWidth;
   box.classList.add("lockpop");
+  const ups = d.takeLevelUps();
+  const lc = ups.reduce((a, u) => a + u.cash, 0);
   renderGame();
-  await bumpBank(d.profile.bankroll + c.bet, d.profile.bankroll);
+  renderLevel(d.profile.level - ups.length, ups.length ? xpNeed(d.profile.level - 1) : d.profile.xp);
+  await bumpBank(d.profile.bankroll - lc + c.bet, d.profile.bankroll - lc);
+  if (ups.length)
+    setBank(d.profile.bankroll - lc), levelMoment(ups);
+  else
+    renderLevel();
   busy = false;
   renderGame();
 }

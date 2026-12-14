@@ -34,6 +34,21 @@ h1,h2,p{margin:0}
 .ink.xl{min-width:260px;min-height:80px;font-size:38px}
 .hl{min-height:44px;padding:2px 8px;font-size:20px;color:var(--soft)}
 .hl:active{color:var(--fg)}
+/* level chip + level-up toast */
+.lvl{display:flex;flex-direction:column;gap:4px;min-width:76px}
+.lvl b{font-size:16px;line-height:1;letter-spacing:.04em}
+.lvl i{display:block;height:7px;border-radius:4px;background:#2b2b2b;overflow:hidden}
+.lvl s{display:block;height:100%;width:0;background:#fff;border-radius:4px;transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.lvl.up s{background:#F5C518}
+.lvup{position:absolute;left:50%;top:30%;z-index:30;transform:translate(-50%,-40%) scale(.6);opacity:0;display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 22px 12px;background:#fff;color:#141414;border:3px solid #141414;border-radius:18px;box-shadow:0 5px 0 #4A4A4A;pointer-events:none;transition:transform .42s cubic-bezier(.2,1.4,.4,1),opacity .3s;white-space:nowrap}
+.lvup.in{transform:translate(-50%,0);opacity:1}
+.lvup.out{transform:translate(-50%,-30%) scale(.9);opacity:0}
+.lvup small{font-size:13px;letter-spacing:.12em;color:#555}
+.lvup b{font-size:30px;line-height:1.05;font-weight:700}
+.lvup em{font-style:normal;font-size:20px;font-weight:700}
+.lvup.gold{background:#F5C518;box-shadow:0 5px 0 #141414}
+.lvup.gold small{color:#141414}
+.lvup .sk{font-size:14px;font-weight:600}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 
 /* home */
@@ -144,14 +159,14 @@ h1,h2,p{margin:0}
 <div id="app">
 
 <section class="screen" id="home" hidden>
-  <div class="head"><b class="bank num" id="bank-h" aria-label="Bankroll">$0</b></div>
+  <div class="head"><div class="lvl" id="lvl-h" aria-label="Level"><b>LV <span class="num">1</span></b><i><s></s></i></div><b class="bank num" id="bank-h" aria-label="Bankroll">$0</b></div>
   <div class="logo" aria-label="DICEY"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--r:-7deg">D</i><i style="--r:5deg">I</i><i style="--r:-3deg">C</i><i style="--r:8deg">E</i><i style="--r:-5deg">Y</i></div><small>SPELL IT</small></div>
   <button class="ink xl" id="home-play"><span>Play</span></button>
   <div class="hlinks"><button class="hl" id="go-stats">Stats</button></div>
 </section>
 
 <section class="screen" id="game" hidden>
-  <div class="head"><button class="back" id="btn-home" aria-label="Home"></button><b class="bank num" id="bank-g" aria-label="Bankroll">$0</b></div>
+  <div class="head"><button class="back" id="btn-home" aria-label="Home"></button><div class="lvl" id="lvl-g" aria-label="Level"><b>LV <span class="num">1</span></b><i><s></s></i></div><b class="bank num" id="bank-g" aria-label="Bankroll">$0</b></div>
   <ol id="ladder" aria-label="Payout ladder"></ol>
   <div id="dice" aria-label="Dice table"><div id="result" class="num" aria-live="polite"></div></div>
   <p id="status" aria-live="polite"></p>

@@ -3,7 +3,7 @@
 // die in green and climbs the ladder; roll the dice left or cash out. A miss busts.
 // All rules and money live in the engine; this file only shows state and forwards taps.
 
-import { Dicey, BETS, WORD, LADDER, payout, stakeMult, hitChance, START_BANKROLL } from '../engine/index.ts';
+import { Dicey, BETS, WORD, LADDER, payout, stakeMult, hitChance, START_BANKROLL, xpNeed, MAX_LEVEL } from '../engine/index.ts';
 import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
 import { letterSvg } from './letters.js';
@@ -42,6 +42,49 @@ function show(id) {
 }
 function setBank(n = d.profile.bankroll) {
   for (const id of ['bank-h', 'bank-g', 'bank-s']) $(id).textContent = money(n);
+  renderLevel();
+}
+
+// ---------- level + XP ----------
+function renderLevel(level = d.profile.level ?? 1, xp = d.profile.xp ?? 0) {
+  const k = level >= MAX_LEVEL ? 1 : Math.min(1, xp / xpNeed(level));
+  for (const id of ['lvl-h', 'lvl-g']) {
+    const el = $(id);
+    el.querySelector('span').textContent = level;
+    el.querySelector('s').style.width = (k * 100).toFixed(1) + '%';
+    el.setAttribute('aria-label', `Level ${level}, ${Math.round(k * 100)}% to next`);
+  }
+}
+
+// Level-ups just reached: a toast drops in, the cash counts into the bankroll.
+// Every 5th level is gold, every 10th also unlocks a Shop skin and rains dice.
+async function levelMoment(ups = d.takeLevelUps()) {
+  if (!ups.length) return;
+  const cash = ups.reduce((a, u) => a + u.cash, 0);
+  const top = ups[ups.length - 1];
+  const big = ups.some((u) => u.kind !== 'level');
+  const skin = ups.some((u) => u.skin);
+  const lv = $('lvl-g');
+  renderLevel(top.level, 0);
+  lv.classList.add('up');
+  const el = document.createElement('div');
+  el.className = 'lvup' + (big ? ' gold' : '');
+  el.setAttribute('aria-live', 'polite');
+  el.innerHTML = `<small>LEVEL UP</small><b>Level ${top.level}</b><em class="num">+${money(cash)}</em>${skin ? '<span class="sk">New dice skin unlocked</span>' : ''}`;
+  $('app').append(el);
+  void el.offsetWidth;
+  el.classList.add('in');
+  sfx.win();
+  buzz(big ? [30, 40, 60] : [16, 30, 16]);
+  if (skin || top.kind === 'big') rain();
+  const bank = d.profile.bankroll;
+  await bumpBank(bank - cash, bank);
+  renderLevel();
+  setTimeout(() => {
+    el.classList.add('out');
+    lv.classList.remove('up');
+    setTimeout(() => el.remove(), 450);
+  }, big ? 2200 : 1500);
 }
 
 function renderHome() {
@@ -165,6 +208,7 @@ async function onRoll(power) {
   if (r.done) return hotDice(r);
   busy = false;
   renderGame();
+  levelMoment();
 }
 
 async function bust(r) {
@@ -204,6 +248,7 @@ async function hotDice(r) {
   sfx.win();
   busy = false;
   renderGame();
+  levelMoment();
   const c = d.climb;
   status(`<b class="hotx">HOT DICE</b> · stake ${xs(stakeMult(c.hot))} · cash out or roll on`);
 }
@@ -228,8 +273,13 @@ async function lockBet() {
   box.classList.remove('lockpop');
   void box.offsetWidth;
   box.classList.add('lockpop');
+  const ups = d.takeLevelUps();
+  const lc = ups.reduce((a, u) => a + u.cash, 0);
   renderGame();
-  await bumpBank(d.profile.bankroll + c.bet, d.profile.bankroll);
+  renderLevel(d.profile.level - ups.length, ups.length ? xpNeed(d.profile.level - 1) : d.profile.xp);
+  await bumpBank(d.profile.bankroll - lc + c.bet, d.profile.bankroll - lc);
+  if (ups.length) setBank(d.profile.bankroll - lc), levelMoment(ups);
+  else renderLevel();
   busy = false;
   renderGame();
 }

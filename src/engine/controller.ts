@@ -22,6 +22,7 @@ import {
 } from './career';
 import { load, save, type Storage } from './save';
 import { rollSpell, payout, fitBet, type SpellRoll, type SpellHand } from './spell';
+import { gainXp, xpMult, XP_HAND, XP_LETTER, XP_DICEY, type LevelUp } from './levels';
 
 export type CpuAction = { t: 'roll' } | { t: 'keep'; indices: number[] } | { t: 'bank' } | { t: 'none' };
 
@@ -48,6 +49,22 @@ export class Dicey {
     p.stageStyles = OPPONENTS.map((o) => o.style);
     this.profile = p;
     this.commit(this.refill(p), false);
+  }
+
+  /** Level-ups since the screens last asked (their cash is already paid). */
+  levelUps: LevelUp[] = [];
+  takeLevelUps(): LevelUp[] {
+    const u = this.levelUps;
+    this.levelUps = [];
+    return u;
+  }
+
+  /** Adds XP for a hand at `bet`; pays any level cash into the profile. */
+  private xp(p: Profile, base: number, bet: number): Profile {
+    const g = gainXp(p.level ?? 1, p.xp ?? 0, base * xpMult(bet));
+    const cash = g.ups.reduce((a, u) => a + u.cash, 0);
+    this.levelUps.push(...g.ups);
+    return { ...p, level: g.level, xp: g.xp, bankroll: p.bankroll + cash };
   }
 
   /** Was the bankroll just refilled? Answers true once. */
@@ -249,7 +266,7 @@ export class Dicey {
     bet = Math.floor(bet);
     if (!(bet >= 1) || bet > p.bankroll) throw new Error('bad bet');
     const st = { ...p.stats, hands: (p.stats.hands ?? 0) + 1, wagered: (p.stats.wagered ?? 0) + bet };
-    this.commit({ ...p, bankroll: p.bankroll - bet, pokerBet: bet, spell: { bet, kept: [] }, stats: st });
+    this.commit(this.xp({ ...p, bankroll: p.bankroll - bet, pokerBet: bet, spell: { bet, kept: [] }, stats: st }, XP_HAND, bet));
     return this.climb!;
   }
 
@@ -271,7 +288,8 @@ export class Dicey {
       }
       const next: SpellHand = { bet: h.bet, kept: r.kept };
       if (r.hots) next.hot = r.hots;
-      this.commit({ ...p, spell: next, stats: st });
+      const gain = r.clean ? XP_DICEY + 5 * XP_LETTER : XP_LETTER + (r.done ? XP_DICEY : 0);
+      this.commit(this.xp({ ...p, spell: next, stats: st }, gain, h.bet));
       return { ...r, win: 0 };
     }
     add('busts');

@@ -57,6 +57,8 @@ export interface Profile {
   poker?: { bet: number } | null; // retired DICEY Poker hand (refunded on load)
   spell?: SpellHand | null; // DICEY Spell: a climb in progress
   pokerBet?: number; // last bet size picked (name kept so old saves keep it)
+  level?: number; // player level, 1..100
+  xp?: number; // XP into the current level
 }
 
 /** Risk: double or nothing against the dealer. */
@@ -91,6 +93,8 @@ export function newProfile(rng: Rng): Profile {
     ladder: null,
     table: null,
     stats: {},
+    level: 1,
+    xp: 0,
   };
 }
 

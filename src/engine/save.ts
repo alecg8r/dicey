@@ -60,6 +60,8 @@ function migrate(raw: unknown): Profile | null {
     stats: p.stats && typeof p.stats === 'object' ? p.stats : {},
     history: Array.isArray(p.history) ? p.history.filter((n) => Number.isFinite(n)) : undefined,
     rev: Math.floor(num(p.rev, 0)),
+    level: Math.min(100, Math.max(1, Math.floor(num(p.level, 1)))),
+    xp: Math.floor(num(p.xp, 0)),
   };
   if (!out.history) delete out.history;
   const r = p.risk as any;

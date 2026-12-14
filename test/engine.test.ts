@@ -426,6 +426,8 @@ describe('DICEY Spell', () => {
     for (let i = 0; i < 400; i++) {
       const bet = d.betSize;
       let r = d.spellRoll(bet);
+      const lvl = () => d.takeLevelUps().reduce((a, u) => a + u.cash, 0);
+      total += lvl();
       expect(d.profile.bankroll + (d.climb?.bet ?? 0)).toBe(total - bet + r.win + (d.climb ? bet : 0));
       while (d.climb && d.climb.kept.length < 3) {
         const again = new Dicey(store, seededRng(i)); // reload mid-climb
@@ -436,6 +438,7 @@ describe('DICEY Spell', () => {
       const win = c ? d.spellCash() : r.win;
       if (c) expect(win).toBe(payout(bet, c.kept.length, c.hot ?? 0));
       else expect(r.bust && win === 0).toBe(true);
+      d.takeLevelUps();
       total = d.profile.bankroll;
       expect(d.climb).toBeNull();
     }
@@ -477,7 +480,8 @@ describe('DICEY Spell', () => {
     expect(new Dicey(store, seededRng(1)).climb).toEqual({ bet: 100, kept: [], hot: 1 });
     expect(d.spellRoll().hots).toBe(2); // chains
     expect(d.spellCash()).toBe(Math.floor(100 * 9.3 * 9.3 + 1e-9));
-    expect(d.profile.bankroll).toBe(start - 100 + Math.floor(100 * 9.3 * 9.3 + 1e-9));
+    const lv = d.takeLevelUps().reduce((a, u) => a + u.cash, 0);
+    expect(d.profile.bankroll).toBe(start - 100 + Math.floor(100 * 9.3 * 9.3 + 1e-9) + lv);
     expect(d.profile.stats.hot).toBe(2);
   });
 
@@ -498,5 +502,38 @@ describe('DICEY Spell', () => {
     d.retireOldModes();
     expect(d.profile.bankroll).toBe(start + 450);
     expect(d.profile.poker).toBeNull();
+  });
+});
+
+describe('levels', () => {
+  const { gainXp, xpNeed, levelCash, xpMult } = require('../src/engine/levels');
+  test('curve and cash match the approved table', () => {
+    expect(xpNeed(1)).toBe(100);
+    expect(levelCash(2)).toBe(100);
+    expect(levelCash(7)).toBe(350);
+    expect(levelCash(5)).toBe(1000);
+    expect(levelCash(15)).toBe(3000);
+    expect(levelCash(10)).toBe(5000);
+    expect(levelCash(25)).toBe(25000);
+    expect(levelCash(50)).toBe(50000);
+    expect(levelCash(100)).toBe(100000);
+    expect(xpMult(10)).toBe(1);
+    expect(xpMult(100)).toBe(4);
+    expect(xpMult(1_000_000)).toBe(16);
+  });
+  test('xp carries over and can jump levels', () => {
+    const g = gainXp(1, 0, 450);
+    expect(g.level).toBe(3);
+    expect(g.xp).toBe(50);
+    expect(g.ups.map((u: any) => u.cash)).toEqual([100, 150]);
+  });
+  test('locking bets earns XP and pays level cash', () => {
+    const d = new Dicey(memoryStorage(), seededRng(3));
+    d.profile = { ...d.profile, bankroll: 1000, level: 1, xp: 95 };
+    d.spellLock(10); // +10 XP -> level 2, +$100
+    expect(d.profile.level).toBe(2);
+    expect(d.profile.xp).toBe(5);
+    expect(d.profile.bankroll).toBe(1000 - 10 + 100);
+    expect(d.takeLevelUps().map((u: any) => u.level)).toEqual([2]);
   });
 });
