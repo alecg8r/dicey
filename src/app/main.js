@@ -38,8 +38,11 @@ let ended = null; // how the last climb ended: { rung, cashed }
 const ICON_BACK = '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="M13.2 2.8 L5.1 10.2 L12.8 17.3" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 // ---------- screens ----------
+const TABBED = ['home', 'shop', 'stats'];
 function show(id) {
   for (const s of document.querySelectorAll('.screen')) s.hidden = s.id !== id;
+  $('tabs').hidden = !TABBED.includes(id);
+  for (const t of document.querySelectorAll('.tab')) t.classList.toggle('on', t.dataset.to === id);
 }
 function setBank(n = d.profile.bankroll) {
   for (const id of ['bank-h', 'bank-g', 'bank-s', 'bank-sh']) $(id).textContent = money(n);
@@ -55,11 +58,6 @@ function renderLevel(level = d.profile.level ?? 1, xp = d.profile.xp ?? 0) {
     el.querySelector('s').style.width = (k * 100).toFixed(1) + '%';
     el.setAttribute('aria-label', `Level ${level}, ${Math.round(k * 100)}% to next`);
   }
-  $('badge-ring').style.setProperty('--k', k.toFixed(3));
-  $('badge-lv').textContent = level;
-  $('badge-lv2').textContent = level;
-  $('badge-xp').textContent = level >= MAX_LEVEL ? 'Max level' : `${xp.toLocaleString('en-US')} / ${xpNeed(level).toLocaleString('en-US')} XP`;
-  $('badge').setAttribute('aria-label', `Level ${level}, ${Math.round(k * 100)}% to next`);
   $('next-pay').innerHTML = level >= MAX_LEVEL ? '' : `Level ${level + 1} pays <b>${money(levelCash(level + 1))}</b>`;
 }
 
@@ -75,7 +73,6 @@ async function applySkin() {
       view.skin(Object.fromEntries(FACES6.map((f, i) => [f, imgs[i]])));
     }
   }
-  $('shop-ico').innerHTML = skinDie(id, 'D');
 }
 let confirmId = null;
 let confirmT = 0;
@@ -673,6 +670,7 @@ async function boot() {
   $('bet-up').onclick = () => stepBet(1);
   $('btn-cash').onclick = cashOut;
   $('home-play').onclick = enterGame;
+  $('go-home').onclick = renderHome;
   $('go-stats').onclick = renderStats;
   $('go-shop').onclick = () => ((confirmId = null), renderShop());
   $('shop-back').onclick = renderHome;
