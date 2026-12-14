@@ -84,7 +84,11 @@ h1,h2,p{margin:0}
 .betbox{min-width:120px;text-align:center}
 .betbox small{display:block;font-size:12px;letter-spacing:.3em;color:var(--soft)}
 .betbox b{display:block;font-size:30px;line-height:1.1}
-#btn-roll{align-self:center;width:min(100%,320px);margin-top:4px}
+#btn-roll{align-self:center;width:min(100%,320px);margin-top:4px;overflow:hidden;isolation:isolate}
+#btn-roll .fill{position:absolute;inset:0;z-index:-1;background:var(--go);transform-origin:left center;transform:scaleX(var(--p,0))}
+#btn-roll.locking{transform:translateY(4px);box-shadow:0 1px 0 #4A4A4A}
+.betbox.locked small,.betbox.locked b{color:var(--go)}
+.betbox.lockpop{animation:pop .42s cubic-bezier(.2,1.8,.4,1) both}
 #btn-cash{align-self:center;height:50px;min-width:220px;padding:0 26px;border-radius:16px;border:2.5px solid var(--go);color:var(--go);font-size:22px;font-weight:700}
 #btn-cash:active:not(:disabled){background:var(--go);color:var(--ink)}
 #btn-cash[hidden],.betrow[hidden]{display:none}
@@ -142,9 +146,9 @@ h1,h2,p{margin:0}
   <ol id="ladder" aria-label="Payout ladder"></ol>
   <div id="dice" aria-label="Dice table"><div id="result" class="num" aria-live="polite"></div></div>
   <p id="status" aria-live="polite"></p>
-  <div class="betrow"><button class="step" id="bet-dn" aria-label="Lower bet">−</button><div class="betbox"><small>BET</small><b class="num" id="bet">$100</b></div><button class="step" id="bet-up" aria-label="Raise bet">+</button></div>
+  <div class="betrow"><button class="step" id="bet-dn" aria-label="Lower bet">−</button><div class="betbox" id="bet-box"><small id="bet-label">BET</small><b class="num" id="bet">$100</b></div><button class="step" id="bet-up" aria-label="Raise bet">+</button></div>
   <button id="btn-cash" hidden>Cash out <span class="num" id="cash-amt"></span></button>
-  <button class="ink" id="btn-roll"><span>Hold to roll</span></button>
+  <button class="ink" id="btn-roll"><i class="fill" aria-hidden="true"></i><span>Hold to lock bet</span></button>
 </section>
 
 <section class="screen" id="stats" hidden>

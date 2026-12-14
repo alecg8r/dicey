@@ -72,8 +72,11 @@ function renderControls() {
   setBank();
   $('bet').textContent = money(c?.bet ?? bet);
   const i = BETS.indexOf(bet);
-  $('bet-dn').disabled = busy || i <= 0;
-  $('bet-up').disabled = busy || i < 0 || i >= BETS.length - 1 || BETS[i + 1] > d.profile.bankroll;
+  $('bet-dn').disabled = !!c || busy || i <= 0;
+  $('bet-up').disabled = !!c || busy || i < 0 || i >= BETS.length - 1 || BETS[i + 1] > d.profile.bankroll;
+  $('bet-box').classList.toggle('locked', !!c);
+  $('bet-label').textContent = c ? 'LOCKED' : 'BET';
+  $('btn-roll').querySelector('span').textContent = c ? 'Hold to roll' : 'Hold to lock bet';
   const climbing = !!c && c.kept.length > 0;
   document.querySelector('.betrow').hidden = climbing;
   $('btn-cash').hidden = !climbing;
@@ -93,8 +96,8 @@ function renderGame() {
   const c = d.climb;
   if (c) {
     const k = c.kept.length;
-    status(`Roll ${5 - k} for <b>${WORD[k]}</b> · ${pct(k)} to hit`);
-  } else if (!ended) status('Pick a bet and hold to roll');
+    status(`${k ? '' : 'Bet locked · '}Roll ${5 - k} for <b>${WORD[k]}</b> · ${pct(k)} to hit`);
+  } else if (!ended) status('Pick a bet, then hold to lock it');
 }
 
 function enterGame() {
@@ -123,7 +126,7 @@ function clearMark() {
 function prepHold() {
   view.setSelectable(false, null);
   clearMark();
-  if (!d.climb) {
+  if (!d.climb?.kept.length) {
     ended = null;
     renderLadder();
     view.dim?.(false);
@@ -135,17 +138,15 @@ function prepHold() {
 
 async function onRoll(power) {
   busy = true;
-  const fresh = !d.climb;
   renderControls();
   let r;
   try {
-    r = d.spellRoll(fresh ? bet : undefined);
+    r = d.spellRoll();
   } catch {
     busy = false;
     view.clearAll();
     return renderGame();
   }
-  if (fresh) setBank();
   await view.throw(r.faces, 'player', false, power);
   if (r.bust) return bust(r);
   // Hit: the die with the letter lifts out and locks in green.
@@ -186,6 +187,32 @@ async function spelled(r) {
   status(`<b>DICEY</b> pays ${LADDER[4]}x`);
   await bumpBank(d.profile.bankroll - r.win, d.profile.bankroll);
   await finish();
+}
+
+// Lock the bet in: it leaves the bankroll and the button turns into Hold to roll.
+async function lockBet() {
+  if (d.climb || busy) return;
+  let c;
+  try {
+    c = d.spellLock(bet);
+  } catch {
+    return renderGame();
+  }
+  busy = true;
+  ended = null;
+  clearMark();
+  view.dim?.(false);
+  view.clearAll();
+  sfx.chips();
+  buzz([16, 40, 26]);
+  const box = $('bet-box');
+  box.classList.remove('lockpop');
+  void box.offsetWidth;
+  box.classList.add('lockpop');
+  renderGame();
+  await bumpBank(d.profile.bankroll + c.bet, d.profile.bankroll);
+  busy = false;
+  renderGame();
 }
 
 async function cashOut() {
@@ -346,8 +373,35 @@ function wireHoldToRoll() {
     rb.style.transform = `rotate(${((Math.random() * 2 - 1) * (0.6 + 3 * p)).toFixed(2)}deg) scale(${(1 - 0.06 * p).toFixed(3)})`;
     hold.raf = requestAnimationFrame(loop);
   };
+  // Hold to lock bet: a short hold fills the button green, then the bet locks.
+  const LOCK_MS = 520;
+  let lock = null;
+  const endLock = () => {
+    if (!lock) return;
+    cancelAnimationFrame(lock.raf);
+    lock = null;
+    rb.classList.remove('locking');
+    rb.style.setProperty('--p', 0);
+  };
+  const lockStep = (now) => {
+    if (!lock) return;
+    const k = Math.min(1, (now - lock.t0) / LOCK_MS);
+    rb.style.setProperty('--p', k.toFixed(3));
+    const t = Math.floor(k * 5);
+    if (t > lock.ticks) {
+      lock.ticks = t;
+      sfx.tick(t + 2);
+      buzz(6);
+    }
+    if (k >= 1) {
+      endLock();
+      lockBet();
+      return;
+    }
+    lock.raf = requestAnimationFrame(lockStep);
+  };
   const canStart = () => {
-    if (busy || hold) return false;
+    if (busy || hold || lock) return false;
     if (!d.climb && (bet < 1 || bet > d.profile.bankroll)) return false;
     return true;
   };
@@ -355,6 +409,14 @@ function wireHoldToRoll() {
     if (!canStart()) return;
     ev.preventDefault();
     unlock();
+    if (!d.climb) {
+      rb.setPointerCapture?.(ev.pointerId);
+      buzz(8);
+      lock = { t0: performance.now(), ticks: 0, raf: 0 };
+      rb.classList.add('locking');
+      lock.raf = requestAnimationFrame(lockStep);
+      return;
+    }
     rb.setPointerCapture?.(ev.pointerId);
     buzz(10);
     busy = holding = true;
@@ -364,6 +426,7 @@ function wireHoldToRoll() {
     hold.raf = requestAnimationFrame(loop);
   });
   const release = async () => {
+    if (lock) return endLock(); // let go early: no lock
     if (!hold) return;
     const h = hold;
     const power = powerAt(performance.now());
@@ -382,6 +445,7 @@ function wireHoldToRoll() {
   // Keyboard (Enter/Space): roll at medium strength.
   rb.addEventListener('click', async (ev) => {
     if (ev.detail !== 0 || !canStart()) return;
+    if (!d.climb) return lockBet();
     busy = true;
     await prepHold();
     onRoll(0.6);

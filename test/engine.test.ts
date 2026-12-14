@@ -439,6 +439,21 @@ describe('DICEY Spell', () => {
     expect(d.profile.stats.paid + d.profile.stats.busts).toBe(400);
   });
 
+  test('locking a bet takes it off the bankroll and survives a reload', () => {
+    const store = memoryStorage();
+    const d = new Dicey(store, seededRng(5));
+    const start = d.profile.bankroll;
+    d.spellLock(250);
+    expect(d.profile.bankroll).toBe(start - 250);
+    expect(d.climb).toEqual({ bet: 250, kept: [] });
+    expect(() => d.spellLock(10)).toThrow();
+    const again = new Dicey(store, seededRng(6));
+    expect(again.climb).toEqual({ bet: 250, kept: [] });
+    const r = again.spellRoll();
+    expect(r.faces.length).toBe(5);
+    expect(again.profile.stats.hands).toBe(1);
+  });
+
   test('fitBet clamps to the bankroll', () => {
     expect(fitBet(100, 5000)).toBe(100);
     expect(fitBet(5000, 300)).toBe(250);

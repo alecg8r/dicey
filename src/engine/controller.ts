@@ -242,21 +242,25 @@ export class Dicey {
     this.commit({ ...this.profile, pokerBet: bet });
   }
 
-  /** Roll. With no climb going, this puts `bet` down first. A bust loses the bet;
+  /** Lock a bet in: it comes off the bankroll and a climb starts with no letters yet. */
+  spellLock(bet: number) {
+    const p = this.profile;
+    if (p.spell) throw new Error('bet already locked');
+    bet = Math.floor(bet);
+    if (!(bet >= 1) || bet > p.bankroll) throw new Error('bad bet');
+    const st = { ...p.stats, hands: (p.stats.hands ?? 0) + 1, wagered: (p.stats.wagered ?? 0) + bet };
+    this.commit({ ...p, bankroll: p.bankroll - bet, pokerBet: bet, spell: { bet, kept: [] }, stats: st });
+    return this.climb!;
+  }
+
+  /** Roll. With no bet locked, this locks `bet` first. A bust loses the bet;
    *  spelling the whole word pays the top rung. */
   spellRoll(bet?: number): SpellRoll & { win: number } {
-    let p = this.profile;
+    if (!this.profile.spell) this.spellLock(bet ?? NaN);
+    const p = this.profile;
     let st = { ...p.stats };
     const add = (k: string, n = 1) => (st[k] = (st[k] ?? 0) + n);
-    let h = p.spell ?? null;
-    if (!h) {
-      bet = Math.floor(bet ?? NaN);
-      if (!(bet >= 1) || bet > p.bankroll) throw new Error('bad bet');
-      h = { bet, kept: [] };
-      add('hands');
-      add('wagered', bet);
-      p = { ...p, bankroll: p.bankroll - bet, pokerBet: bet };
-    }
+    const h = p.spell!;
     const r = rollSpell(h, this.rng);
     if (!r.bust && !r.done) {
       this.commit({ ...p, spell: { bet: h.bet, kept: r.kept }, stats: st });
