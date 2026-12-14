@@ -70,7 +70,11 @@ function migrate(raw: unknown): Profile | null {
   delete out.poker;
   const h = p.spell as any;
   const okClimb = h && num(h.bet, 0) >= 1 && Array.isArray(h.kept) && h.kept.length <= 4 && h.kept.every((f: unknown) => typeof f === 'string' && f.length === 1 && '$DICEY'.includes(f));
-  if (okClimb) out.spell = { bet: Math.floor(h.bet), kept: [...h.kept] };
+  if (okClimb) {
+    out.spell = { bet: Math.floor(h.bet), kept: [...h.kept] };
+    const hot = Math.floor(num(h.hot, 0));
+    if (hot >= 1) out.spell.hot = Math.min(hot, 40);
+  }
   else {
     if (h && num(h.bet, 0) >= 1) out.bankroll += Math.floor(h.bet); // unreadable climb: give the bet back
     delete out.spell;

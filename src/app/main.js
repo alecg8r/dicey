@@ -3,7 +3,7 @@
 // die in green and climbs the ladder; roll the dice left or cash out. A miss busts.
 // All rules and money live in the engine; this file only shows state and forwards taps.
 
-import { Dicey, BETS, WORD, LADDER, payout, hitChance, START_BANKROLL } from '../engine/index.ts';
+import { Dicey, BETS, WORD, LADDER, payout, stakeMult, hitChance, START_BANKROLL } from '../engine/index.ts';
 import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
 import { letterSvg } from './letters.js';
@@ -29,6 +29,7 @@ d.retireOldModes(); // Ladder, My Table, Risk and Poker are gone: anything ridin
 let view = null;
 let busy = false; // dice are moving or money is counting
 let holding = false; // finger on the roll button
+let armWait = false; // bet just locked: Hold to roll waits for the finger to lift
 let bet = d.betSize;
 let mark = null; // stamped word on the table
 let ended = null; // how the last climb ended: { rung, cashed }
@@ -52,12 +53,17 @@ function renderHome() {
 function buildLadder() {
   $('ladder').innerHTML = WORD.map((l, i) => `<li><i>${letterSvg(l)}</i><span class="lx num">${LADDER[i]}x</span><b class="lv num"></b></li>`).join('');
 }
+const xs = (x) => `${+x.toFixed(2)}x`;
+const hotsNow = () => d.climb?.hot ?? ended?.hots ?? 0;
 function renderLadder() {
   const c = d.climb;
   const b = c?.bet ?? bet;
+  const hots = hotsNow();
   const got = c ? c.kept.length : ended?.rung ?? 0;
+  $('ladder').classList.toggle('hot', hots > 0);
   [...$('ladder').children].forEach((li, i) => {
-    li.querySelector('.lv').textContent = shortMoney(payout(b, i + 1));
+    li.querySelector('.lx').textContent = xs(LADDER[i] * stakeMult(hots));
+    li.querySelector('.lv').textContent = shortMoney(payout(b, i + 1, hots));
     li.classList.toggle('got', i < got && !ended?.bust);
     li.classList.toggle('next', !!c && i === got);
     li.classList.toggle('cash', !!ended?.cashed && i === ended.rung - 1);
@@ -76,11 +82,12 @@ function renderControls() {
   $('bet-up').disabled = !!c || busy || i < 0 || i >= BETS.length - 1 || BETS[i + 1] > d.profile.bankroll;
   $('bet-box').classList.toggle('locked', !!c);
   $('bet-label').textContent = c ? 'LOCKED' : 'BET';
-  $('btn-roll').querySelector('span').textContent = c ? 'Hold to roll' : 'Hold to lock bet';
-  const climbing = !!c && c.kept.length > 0;
+  $('btn-roll').querySelector('span').textContent = armWait === true ? 'Bet locked' : c ? 'Hold to roll' : 'Hold to lock bet';
+  $('btn-roll').classList.toggle('armwait', armWait === true);
+  const climbing = !!c && (c.kept.length > 0 || !!c.hot);
   document.querySelector('.betrow').hidden = climbing;
   $('btn-cash').hidden = !climbing;
-  if (climbing) $('cash-amt').textContent = money(payout(c.bet, c.kept.length));
+  if (climbing) $('cash-amt').textContent = money(payout(c.bet, c.kept.length, c.hot ?? 0));
   $('btn-cash').disabled = busy;
   $('btn-roll').disabled = busy && !holding;
 }
@@ -96,7 +103,8 @@ function renderGame() {
   const c = d.climb;
   if (c) {
     const k = c.kept.length;
-    status(`${k ? '' : 'Bet locked · '}Roll ${5 - k} for <b>${WORD[k]}</b> · ${pct(k)} to hit`);
+    const lead = c.hot ? `<b class="hotx">HOT ${xs(stakeMult(c.hot))}</b> · ` : k ? '' : 'Bet locked · ';
+    status(`${lead}Roll ${5 - k} for <b>${WORD[k]}</b> · ${pct(k)} to hit`);
   } else if (!ended) status('Pick a bet, then hold to lock it');
 }
 
@@ -149,6 +157,7 @@ async function onRoll(power) {
   }
   await view.throw(r.faces, 'player', false, power);
   if (r.bust) return bust(r);
+  if (r.hot) return hotDice(r);
   // Hit: the die with the letter lifts out and locks in green.
   sfx.pop(r.rung + 1);
   buzz(14);
@@ -159,7 +168,7 @@ async function onRoll(power) {
 }
 
 async function bust(r) {
-  ended = { rung: r.rung, bust: true };
+  ended = { rung: r.rung, bust: true, hots: r.hots };
   view.bust();
   await wait(220);
   mark = stamp($('dice'), 'BUST', '#FFFFFF', -6 + Math.random() * 5);
@@ -170,9 +179,35 @@ async function bust(r) {
   await finish();
 }
 
+// Hot dice: the first roll spelled the whole word. All five line up in green,
+// the stake grows 1.5x and every die frees up for a new climb from D.
+async function hotDice(r) {
+  const order = [];
+  for (const l of WORD) {
+    let i = r.faces.findIndex((f, j) => f === l && !order.includes(j));
+    if (i < 0) i = r.faces.findIndex((f, j) => f === '$' && !order.includes(j));
+    order.push(i);
+  }
+  sfx.pop(6);
+  buzz([14, 30, 14]);
+  await view.keep(order);
+  for (let i = 0; i < 5; i++) setTimeout(() => view.hop(i, 320), i * 70);
+  await wait(240);
+  mark = stamp($('dice'), 'HOT DICE', '#2BD46A', -5 + Math.random() * 4);
+  sfx.stamp?.(1.15);
+  view.kick(0.25);
+  buzz([24, 40, 30]);
+  const lad = $('ladder');
+  lad.classList.remove('heat');
+  void lad.offsetWidth;
+  lad.classList.add('heat');
+  busy = false;
+  renderGame();
+}
+
 // The whole word: top rung pays.
 async function spelled(r) {
-  ended = { rung: 5, cashed: true };
+  ended = { rung: 5, cashed: true, hots: r.hots };
   renderLadder();
   for (let i = 0; i < 5; i++) setTimeout(() => view.hop(i, 320), i * 70);
   await wait(260);
@@ -184,7 +219,7 @@ async function spelled(r) {
   await wait(380);
   sfx.win();
   await countResult(r.win, 1400);
-  status(`<b>DICEY</b> pays ${LADDER[4]}x`);
+  status(`<b>DICEY</b> pays ${xs(LADDER[4] * stakeMult(r.hots))}`);
   await bumpBank(d.profile.bankroll - r.win, d.profile.bankroll);
   await finish();
 }
@@ -216,17 +251,18 @@ async function lockBet() {
 }
 
 async function cashOut() {
-  if (busy || !d.climb?.kept.length) return;
+  if (busy || !d.climb || (!d.climb.kept.length && !d.climb.hot)) return;
   busy = true;
   const rung = d.climb.kept.length;
+  const hots = d.climb.hot ?? 0;
   const win = d.spellCash();
-  ended = { rung, cashed: true };
+  ended = { rung, cashed: true, hots };
   renderControls();
   renderLadder();
   buzz(18);
   sfx.win();
   await countResult(win, 650);
-  status(`Cashed at <b>${WORD[rung - 1]}</b> · ${LADDER[rung - 1]}x`);
+  status(rung ? `Cashed at <b>${WORD[rung - 1]}</b> · ${xs(LADDER[rung - 1] * stakeMult(hots))}` : `Cashed <b>hot dice</b> · ${xs(stakeMult(hots))}`);
   await bumpBank(d.profile.bankroll - win, d.profile.bankroll);
   await finish();
 }
@@ -394,18 +430,36 @@ function wireHoldToRoll() {
       buzz(6);
     }
     if (k >= 1) {
-      endLock();
+      // Locked. This press is spent: Hold to roll arms only after the finger lifts.
+      lock.done = true;
+      armWait = true;
+      rb.style.setProperty('--p', 1);
       lockBet();
       return;
     }
     lock.raf = requestAnimationFrame(lockStep);
   };
+  let lastPointer = 0;
+  // After the lift, the label slides from "Bet locked" to "Hold to roll", then it arms.
+  const arm = () => {
+    rb.classList.remove('swap');
+    void rb.offsetWidth;
+    rb.classList.add('swap');
+    setTimeout(() => {
+      armWait = false;
+      renderControls();
+    }, 280);
+    armWait = 'swap';
+    renderControls();
+    rb.querySelector('span').textContent = 'Hold to roll';
+  };
   const canStart = () => {
-    if (busy || hold || lock) return false;
+    if (busy || hold || lock || armWait) return false;
     if (!d.climb && (bet < 1 || bet > d.profile.bankroll)) return false;
     return true;
   };
   rb.addEventListener('pointerdown', (ev) => {
+    lastPointer = performance.now();
     if (!canStart()) return;
     ev.preventDefault();
     unlock();
@@ -426,7 +480,13 @@ function wireHoldToRoll() {
     hold.raf = requestAnimationFrame(loop);
   });
   const release = async () => {
-    if (lock) return endLock(); // let go early: no lock
+    lastPointer = performance.now();
+    if (lock) {
+      const done = lock.done;
+      endLock(); // let go early: no lock
+      if (done) arm();
+      return;
+    }
     if (!hold) return;
     const h = hold;
     const power = powerAt(performance.now());
@@ -444,7 +504,8 @@ function wireHoldToRoll() {
   rb.addEventListener('contextmenu', (ev) => ev.preventDefault());
   // Keyboard (Enter/Space): roll at medium strength.
   rb.addEventListener('click', async (ev) => {
-    if (ev.detail !== 0 || !canStart()) return;
+    // Real keyboard only: a touch can fire a click right after the lift.
+    if (ev.detail !== 0 || performance.now() - lastPointer < 800 || !canStart()) return;
     if (!d.climb) return lockBet();
     busy = true;
     await prepHold();

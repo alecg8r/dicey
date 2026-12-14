@@ -21,7 +21,7 @@ import {
   type Profile,
 } from './career';
 import { load, save, type Storage } from './save';
-import { rollSpell, payout, fitBet, type SpellRoll } from './spell';
+import { rollSpell, payout, fitBet, type SpellRoll, type SpellHand } from './spell';
 
 export type CpuAction = { t: 'roll' } | { t: 'keep'; indices: number[] } | { t: 'bank' } | { t: 'none' };
 
@@ -262,8 +262,11 @@ export class Dicey {
     const add = (k: string, n = 1) => (st[k] = (st[k] ?? 0) + n);
     const h = p.spell!;
     const r = rollSpell(h, this.rng);
+    if (r.hot) add('hot');
     if (!r.bust && !r.done) {
-      this.commit({ ...p, spell: { bet: h.bet, kept: r.kept }, stats: st });
+      const next: SpellHand = { bet: h.bet, kept: r.kept };
+      if (r.hots) next.hot = r.hots;
+      this.commit({ ...p, spell: next, stats: st });
       return { ...r, win: 0 };
     }
     let win = 0;
@@ -272,7 +275,7 @@ export class Dicey {
       add('bust_' + r.rung);
       st.streak = 0;
     } else {
-      win = payout(h.bet, r.rung);
+      win = payout(h.bet, r.rung, r.hots);
       st = this.payStats(st, h.bet, win, r.rung);
     }
     const after: Profile = { ...p, bankroll: p.bankroll + win, spell: null, stats: st };
@@ -284,8 +287,8 @@ export class Dicey {
   /** Take the money for the letters locked so far. */
   spellCash(): number {
     const h = this.climb;
-    if (!h || !h.kept.length) throw new Error('nothing to cash');
-    const win = payout(h.bet, h.kept.length);
+    if (!h || (!h.kept.length && !h.hot)) throw new Error('nothing to cash');
+    const win = payout(h.bet, h.kept.length, h.hot ?? 0);
     const st = this.payStats({ ...this.profile.stats }, h.bet, win, h.kept.length);
     const after: Profile = { ...this.profile, bankroll: this.profile.bankroll + win, spell: null, stats: st };
     logWorth(after);

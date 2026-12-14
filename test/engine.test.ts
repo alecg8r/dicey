@@ -409,11 +409,13 @@ describe('DICEY Spell', () => {
   });
 
   test('payout ladder and hit chances', () => {
-    expect(LADDER).toEqual([1.1, 1.4, 2, 3.6, 10.8]);
+    expect(LADDER).toEqual([1, 1.25, 1.8, 3.2, 9.6]);
     expect(payout(100, 0)).toBe(0);
-    expect(payout(100, 1)).toBe(110);
-    expect(payout(25, 1)).toBe(27);
-    expect(payout(100, 5)).toBe(1080);
+    expect(payout(100, 1)).toBe(100);
+    expect(payout(25, 2)).toBe(31);
+    expect(payout(100, 5)).toBe(960);
+    expect(payout(100, 0, 1)).toBe(150);
+    expect(payout(100, 5, 2)).toBe(2160);
     expect(hitChance(4)).toBeCloseTo(1 / 3);
   });
 
@@ -430,8 +432,11 @@ describe('DICEY Spell', () => {
         expect(again.climb).toEqual(d.climb);
         r = d.spellRoll();
       }
-      const win = d.climb ? d.spellCash() : r.win;
-      if (!r.bust || win) expect(win).toBe(payout(bet, d.climb ? 0 : r.rung) || win);
+      const c = d.climb;
+      const win = c ? d.spellCash() : r.win;
+      if (c) expect(win).toBe(payout(bet, c.kept.length, c.hot ?? 0));
+      else if (r.bust) expect(win).toBe(0);
+      else expect(win).toBe(payout(bet, 5, r.hots));
       total = d.profile.bankroll;
       expect(d.climb).toBeNull();
     }
@@ -452,6 +457,29 @@ describe('DICEY Spell', () => {
     const r = again.spellRoll();
     expect(r.faces.length).toBe(5);
     expect(again.profile.stats.hands).toBe(1);
+  });
+
+  test('hot dice: all of DICEY on a first roll frees the dice and grows the stake', () => {
+    const { spellsAll } = require('../src/engine/spell');
+    expect(spellsAll(['D', 'I', 'C', 'E', 'Y'])).toBe(true);
+    expect(spellsAll(['$', 'I', '$', 'E', 'Y'])).toBe(true);
+    expect(spellsAll(['D', 'D', 'C', 'E', 'Y'])).toBe(false);
+    const r = rollSpell({ bet: 100, kept: [] }, fixed('YCDE$'));
+    expect(r.hot).toBe(true);
+    expect(r.kept).toEqual([]);
+    expect(r.hots).toBe(1);
+    expect(rollSpell({ bet: 100, kept: ['D'] }, fixed('ICDEY')).hot).toBe(false); // only on a lap's first roll
+    const store = memoryStorage();
+    const d = new Dicey(store, fixed('DICEY'));
+    const start = d.profile.bankroll;
+    d.spellLock(100);
+    expect(d.spellRoll().hot).toBe(true);
+    expect(d.climb).toEqual({ bet: 100, kept: [], hot: 1 });
+    expect(new Dicey(store, seededRng(1)).climb).toEqual({ bet: 100, kept: [], hot: 1 });
+    expect(d.spellRoll().hots).toBe(2);
+    expect(d.spellCash()).toBe(225);
+    expect(d.profile.bankroll).toBe(start + 125);
+    expect(d.profile.stats.hot).toBe(2);
   });
 
   test('fitBet clamps to the bankroll', () => {

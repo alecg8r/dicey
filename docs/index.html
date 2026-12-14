@@ -87,6 +87,15 @@ h1,h2,p{margin:0}
 #btn-roll{align-self:center;width:min(100%,320px);margin-top:4px;overflow:hidden;isolation:isolate}
 #btn-roll .fill{position:absolute;inset:0;z-index:-1;background:var(--go);transform-origin:left center;transform:scaleX(var(--p,0))}
 #btn-roll.locking{transform:translateY(4px);box-shadow:0 1px 0 #4A4A4A}
+#btn-roll.armwait{transform:translateY(4px);box-shadow:0 1px 0 #4A4A4A}
+#btn-roll.armwait .fill{transform:scaleX(1)}
+#btn-roll.swap .fill{animation:fillout .28s ease-in forwards}
+#btn-roll.swap span{display:inline-block;animation:swapin .28s cubic-bezier(.2,.9,.3,1.3)}
+@keyframes fillout{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes swapin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+#ladder.heat{animation:heat .7s ease-out}
+@keyframes heat{0%{filter:none}30%{filter:drop-shadow(0 0 10px var(--go))}100%{filter:none}}
+.hotx{color:var(--go)}
 .betbox.locked small,.betbox.locked b{color:var(--go)}
 .betbox.lockpop{animation:pop .42s cubic-bezier(.2,1.8,.4,1) both}
 #btn-cash{align-self:center;height:50px;min-width:220px;padding:0 26px;border-radius:16px;border:2.5px solid var(--go);color:var(--go);font-size:22px;font-weight:700}
@@ -650,9 +659,12 @@ function migrate(raw) {
   delete out.poker;
   const h = p.spell;
   const okClimb = h && num(h.bet, 0) >= 1 && Array.isArray(h.kept) && h.kept.length <= 4 && h.kept.every((f) => typeof f === "string" && f.length === 1 && "$DICEY".includes(f));
-  if (okClimb)
+  if (okClimb) {
     out.spell = { bet: Math.floor(h.bet), kept: [...h.kept] };
-  else {
+    const hot = Math.floor(num(h.hot, 0));
+    if (hot >= 1)
+      out.spell.hot = Math.min(hot, 40);
+  } else {
     if (h && num(h.bet, 0) >= 1)
       out.bankroll += Math.floor(h.bet);
     delete out.spell;
@@ -691,16 +703,25 @@ function browserStorage() {
 }
 // src/engine/spell.ts
 var WORD = ["D", "I", "C", "E", "Y"];
-var LADDER = [1.1, 1.4, 2, 3.6, 10.8];
-var payout = (bet, rung) => rung >= 1 ? Math.floor(bet * LADDER[rung - 1] + 0.000000001) : 0;
+var LADDER = [1, 1.25, 1.8, 3.2, 9.6];
+var HOT = 1.5;
+var stakeMult = (hots = 0) => HOT ** hots;
+var payout = (bet, rung, hots = 0) => rung >= 1 || hots > 0 ? Math.floor(bet * stakeMult(hots) * (rung >= 1 ? LADDER[rung - 1] : 1) + 0.000000001) : 0;
+function spellsAll(faces) {
+  const missing = WORD.filter((l) => !faces.includes(l)).length;
+  return faces.filter((f) => f === "$").length >= missing;
+}
 function rollSpell(h, rng) {
   const need = WORD[h.kept.length];
   const faces = rollDice(WORD.length - h.kept.length, rng);
+  const hots = h.hot ?? 0;
+  if (!h.kept.length && spellsAll(faces))
+    return { faces, hit: -1, kept: [], rung: 0, bust: false, done: false, hot: true, hots: hots + 1 };
   let hit = faces.indexOf(need);
   if (hit < 0)
     hit = faces.indexOf("$");
   const kept = hit < 0 ? h.kept : [...h.kept, faces[hit]];
-  return { faces, hit, kept, rung: kept.length, bust: hit < 0, done: kept.length === WORD.length };
+  return { faces, hit, kept, rung: kept.length, bust: hit < 0, done: kept.length === WORD.length, hot: false, hots };
 }
 var hitChance = (rung) => 1 - (4 / 6) ** (WORD.length - rung);
 var BETS = [10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 1e4, 25000, 50000, 1e5, 250000, 500000, 1e6];
@@ -931,8 +952,13 @@ class Dicey {
     const add = (k, n = 1) => st[k] = (st[k] ?? 0) + n;
     const h = p.spell;
     const r = rollSpell(h, this.rng);
+    if (r.hot)
+      add("hot");
     if (!r.bust && !r.done) {
-      this.commit({ ...p, spell: { bet: h.bet, kept: r.kept }, stats: st });
+      const next = { bet: h.bet, kept: r.kept };
+      if (r.hots)
+        next.hot = r.hots;
+      this.commit({ ...p, spell: next, stats: st });
       return { ...r, win: 0 };
     }
     let win = 0;
@@ -941,7 +967,7 @@ class Dicey {
       add("bust_" + r.rung);
       st.streak = 0;
     } else {
-      win = payout(h.bet, r.rung);
+      win = payout(h.bet, r.rung, r.hots);
       st = this.payStats(st, h.bet, win, r.rung);
     }
     const after = { ...p, bankroll: p.bankroll + win, spell: null, stats: st };
@@ -951,9 +977,9 @@ class Dicey {
   }
   spellCash() {
     const h = this.climb;
-    if (!h || !h.kept.length)
+    if (!h || !h.kept.length && !h.hot)
       throw new Error("nothing to cash");
-    const win = payout(h.bet, h.kept.length);
+    const win = payout(h.bet, h.kept.length, h.hot ?? 0);
     const st = this.payStats({ ...this.profile.stats }, h.bet, win, h.kept.length);
     const after = { ...this.profile, bankroll: this.profile.bankroll + win, spell: null, stats: st };
     logWorth(after);
@@ -2439,6 +2465,7 @@ d.retireOldModes();
 var view = null;
 var busy = false;
 var holding = false;
+var armWait = false;
 var bet = d.betSize;
 var mark = null;
 var ended = null;
@@ -2458,12 +2485,17 @@ function renderHome() {
 function buildLadder() {
   $("ladder").innerHTML = WORD.map((l, i) => `<li><i>${letterSvg(l)}</i><span class="lx num">${LADDER[i]}x</span><b class="lv num"></b></li>`).join("");
 }
+var xs = (x) => `${+x.toFixed(2)}x`;
+var hotsNow = () => d.climb?.hot ?? ended?.hots ?? 0;
 function renderLadder() {
   const c = d.climb;
   const b = c?.bet ?? bet;
+  const hots = hotsNow();
   const got = c ? c.kept.length : ended?.rung ?? 0;
+  $("ladder").classList.toggle("hot", hots > 0);
   [...$("ladder").children].forEach((li, i) => {
-    li.querySelector(".lv").textContent = shortMoney(payout(b, i + 1));
+    li.querySelector(".lx").textContent = xs(LADDER[i] * stakeMult(hots));
+    li.querySelector(".lv").textContent = shortMoney(payout(b, i + 1, hots));
     li.classList.toggle("got", i < got && !ended?.bust);
     li.classList.toggle("next", !!c && i === got);
     li.classList.toggle("cash", !!ended?.cashed && i === ended.rung - 1);
@@ -2480,12 +2512,13 @@ function renderControls() {
   $("bet-up").disabled = !!c || busy || i < 0 || i >= BETS.length - 1 || BETS[i + 1] > d.profile.bankroll;
   $("bet-box").classList.toggle("locked", !!c);
   $("bet-label").textContent = c ? "LOCKED" : "BET";
-  $("btn-roll").querySelector("span").textContent = c ? "Hold to roll" : "Hold to lock bet";
-  const climbing = !!c && c.kept.length > 0;
+  $("btn-roll").querySelector("span").textContent = armWait === true ? "Bet locked" : c ? "Hold to roll" : "Hold to lock bet";
+  $("btn-roll").classList.toggle("armwait", armWait === true);
+  const climbing = !!c && (c.kept.length > 0 || !!c.hot);
   document.querySelector(".betrow").hidden = climbing;
   $("btn-cash").hidden = !climbing;
   if (climbing)
-    $("cash-amt").textContent = money(payout(c.bet, c.kept.length));
+    $("cash-amt").textContent = money(payout(c.bet, c.kept.length, c.hot ?? 0));
   $("btn-cash").disabled = busy;
   $("btn-roll").disabled = busy && !holding;
 }
@@ -2499,7 +2532,8 @@ function renderGame() {
   const c = d.climb;
   if (c) {
     const k = c.kept.length;
-    status(`${k ? "" : "Bet locked · "}Roll ${5 - k} for <b>${WORD[k]}</b> · ${pct(k)} to hit`);
+    const lead = c.hot ? `<b class="hotx">HOT ${xs(stakeMult(c.hot))}</b> · ` : k ? "" : "Bet locked · ";
+    status(`${lead}Roll ${5 - k} for <b>${WORD[k]}</b> · ${pct(k)} to hit`);
   } else if (!ended)
     status("Pick a bet, then hold to lock it");
 }
@@ -2548,6 +2582,8 @@ async function onRoll(power) {
   await view.throw(r.faces, "player", false, power);
   if (r.bust)
     return bust(r);
+  if (r.hot)
+    return hotDice(r);
   sfx.pop(r.rung + 1);
   buzz(14);
   await view.keep([r.hit]);
@@ -2557,7 +2593,7 @@ async function onRoll(power) {
   renderGame();
 }
 async function bust(r) {
-  ended = { rung: r.rung, bust: true };
+  ended = { rung: r.rung, bust: true, hots: r.hots };
   view.bust();
   await wait2(220);
   mark = stamp($("dice"), "BUST", "#FFFFFF", -6 + Math.random() * 5);
@@ -2567,8 +2603,33 @@ async function bust(r) {
   status(`No <b>${WORD[r.rung]}</b> · bust`);
   await finish();
 }
+async function hotDice(r) {
+  const order = [];
+  for (const l of WORD) {
+    let i = r.faces.findIndex((f, j) => f === l && !order.includes(j));
+    if (i < 0)
+      i = r.faces.findIndex((f, j) => f === "$" && !order.includes(j));
+    order.push(i);
+  }
+  sfx.pop(6);
+  buzz([14, 30, 14]);
+  await view.keep(order);
+  for (let i = 0;i < 5; i++)
+    setTimeout(() => view.hop(i, 320), i * 70);
+  await wait2(240);
+  mark = stamp($("dice"), "HOT DICE", "#2BD46A", -5 + Math.random() * 4);
+  sfx.stamp?.(1.15);
+  view.kick(0.25);
+  buzz([24, 40, 30]);
+  const lad = $("ladder");
+  lad.classList.remove("heat");
+  lad.offsetWidth;
+  lad.classList.add("heat");
+  busy = false;
+  renderGame();
+}
 async function spelled(r) {
-  ended = { rung: 5, cashed: true };
+  ended = { rung: 5, cashed: true, hots: r.hots };
   renderLadder();
   for (let i = 0;i < 5; i++)
     setTimeout(() => view.hop(i, 320), i * 70);
@@ -2581,7 +2642,7 @@ async function spelled(r) {
   await wait2(380);
   sfx.win();
   await countResult(r.win, 1400);
-  status(`<b>DICEY</b> pays ${LADDER[4]}x`);
+  status(`<b>DICEY</b> pays ${xs(LADDER[4] * stakeMult(r.hots))}`);
   await bumpBank(d.profile.bankroll - r.win, d.profile.bankroll);
   await finish();
 }
@@ -2611,18 +2672,19 @@ async function lockBet() {
   renderGame();
 }
 async function cashOut() {
-  if (busy || !d.climb?.kept.length)
+  if (busy || !d.climb || !d.climb.kept.length && !d.climb.hot)
     return;
   busy = true;
   const rung = d.climb.kept.length;
+  const hots = d.climb.hot ?? 0;
   const win = d.spellCash();
-  ended = { rung, cashed: true };
+  ended = { rung, cashed: true, hots };
   renderControls();
   renderLadder();
   buzz(18);
   sfx.win();
   await countResult(win, 650);
-  status(`Cashed at <b>${WORD[rung - 1]}</b> · ${LADDER[rung - 1]}x`);
+  status(rung ? `Cashed at <b>${WORD[rung - 1]}</b> · ${xs(LADDER[rung - 1] * stakeMult(hots))}` : `Cashed <b>hot dice</b> · ${xs(stakeMult(hots))}`);
   await bumpBank(d.profile.bankroll - win, d.profile.bankroll);
   await finish();
 }
@@ -2779,20 +2841,36 @@ function wireHoldToRoll() {
       buzz(6);
     }
     if (k >= 1) {
-      endLock();
+      lock.done = true;
+      armWait = true;
+      rb.style.setProperty("--p", 1);
       lockBet();
       return;
     }
     lock.raf = requestAnimationFrame(lockStep);
   };
+  let lastPointer = 0;
+  const arm = () => {
+    rb.classList.remove("swap");
+    rb.offsetWidth;
+    rb.classList.add("swap");
+    setTimeout(() => {
+      armWait = false;
+      renderControls();
+    }, 280);
+    armWait = "swap";
+    renderControls();
+    rb.querySelector("span").textContent = "Hold to roll";
+  };
   const canStart = () => {
-    if (busy || hold || lock)
+    if (busy || hold || lock || armWait)
       return false;
     if (!d.climb && (bet < 1 || bet > d.profile.bankroll))
       return false;
     return true;
   };
   rb.addEventListener("pointerdown", (ev) => {
+    lastPointer = performance.now();
     if (!canStart())
       return;
     ev.preventDefault();
@@ -2814,8 +2892,14 @@ function wireHoldToRoll() {
     hold.raf = requestAnimationFrame(loop);
   });
   const release = async () => {
-    if (lock)
-      return endLock();
+    lastPointer = performance.now();
+    if (lock) {
+      const done = lock.done;
+      endLock();
+      if (done)
+        arm();
+      return;
+    }
     if (!hold)
       return;
     const h = hold;
@@ -2833,7 +2917,7 @@ function wireHoldToRoll() {
   rb.addEventListener("pointercancel", release);
   rb.addEventListener("contextmenu", (ev) => ev.preventDefault());
   rb.addEventListener("click", async (ev) => {
-    if (ev.detail !== 0 || !canStart())
+    if (ev.detail !== 0 || performance.now() - lastPointer < 800 || !canStart())
       return;
     if (!d.climb)
       return lockBet();
