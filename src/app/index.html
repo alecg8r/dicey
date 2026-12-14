@@ -109,8 +109,17 @@ h1,h2,p{margin:0}
 .hl-lvl{flex-direction:row;align-items:center;gap:10px;min-width:0}
 .hl-lvl b{font-size:18px}.hl-lvl i{width:84px;height:9px}.hl-lvl s{background:var(--go)}
 #home .logo{margin-top:auto}
-#home-play{margin-top:52px}
-#home .nextpay{margin-bottom:auto}
+#home-play{margin-top:52px;margin-bottom:auto}
+.tr{display:flex;align-items:center;gap:10px}
+.gear{width:46px;height:46px;border-radius:50%;background:#171717;border:2px solid #2a2a2a;display:grid;place-items:center;padding:0;color:var(--fg);transition:transform .08s}
+.gear:active{transform:scale(.92) rotate(30deg)}
+.gear svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.setlist{display:flex;flex-direction:column;gap:10px;margin-top:8px}
+.setrow{display:flex;align-items:center;justify-content:space-between;background:#161616;border:2px solid #2a2a2a;border-radius:18px;padding:16px 18px;color:var(--fg);font:inherit;font-size:20px;text-align:left}
+.sw{width:52px;height:30px;border-radius:99px;background:#333;position:relative;transition:background .2s}
+.sw i{position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;transition:transform .2s}
+.setrow[aria-checked="true"] .sw{background:var(--go)}
+.setrow[aria-checked="true"] .sw i{transform:translateX(22px)}
 .hlinks{display:flex;justify-content:center;gap:40px;margin:22px 0 auto}
 
 /* dice everywhere: white, black letters */
@@ -213,11 +222,10 @@ h1,h2,p{margin:0}
 <section class="screen tabbed" id="home" hidden>
   <div class="topbar">
     <div class="lvl hl-lvl" id="lvl-h" aria-label="Level"><b>LV <span class="num">1</span></b><i><s></s></i></div>
-    <b class="bank pill num" id="bank-h" aria-label="Bankroll">$0</b>
+    <div class="tr"><b class="bank pill num" id="bank-h" aria-label="Bankroll">$0</b><button class="gear" id="go-settings" aria-label="Settings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button></div>
   </div>
-  <div class="logo" aria-label="DICEY"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--r:-7deg">D</i><i style="--r:5deg">I</i><i style="--r:-3deg">C</i><i style="--r:8deg">E</i><i style="--r:-5deg">Y</i></div><small>SPELL IT</small></div>
+  <div class="logo" aria-label="DICEY"><div class="tdice" id="logo-dice" aria-hidden="true"><i style="--r:-7deg">D</i><i style="--r:5deg">I</i><i style="--r:-3deg">C</i><i style="--r:8deg">E</i><i style="--r:-5deg">Y</i></div></div>
   <button class="ink xl" id="home-play"><span>Play</span></button>
-  <p class="nextpay t" id="next-pay"></p>
 </section>
 
 <section class="screen tabbed" id="shop" hidden>
@@ -240,6 +248,14 @@ h1,h2,p{margin:0}
   <div class="head"><button class="back" id="stats-back" aria-label="Home"></button><h1>Stats</h1><b class="bank num" id="bank-s" aria-label="Bankroll">$0</b></div>
   <div id="chart"><svg id="chart-svg" viewBox="0 0 340 200" preserveAspectRatio="none" aria-hidden="true"></svg><b class="num" id="chart-lo"></b><b class="num" id="chart-hi"></b></div>
   <div id="stat-grid" class="num"></div>
+</section>
+
+<section class="screen" id="settings" hidden>
+  <div class="head"><button class="back" id="settings-back" aria-label="Home"></button><h1>Settings</h1></div>
+  <div class="setlist">
+    <button class="setrow" id="set-sound" role="switch" aria-checked="true"><b>Sound</b><span class="sw"><i></i></span></button>
+    <button class="setrow" id="set-haptics" role="switch" aria-checked="true"><b>Vibration</b><span class="sw"><i></i></span></button>
+  </div>
 </section>
 
 <nav class="tabs" id="tabs" hidden>

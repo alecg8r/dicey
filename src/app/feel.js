@@ -21,7 +21,11 @@ export function unlock() {
   }
   if (ac.state === 'suspended') ac.resume();
 }
-const ready = () => ac && ac.state === 'running';
+// Player settings (Settings screen): sound and vibration, kept on this device.
+const KEY = 'dicey.settings';
+export const settings = (() => { try { return { sound: true, haptics: true, ...JSON.parse(localStorage.getItem(KEY) || '{}') }; } catch { return { sound: true, haptics: true }; } })();
+export function setSetting(k, v) { settings[k] = v; try { localStorage.setItem(KEY, JSON.stringify(settings)); } catch {} }
+const ready = () => settings.sound && ac && ac.state === 'running';
 
 function noise(t, dur, type, freq, q, vol) {
   const s = ac.createBufferSource();
@@ -133,6 +137,7 @@ function iosTap() {
 }
 const canVibrate = typeof navigator !== 'undefined' && 'vibrate' in navigator;
 export function buzz(pattern = 12) {
+  if (!settings.haptics) return;
   try {
     if (canVibrate) navigator.vibrate(pattern);
     else iosTap();

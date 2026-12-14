@@ -11,7 +11,7 @@ import { letterSvg } from './letters.js';
 import { loadLooks, tableArt, FEEL_K } from './looks.js';
 import { startIntro } from './intro.js';
 import { storage, connect } from './cloud.js';
-import { sfx, buzz, unlock } from './feel.js';
+import { sfx, buzz, unlock, settings, setSetting } from './feel.js';
 import { stamp, unstamp } from './moments.js';
 
 const $ = (id) => document.getElementById(id);
@@ -58,7 +58,6 @@ function renderLevel(level = d.profile.level ?? 1, xp = d.profile.xp ?? 0) {
     el.querySelector('s').style.width = (k * 100).toFixed(1) + '%';
     el.setAttribute('aria-label', `Level ${level}, ${Math.round(k * 100)}% to next`);
   }
-  $('next-pay').innerHTML = level >= MAX_LEVEL ? '' : `Level ${level + 1} pays <b>${money(levelCash(level + 1))}</b>`;
 }
 
 // ---------- shop: dice skins ----------
@@ -161,6 +160,11 @@ async function levelMoment(ups = d.takeLevelUps()) {
   }, big ? 2200 : 1500);
 }
 
+function renderSettings() {
+  $('set-sound').setAttribute('aria-checked', String(settings.sound));
+  $('set-haptics').setAttribute('aria-checked', String(settings.haptics));
+  show('settings');
+}
 function renderHome() {
   setBank();
   show('home');
@@ -671,6 +675,12 @@ async function boot() {
   $('btn-cash').onclick = cashOut;
   $('home-play').onclick = enterGame;
   $('go-home').onclick = renderHome;
+  $('go-settings').onclick = renderSettings;
+  $('settings-back').onclick = renderHome;
+  $('settings-back').innerHTML = ICON_BACK;
+  for (const [id, k] of [['set-sound', 'sound'], ['set-haptics', 'haptics']]) {
+    $(id).onclick = () => { setSetting(k, !settings[k]); renderSettings(); if (k === 'haptics' && settings.haptics) buzz(15); };
+  }
   $('go-stats').onclick = renderStats;
   $('go-shop').onclick = () => ((confirmId = null), renderShop());
   $('shop-back').onclick = renderHome;
