@@ -563,3 +563,22 @@ test('cut skins are refunded and taken off', () => {
   expect(d.skinsOwned).toEqual(['classic', 'jet']);
   expect(d.profile.skin).toBe('classic');
 });
+
+test('stats: profit timeline, best multiplier and biggest bet', () => {
+  const store = memoryStorage();
+  const d = new Dicey(store, seededRng(7));
+  let cashed = false;
+  for (let i = 0; i < 60 && !cashed; i++) {
+    d.spellLock(200);
+    const r = d.spellRoll();
+    if (!r.bust) { d.spellCash(); cashed = true; }
+  }
+  const p = d.profile;
+  expect(p.stats.bigBet).toBe(200);
+  expect(p.nets!.length).toBe(p.stats.hands);
+  expect(p.nets!.reduce((a, [, v]) => a + v, 0)).toBe(p.stats.won - p.stats.wagered);
+  if (cashed) expect(p.stats.bestMult).toBeGreaterThan(0);
+  expect(p.historyT!.length).toBeGreaterThan(0);
+  const again = new Dicey(store, seededRng(1)).profile;
+  expect(again.nets).toEqual(p.nets);
+});

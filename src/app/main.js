@@ -44,8 +44,10 @@ function show(id) {
   $('tabs').hidden = !TABBED.includes(id);
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('on', t.dataset.to === id);
 }
+// Money in the corner: a $ die, then the number without its $.
+const cashText = (n) => money(n).replace('$', '');
 function setBank(n = d.profile.bankroll) {
-  for (const id of ['bank-h', 'bank-g', 'bank-s', 'bank-sh']) $(id).textContent = money(n);
+  for (const id of ['bank-h', 'bank-g', 'bank-s', 'bank-sh']) $(id).textContent = cashText(n);
   renderLevel();
 }
 
@@ -415,7 +417,7 @@ async function bumpBank(from, to, id = 'bank-g') {
   await new Promise((done) => {
     const step = (now) => {
       const k = Math.min(1, (now - t0) / 420);
-      el.textContent = money(from + (to - from) * k);
+      el.textContent = cashText(from + (to - from) * k);
       if (k < 1) requestAnimationFrame(step);
       else done();
     };
@@ -474,36 +476,104 @@ async function refillMoment() {
 }
 
 // ---------- stats ----------
-function drawChart(series) {
-  const W = 340, H = 200, top = 22;
-  const lo = Math.min(...series), hi = Math.max(...series);
-  const span = hi - lo;
-  const y = (v) => (span ? top + (H - top) * (1 - (v - lo) / span) : top + (H - top) / 2);
-  const xy = series.map((v, i) => [series.length < 2 ? W : (W * i) / (series.length - 1), y(v)]);
-  if (series.length < 2) xy.unshift([0, xy[0][1]]);
-  const line = xy.map(([x, y], i) => (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1)).join(' ');
-  $('chart-svg').innerHTML =
-    `<path d="${line} L${W} ${H} L0 ${H} Z" fill="#fff" opacity=".08"/>` +
-    `<path d="${line}" stroke="#fff" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>`;
-  $('chart-lo').textContent = shortMoney(series[0]);
-  $('chart-hi').textContent = shortMoney(series[series.length - 1]);
+// ---------- stats ----------
+let statsRange = 'all';
+const RANGES = { day: 'TODAY’S PROFIT', week: 'THIS WEEK’S PROFIT', all: 'ALL-TIME PROFIT' };
+function rangeStart(r) {
+  if (r === 'all') return -Infinity;
+  const t = new Date();
+  t.setHours(0, 0, 0, 0);
+  return r === 'day' ? t.getTime() : Date.now() - 7 * 864e5;
+}
+const signed = (n) => (n < 0 ? '−' : '+') + money(Math.abs(n));
+function niceStep(span) {
+  const raw = span / 4, mag = 10 ** Math.floor(Math.log10(raw || 1));
+  return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((m) => m >= raw) || mag;
+}
+function drawChart(series, base, baseLabel, leftLabel, up) {
+  const box = $('chart'), svg = $('chart-svg');
+  const W = Math.max(200, box.clientWidth), H = Math.max(120, box.clientHeight) - 20;
+  svg.setAttribute('viewBox', `0 0 ${W} ${H + 20}`);
+  let lo = Math.min(base, ...series), hi = Math.max(base, ...series);
+  if (hi - lo < 1) { lo -= 100; hi += 100; }
+  const pad = (hi - lo) * 0.12;
+  lo -= pad; hi += pad;
+  const y = (v) => 8 + (H - 8) * (1 - (v - lo) / (hi - lo));
+  const x = (i) => (series.length < 2 ? W : (W * i) / (series.length - 1));
+  const col = up ? '#2BD46A' : '#E5484D';
+  let o = `<defs><linearGradient id="cg" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="${col}" stop-opacity=".32"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
+  const step = niceStep(hi - lo);
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) {
+    if (Math.abs(y(v) - y(base)) < 12) continue;
+    o += `<line x1="0" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#1f1f1f"/><text x="${W}" y="${y(v) - 4}" text-anchor="end">${shortMoney(v)}</text>`;
+  }
+  o += `<line x1="0" x2="${W}" y1="${y(base)}" y2="${y(base)}" stroke="#8a8a8a" stroke-width="1.5" stroke-dasharray="5 4"/><text class="tl" x="2" y="${y(base) - 6}">${baseLabel}</text>`;
+  const pts = series.map((v, i) => [x(i), y(v)]);
+  if (series.length < 2) pts.unshift([0, pts[0][1]]);
+  const line = pts.map(([a, b], i) => (i ? 'L' : 'M') + a.toFixed(1) + ' ' + b.toFixed(1)).join(' ');
+  o += `<path d="${line} L${W} ${H} L0 ${H} Z" fill="url(#cg)"/><path d="${line}" fill="none" stroke="${col}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>`;
+  const pk = series.indexOf(Math.max(...series));
+  if (series.length > 2 && pk < series.length - 1 && series[pk] > base) {
+    const [px, py] = [x(pk), y(series[pk])];
+    const anchor = px < 40 ? 'start' : px > W - 40 ? 'end' : 'middle';
+    o += `<circle cx="${px}" cy="${py}" r="4" fill="#fff"/><text class="tp" x="${px}" y="${py - 9}" text-anchor="${anchor}">peak ${shortMoney(series[pk])}</text>`;
+  }
+  const [ex, ey] = pts[pts.length - 1];
+  o += `<circle cx="${ex}" cy="${ey}" r="5" fill="${col}" stroke="#0B0B0B" stroke-width="2"/>`;
+  o += `<text x="0" y="${H + 16}">${leftLabel}</text><text x="${W}" y="${H + 16}" text-anchor="end">now</text>`;
+  svg.innerHTML = o;
 }
 function renderStats() {
   const p = d.profile;
   const n = (k) => p.stats[k] ?? 0;
   setBank();
-  drawChart([START_BANKROLL, ...(p.history ?? [])].slice(-200));
+  show('stats');
+  const now = worthNow();
+  const from = rangeStart(statsRange);
+  let profit, series, base, baseLabel, leftLabel;
+  if (statsRange === 'all') {
+    profit = n('won') - (n('wagered') - (p.spell?.bet ?? 0));
+    series = [START_BANKROLL, ...(p.history ?? [])].slice(-200);
+    base = START_BANKROLL;
+    baseLabel = `start ${shortMoney(START_BANKROLL)}`;
+    leftLabel = 'first climb';
+  } else {
+    profit = (p.nets ?? []).filter(([t]) => t >= from).reduce((a, [, v]) => a + v, 0);
+    const hist = p.history ?? [], ht = p.historyT ?? [], off = hist.length - ht.length;
+    let start = null;
+    series = [];
+    for (let i = off; i < hist.length; i++) {
+      if (ht[i - off] >= from) series.push(hist[i]);
+      else start = hist[i];
+    }
+    if (start == null) start = series.length ? series[0] : now;
+    series = [start, ...series];
+    if (series[series.length - 1] !== now) series.push(now);
+    base = start;
+    baseLabel = `${statsRange === 'day' ? 'start of today' : 'a week ago'} ${shortMoney(start)}`;
+    leftLabel = statsRange === 'day' ? 'this morning' : '7 days ago';
+  }
+  $('profit-label').textContent = RANGES[statsRange];
+  const pe = $('profit');
+  pe.textContent = signed(profit);
+  pe.className = 'num ' + (profit < 0 ? 'dn' : profit > 0 ? 'up' : '');
+  for (const b of $('range').children) b.classList.toggle('on', b.dataset.r === statsRange);
+  drawChart(series, base, baseLabel, leftLabel, profit >= 0);
+  const mult = n('bestMult');
   const rows = [
     [n('hands'), 'climbs'],
-    [n('hands') ? `${Math.round((n('paid') / n('hands')) * 100)}%` : '—', 'cashed'],
-    [shortMoney(n('bestWin')), 'best win'],
+    [n('hands') ? `${Math.round((n('paid') / n('hands')) * 100)}%` : '—', 'cashed out'],
+    [n('bestWin') ? shortMoney(n('bestWin')) : '—', 'best win', 'up'],
+    [shortMoney(n('wagered')), 'wagered'],
     [n('dicey'), 'DICEY spelled'],
-    [n('busts'), 'busts'],
-    [n('bestStreak'), 'best streak'],
+    [n('busts'), 'busts', n('busts') ? 'dn' : ''],
+    [mult ? 'x' + (Math.round(mult * 10) / 10) : '—', 'top multiplier'],
+    [n('bestHot'), 'best DICEY chain'],
+    [n('bigBet') ? shortMoney(n('bigBet')) : '—', 'biggest bet'],
   ];
-  $('stat-grid').innerHTML = rows.map(([v, l]) => `<div class="stat"><b>${v}</b><span class="t">${l}</span></div>`).join('');
-  show('stats');
+  $('stat-grid').innerHTML = rows.map(([v, l, c]) => `<div class="stat"><b${c ? ` class="${c}"` : ''}>${v}</b><span class="t">${l}</span></div>`).join('');
 }
+const worthNow = () => d.profile.bankroll + (d.profile.spell?.bet ?? 0);
 
 // ---------- input ----------
 // Hold to roll: the dice are picked up and rattle harder the longer you hold;
@@ -675,6 +745,8 @@ async function boot() {
   $('btn-cash').onclick = cashOut;
   $('home-play').onclick = enterGame;
   $('go-home').onclick = renderHome;
+  for (const b of $('range').children) b.onclick = () => { statsRange = b.dataset.r; renderStats(); };
+  for (const el of document.querySelectorAll('.bdie')) el.innerHTML = skinDie('classic', '$');
   $('go-settings').onclick = renderSettings;
   $('settings-back').onclick = renderHome;
   $('settings-back').innerHTML = ICON_BACK;

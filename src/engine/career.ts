@@ -52,6 +52,8 @@ export interface Profile {
   table: ActiveMatch | null; // My Table match in progress (paused if you leave)
   stats: Record<string, number>;
   history?: number[]; // what you're worth after each match, for the stats chart
+  historyT?: number[]; // when each of the last history points was logged (ms); older points have none
+  nets?: number[][]; // [time ms, net] for each finished climb (win minus bet), for Today/Week profit
   rev?: number; // bumps on every save, so the newest copy wins when syncing
   risk?: RiskPot | null; // Risk: a pot still riding (cash out or roll again)
   poker?: { bet: number } | null; // retired DICEY Poker hand (refunded on load)
@@ -74,8 +76,12 @@ export interface RiskPot {
 export function worth(p: Profile): number {
   return p.bankroll + (p.ladder?.kind === 'ladder' ? p.ladder.buyIn : 0) + (p.table?.kind === 'table' ? p.table.bet : 0) + (p.risk?.pot ?? 0) + (p.poker?.bet ?? 0) + (p.spell?.bet ?? 0);
 }
-export function logWorth(p: Profile): void {
-  p.history = [...(p.history ?? []), worth(p)].slice(-300);
+export function logWorth(p: Profile, v = worth(p)): void {
+  p.history = [...(p.history ?? []), v].slice(-300);
+  p.historyT = [...(p.historyT ?? []), Date.now()].slice(-300);
+}
+export function logNet(p: Profile, net: number): void {
+  p.nets = [...(p.nets ?? []), [Date.now(), net]].slice(-1000);
 }
 
 /** Broke with nothing in play? Refill to REFILL so a save never dead-ends. */

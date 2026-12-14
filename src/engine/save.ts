@@ -60,6 +60,8 @@ function migrate(raw: unknown): Profile | null {
     table: null,
     stats: p.stats && typeof p.stats === 'object' ? p.stats : {},
     history: Array.isArray(p.history) ? p.history.filter((n) => Number.isFinite(n)) : undefined,
+    historyT: Array.isArray(p.historyT) ? p.historyT.filter((n) => Number.isFinite(n)) : undefined,
+    nets: Array.isArray(p.nets) ? p.nets.filter((e) => Array.isArray(e) && e.length === 2 && e.every((n) => Number.isFinite(n))) : undefined,
     rev: Math.floor(num(p.rev, 0)),
     level: Math.min(100, Math.max(1, Math.floor(num(p.level, 1)))),
     xp: Math.floor(num(p.xp, 0)),
@@ -68,6 +70,8 @@ function migrate(raw: unknown): Profile | null {
   out.skin = out.skins!.includes(p.skin as string) ? p.skin : 'classic';
   if (Array.isArray(p.skins)) for (const id of p.skins) if (typeof id === 'string' && RETIRED_SKINS[id]) out.bankroll += RETIRED_SKINS[id];
   if (!out.history) delete out.history;
+  if (!out.historyT) delete out.historyT;
+  if (!out.nets) delete out.nets;
   const r = p.risk as any;
   if (r && num(r.pot, 0) >= 1 && num(r.stake, 0) >= 1) out.risk = { stake: Math.floor(r.stake), pot: Math.floor(r.pot), wins: Math.floor(num(r.wins, 0)) };
   else delete out.risk;

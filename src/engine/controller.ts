@@ -8,6 +8,7 @@ import {
   afterGame,
   forfeitTable,
   logWorth,
+  logNet,
   newProfile,
   refillIfBroke,
   startLadderMatch,
@@ -99,7 +100,7 @@ export class Dicey {
     const q = refillIfBroke(p);
     if (q !== p) {
       this.refilled = true;
-      q.history = [...(q.history ?? []), q.bankroll].slice(-300);
+      logWorth(q, q.bankroll);
     }
     return q;
   }
@@ -286,7 +287,7 @@ export class Dicey {
     if (p.spell) throw new Error('bet already locked');
     bet = Math.floor(bet);
     if (!(bet >= 1) || bet > p.bankroll) throw new Error('bad bet');
-    const st = { ...p.stats, hands: (p.stats.hands ?? 0) + 1, wagered: (p.stats.wagered ?? 0) + bet };
+    const st = { ...p.stats, hands: (p.stats.hands ?? 0) + 1, wagered: (p.stats.wagered ?? 0) + bet, bigBet: Math.max(p.stats.bigBet ?? 0, bet) };
     this.commit(this.xp({ ...p, bankroll: p.bankroll - bet, pokerBet: bet, spell: { bet, kept: [] }, stats: st }, XP_HAND, bet));
     return this.climb!;
   }
@@ -318,6 +319,7 @@ export class Dicey {
     if (r.hots) add('bust_hot');
     st.streak = 0;
     const after: Profile = { ...p, spell: null, stats: st };
+    logNet(after, -h.bet);
     logWorth(after);
     this.commit(this.refill(after));
     return { ...r, win: 0 };
@@ -330,6 +332,7 @@ export class Dicey {
     const win = payout(h.bet, h.kept.length, h.hot ?? 0);
     const st = this.payStats({ ...this.profile.stats }, h.bet, win, h.kept.length);
     const after: Profile = { ...this.profile, bankroll: this.profile.bankroll + win, spell: null, stats: st };
+    logNet(after, win - h.bet);
     logWorth(after);
     this.commit(this.refill(after));
     return win;
@@ -341,6 +344,7 @@ export class Dicey {
     add('won', win);
     add('cash_' + rung);
     st.bestWin = Math.max(st.bestWin ?? 0, win);
+    st.bestMult = Math.max(st.bestMult ?? 0, Math.round((win / bet) * 100) / 100);
     if (win > bet) {
       add('streak');
       st.bestStreak = Math.max(st.bestStreak ?? 0, st.streak);
