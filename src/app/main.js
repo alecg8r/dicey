@@ -7,7 +7,7 @@ import { Dicey, BETS, WORD, LADDER, payout, stakeMult, hitChance, START_BANKROLL
 import { skinDie, skinImages, look } from './skins.js';
 import { create2D } from './view2d.js';
 import { create3D } from './view3d.js';
-import { letterSvg } from './letters.js';
+import { letterSvg, LETTER_PATHS } from './letters.js';
 import { loadLooks, tableArt, FEEL_K } from './looks.js';
 import { startIntro } from './intro.js';
 import { storage, connect } from './cloud.js';
@@ -746,7 +746,7 @@ async function boot() {
   $('btn-cash').onclick = cashOut;
   $('home-play').onclick = enterGame;
   $('go-home').onclick = renderHome;
-  for (const el of document.querySelectorAll('.bdie')) el.innerHTML = skinDie('classic', '$');
+  for (const el of document.querySelectorAll('.bdie')) el.innerHTML = `<svg viewBox="24 16 52 72" aria-hidden="true"><path d="${LETTER_PATHS['$']}" fill="currentColor"/></svg>`;
   $('go-settings').onclick = renderSettings;
   $('settings-back').onclick = renderHome;
   $('settings-back').innerHTML = ICON_BACK;
