@@ -543,7 +543,7 @@ describe('shop', () => {
     const store = memoryStorage();
     const d = new Dicey(store, seededRng(5));
     d.profile = { ...d.profile, bankroll: 20_000, level: 9 };
-    expect(() => d.buySkin('marble')).toThrow();
+    expect(() => d.buySkin('gold')).toThrow();
     d.buySkin('jet');
     expect(d.profile.bankroll).toBe(15_000);
     expect(d.profile.skin).toBe('jet');
@@ -553,4 +553,13 @@ describe('shop', () => {
     expect(again.skinsOwned).toEqual(['classic', 'jet']);
     expect(again.profile.skin).toBe('classic');
   });
+});
+
+test('cut skins are refunded and taken off', () => {
+  const store = memoryStorage();
+  store.set('dicey.save.v2', JSON.stringify({ version: 2, bankroll: 100, stage: 0, stageStyles: [], ladder: null, table: null, stats: {}, skins: ['jet', 'marble', 'carbon'], skin: 'marble' }));
+  const d = new Dicey(store, seededRng(1));
+  expect(d.profile.bankroll).toBe(100 + 10_000 + 25_000);
+  expect(d.skinsOwned).toEqual(['classic', 'jet']);
+  expect(d.profile.skin).toBe('classic');
 });

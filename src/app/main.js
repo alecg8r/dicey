@@ -134,7 +134,7 @@ function onShopTap(e) {
 }
 
 // Level-ups just reached: a toast drops in, the cash counts into the bankroll.
-// Every 5th level is gold, every 10th also unlocks a Shop skin and rains dice.
+// Every 5th level is gold; a level that opens a Shop skin also rains dice.
 async function levelMoment(ups = d.takeLevelUps()) {
   if (!ups.length) return;
   const cash = ups.reduce((a, u) => a + u.cash, 0);

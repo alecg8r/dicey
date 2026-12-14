@@ -3,6 +3,7 @@
 // and every 10th unlocks a Shop skin (skins come later).
 
 import { BETS } from './spell';
+import { SKINS } from './shop';
 
 export const XP_HAND = 10; // locking a bet
 export const XP_LETTER = 5; // each letter spelled
@@ -36,7 +37,7 @@ export interface LevelUp {
   level: number;
   cash: number;
   kind: Milestone;
-  skin: boolean; // unlocks a Shop skin
+  skin: boolean; // a Shop skin opens at this level
 }
 
 /** Adds XP; returns the new level/xp and any level-ups reached. */
@@ -47,7 +48,7 @@ export function gainXp(level: number, xp: number, gain: number): { level: number
     xp -= xpNeed(level);
     level++;
     const kind = milestone(level);
-    ups.push({ level, cash: levelCash(level), kind, skin: level % 10 === 0 });
+    ups.push({ level, cash: levelCash(level), kind, skin: SKINS.some((s) => s.level === level) });
   }
   if (level >= MAX_LEVEL) xp = 0;
   return { level, xp, ups };

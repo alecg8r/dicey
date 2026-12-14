@@ -1,5 +1,6 @@
 // The Shop (Dec 14): dice skins bought with bankroll. Classic is free; the rest
-// open up one every 10 levels (Jet from the start). Looks live in app/skins.js.
+// open up by level (Jet from the start). Marble, Black Marble and Carbon were
+// cut on Dec 14 (Alec); saves that bought them get the money back. Looks live in app/skins.js.
 
 export interface SkinItem {
   id: string;
@@ -11,11 +12,11 @@ export interface SkinItem {
 export const SKINS: SkinItem[] = [
   { id: 'classic', name: 'Classic', price: 0, level: 1 },
   { id: 'jet', name: 'Jet', price: 5_000, level: 1 },
-  { id: 'marble', name: 'Marble', price: 10_000, level: 10 },
-  { id: 'carbon', name: 'Carbon', price: 25_000, level: 20 },
-  { id: 'bmarble', name: 'Black Marble', price: 50_000, level: 30 },
-  { id: 'gold', name: 'Gold', price: 250_000, level: 40 },
-  { id: 'diamond', name: 'Diamond', price: 1_000_000, level: 50 },
+  { id: 'gold', name: 'Gold', price: 250_000, level: 10 },
+  { id: 'diamond', name: 'Diamond', price: 1_000_000, level: 20 },
 ];
 
 export const skinById = (id: string | undefined) => SKINS.find((s) => s.id === id);
+
+/** Skins taken out of the Shop: what they cost, refunded on load. */
+export const RETIRED_SKINS: Record<string, number> = { marble: 10_000, bmarble: 50_000, carbon: 25_000 };

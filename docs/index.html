@@ -676,13 +676,11 @@ function riskCashOut(p) {
 var SKINS = [
   { id: "classic", name: "Classic", price: 0, level: 1 },
   { id: "jet", name: "Jet", price: 5000, level: 1 },
-  { id: "marble", name: "Marble", price: 1e4, level: 10 },
-  { id: "carbon", name: "Carbon", price: 25000, level: 20 },
-  { id: "bmarble", name: "Black Marble", price: 50000, level: 30 },
-  { id: "gold", name: "Gold", price: 250000, level: 40 },
-  { id: "diamond", name: "Diamond", price: 1e6, level: 50 }
+  { id: "gold", name: "Gold", price: 250000, level: 10 },
+  { id: "diamond", name: "Diamond", price: 1e6, level: 20 }
 ];
 var skinById = (id) => SKINS.find((s) => s.id === id);
+var RETIRED_SKINS = { marble: 1e4, bmarble: 50000, carbon: 25000 };
 
 // src/engine/save.ts
 var KEY = "dicey.save.v2";
@@ -733,6 +731,11 @@ function migrate(raw) {
     skins: Array.isArray(p.skins) ? p.skins.filter((id) => typeof id === "string" && !!skinById(id)) : []
   };
   out.skin = out.skins.includes(p.skin) ? p.skin : "classic";
+  if (Array.isArray(p.skins)) {
+    for (const id of p.skins)
+      if (typeof id === "string" && RETIRED_SKINS[id])
+        out.bankroll += RETIRED_SKINS[id];
+  }
   if (!out.history)
     delete out.history;
   const r = p.risk;
@@ -852,7 +855,7 @@ function gainXp(level, xp, gain) {
     xp -= xpNeed(level);
     level++;
     const kind = milestone(level);
-    ups.push({ level, cash: levelCash(level), kind, skin: level % 10 === 0 });
+    ups.push({ level, cash: levelCash(level), kind, skin: SKINS.some((s) => s.level === level) });
   }
   if (level >= MAX_LEVEL)
     xp = 0;
