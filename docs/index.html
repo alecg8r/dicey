@@ -3476,16 +3476,34 @@ function wireHoldToRoll() {
     bb.classList.add("locking");
     lock.raf = requestAnimationFrame(lockStep);
   });
-  const lockUp = () => {
+  const lockNow = () => {
+    if (d.climb || busy || armWait)
+      return;
+    endLock();
+    if (!(bet >= 1 && bet <= d.profile.bankroll))
+      return;
+    armWait = true;
+    bb.style.setProperty("--p", 0);
+    lockBet();
+    setTimeout(arm, 1000);
+  };
+  const lockUp = (ev) => {
     if (!lock)
       return;
     const { done, at } = lock;
+    if (!done && ev?.type === "pointercancel" && ev.currentTarget === bb)
+      return lockNow();
     endLock();
     if (done)
       setTimeout(arm, Math.max(0, 1000 - (performance.now() - at)));
   };
   bb.addEventListener("pointerup", lockUp);
   bb.addEventListener("pointercancel", lockUp);
+  bb.addEventListener("click", () => {
+    if (lock || hold || pre)
+      return;
+    lockNow();
+  });
   addEventListener("pointerup", lockUp);
   addEventListener("pointercancel", lockUp);
   setInterval(() => {

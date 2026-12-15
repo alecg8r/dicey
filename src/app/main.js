@@ -659,14 +659,31 @@ function wireHoldToRoll() {
     bb.classList.add('locking');
     lock.raf = requestAnimationFrame(lockStep);
   });
-  const lockUp = () => {
+  // Lock right now (a tap, or the phone cutting a hold short).
+  const lockNow = () => {
+    if (d.climb || busy || armWait) return;
+    endLock();
+    if (!(bet >= 1 && bet <= d.profile.bankroll)) return;
+    armWait = true;
+    bb.style.setProperty('--p', 0);
+    lockBet();
+    setTimeout(arm, 1000);
+  };
+  const lockUp = (ev) => {
     if (!lock) return;
     const { done, at } = lock;
-    endLock(); // let go early: no lock
+    // The phone took the touch away mid-hold: the player meant to lock, so lock.
+    if (!done && ev?.type === 'pointercancel' && ev.currentTarget === bb) return lockNow();
+    endLock(); // let go early: no lock (a tap still locks, below)
     if (done) setTimeout(arm, Math.max(0, 1000 - (performance.now() - at)));
   };
   bb.addEventListener('pointerup', lockUp);
   bb.addEventListener('pointercancel', lockUp);
+  // A tap on the bet locks it too, so the game never looks stuck.
+  bb.addEventListener('click', () => {
+    if (lock || hold || pre) return;
+    lockNow();
+  });
   addEventListener('pointerup', lockUp); // in case the phone never hands the lift to the bet box
   addEventListener('pointercancel', lockUp);
   // Never let a half-finished press leave the controls stuck.
