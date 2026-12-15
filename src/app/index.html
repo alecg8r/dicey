@@ -166,9 +166,10 @@ h1,h2,p{margin:0}
 #btn-roll.armwait{transform:translateY(4px);box-shadow:0 1px 0 #4A4A4A}
 #btn-roll.armwait .fill{transform:scaleX(1)}
 #btn-roll.off{opacity:.35}
-.betbox{position:relative;padding:6px 12px 8px;border-radius:14px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;overflow:hidden;isolation:isolate}
+.betbox{appearance:none;-webkit-appearance:none;background:none;border:0;color:inherit;font:inherit;margin:0;-webkit-tap-highlight-color:transparent;position:relative;padding:6px 12px 8px;border-radius:14px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;cursor:pointer;overflow:hidden;isolation:isolate}
 .betbox::before{content:"";position:absolute;inset:0;z-index:-1;background:var(--go);opacity:.28;transform-origin:left center;transform:scaleX(var(--p,0))}
 .betbox.locking{transform:scale(.96)}
+.betbox.nudge{animation:nudge .45s ease-in-out}@keyframes nudge{0%,100%{transform:none}20%{transform:translateX(-8px)}40%{transform:translateX(8px)}60%{transform:translateX(-5px)}80%{transform:translateX(5px)}}
 #btn-roll.swap .fill{animation:fillout .28s ease-in forwards}
 #btn-roll.swap span{display:inline-block;animation:swapin .28s cubic-bezier(.2,.9,.3,1.3)}
 @keyframes fillout{from{transform:scaleX(1)}to{transform:scaleX(0)}}
@@ -254,7 +255,7 @@ h1,h2,p{margin:0}
   <ol id="ladder" aria-label="Payout ladder"></ol>
   <div id="dice" aria-label="Dice table"><div id="result" class="num" aria-live="polite"></div></div>
   <p id="status" aria-live="polite"></p>
-  <div class="betrow"><button class="step" id="bet-dn" aria-label="Lower bet">−</button><div class="betbox" id="bet-box"><small id="bet-label">BET</small><b class="num" id="bet">$100</b></div><button class="step" id="bet-up" aria-label="Raise bet">+</button></div>
+  <div class="betrow"><button class="step" id="bet-dn" aria-label="Lower bet">−</button><button type="button" class="betbox" id="bet-box"><small id="bet-label">BET</small><b class="num" id="bet">$100</b></button><button class="step" id="bet-up" aria-label="Raise bet">+</button></div>
   <button id="btn-cash" hidden>Cash out <span class="num" id="cash-amt"></span></button>
   <button class="ink" id="btn-roll"><i class="fill" aria-hidden="true"></i><span>Hold to lock bet</span></button>
 </section>

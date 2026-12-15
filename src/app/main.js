@@ -213,7 +213,7 @@ function renderControls() {
   $('btn-cash').hidden = !climbing;
   if (climbing) $('cash-amt').textContent = money(payout(c.bet, c.kept.length, c.hot ?? 0));
   $('btn-cash').disabled = busy;
-  $('btn-roll').disabled = (busy && !holding) || (!c && !armWait) || !!armWait;
+  $('btn-roll').disabled = (busy && !holding) || !!armWait;
 }
 
 function status(html) {
@@ -667,9 +667,28 @@ function wireHoldToRoll() {
   };
   bb.addEventListener('pointerup', lockUp);
   bb.addEventListener('pointercancel', lockUp);
+  addEventListener('pointerup', lockUp); // in case the phone never hands the lift to the bet box
+  addEventListener('pointercancel', lockUp);
+  // Never let a half-finished press leave the controls stuck.
+  setInterval(() => {
+    const now = performance.now();
+    if (lock && !lock.done && now - lock.t0 > 3000) endLock();
+    else if (lock?.done && now - lock.at > 3000) lockUp();
+    if (armWait === true && !lock && now - lastPointer > 4000) arm();
+    if (pre && now - lastPointer > 3000) clearTimeout(pre), (pre = null);
+  }, 1000);
   bb.addEventListener('contextmenu', (ev) => ev.preventDefault());
   rb.addEventListener('pointerdown', (ev) => {
     lastPointer = performance.now();
+    if (!d.climb && !lock && !armWait && !busy) {
+      // No bet locked yet: point at the bet instead of doing nothing.
+      bb.classList.remove('nudge');
+      void bb.offsetWidth;
+      bb.classList.add('nudge');
+      buzz(12);
+      status('Hold your bet to lock it first');
+      return;
+    }
     if (!d.climb || !canStart()) return;
     ev.preventDefault();
     unlock();
