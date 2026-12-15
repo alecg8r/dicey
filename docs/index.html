@@ -3457,7 +3457,19 @@ function wireHoldToRoll() {
     renderControls();
     rb.querySelector("span").textContent = "Hold to roll";
   };
+  const unstick = () => {
+    if (busy || d.climb)
+      return;
+    if (hold)
+      cancelAnimationFrame(hold.raf), hold = null;
+    if (pre)
+      clearTimeout(pre), pre = null;
+    holding = false;
+    rb.classList.remove("holding");
+    rb.style.transform = "";
+  };
   const canStart = () => {
+    unstick();
     if (busy || hold || lock || pre || armWait)
       return false;
     if (!d.climb && (bet < 1 || bet > d.profile.bankroll))
@@ -3500,8 +3512,10 @@ function wireHoldToRoll() {
   bb.addEventListener("pointerup", lockUp);
   bb.addEventListener("pointercancel", lockUp);
   bb.addEventListener("click", () => {
-    if (lock || hold || pre)
+    if (lock?.done)
       return;
+    endLock();
+    unstick();
     lockNow();
   });
   addEventListener("pointerup", lockUp);

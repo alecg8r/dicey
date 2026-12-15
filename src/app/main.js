@@ -643,7 +643,17 @@ function wireHoldToRoll() {
     renderControls();
     rb.querySelector('span').textContent = 'Hold to roll';
   };
+  // With no bet in play and nothing animating, no roll can be under way: drop any stale press.
+  const unstick = () => {
+    if (busy || d.climb) return;
+    if (hold) cancelAnimationFrame(hold.raf), (hold = null);
+    if (pre) clearTimeout(pre), (pre = null);
+    holding = false;
+    rb.classList.remove('holding');
+    rb.style.transform = '';
+  };
   const canStart = () => {
+    unstick();
     if (busy || hold || lock || pre || armWait) return false;
     if (!d.climb && (bet < 1 || bet > d.profile.bankroll)) return false;
     return true;
@@ -681,7 +691,9 @@ function wireHoldToRoll() {
   bb.addEventListener('pointercancel', lockUp);
   // A tap on the bet locks it too, so the game never looks stuck.
   bb.addEventListener('click', () => {
-    if (lock || hold || pre) return;
+    if (lock?.done) return;
+    endLock(); // a click only comes after the finger is up, so any hold here is stale
+    unstick();
     lockNow();
   });
   addEventListener('pointerup', lockUp); // in case the phone never hands the lift to the bet box
