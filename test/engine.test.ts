@@ -582,3 +582,11 @@ test('stats: profit timeline, best multiplier and biggest bet', () => {
   const again = new Dicey(store, seededRng(1)).profile;
   expect(again.nets).toEqual(p.nets);
 });
+
+import { refillIfBroke as _refill } from '../src/engine/career.ts';
+test('under the smallest bet with nothing in play refills to $1,000', () => {
+  const p: any = { bankroll: 5, stats: {} };
+  expect(_refill(p).bankroll).toBe(1000);
+  expect(_refill({ ...p, bankroll: 10 }).bankroll).toBe(10);
+  expect(_refill({ ...p, spell: { bet: 10, kept: [] } }).bankroll).toBe(5);
+});

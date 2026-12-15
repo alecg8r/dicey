@@ -600,8 +600,9 @@ function logWorth(p, v = worth(p)) {
 function logNet(p, net) {
   p.nets = [...p.nets ?? [], [Date.now(), net]].slice(-1000);
 }
+var MIN_BET = 10;
 function refillIfBroke(p) {
-  if (p.ladder || p.table || p.risk || p.poker || p.spell || p.bankroll >= 1)
+  if (p.ladder || p.table || p.risk || p.poker || p.spell || p.bankroll >= MIN_BET)
     return p;
   return { ...p, bankroll: REFILL, stats: { ...p.stats, refills: (p.stats.refills ?? 0) + 1 } };
 }

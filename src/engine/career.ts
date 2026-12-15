@@ -84,9 +84,12 @@ export function logNet(p: Profile, net: number): void {
   p.nets = [...(p.nets ?? []), [Date.now(), net]].slice(-1000);
 }
 
-/** Broke with nothing in play? Refill to REFILL so a save never dead-ends. */
+/** Smallest bet the game takes; anything under it can't play. */
+export const MIN_BET = 10;
+
+/** Broke (under the smallest bet) with nothing in play? Refill to REFILL so a save never dead-ends. */
 export function refillIfBroke(p: Profile): Profile {
-  if (p.ladder || p.table || p.risk || p.poker || p.spell || p.bankroll >= 1) return p;
+  if (p.ladder || p.table || p.risk || p.poker || p.spell || p.bankroll >= MIN_BET) return p;
   return { ...p, bankroll: REFILL, stats: { ...p.stats, refills: (p.stats.refills ?? 0) + 1 } };
 }
 
