@@ -204,15 +204,16 @@ function renderControls() {
   $('bet-dn').disabled = !!c || busy || i <= 0;
   $('bet-up').disabled = !!c || busy || i < 0 || i >= BETS.length - 1 || BETS[i + 1] > d.profile.bankroll;
   $('bet-box').classList.toggle('locked', !!c);
-  $('bet-label').textContent = c ? 'LOCKED' : 'BET';
-  $('btn-roll').querySelector('span').textContent = armWait === true ? 'Bet locked' : c ? 'Hold to roll' : 'Hold to lock bet';
+  $('bet-label').textContent = c ? 'LOCKED' : 'HOLD TO LOCK';
+  $('btn-roll').querySelector('span').textContent = armWait === true ? 'Bet locked' : 'Hold to roll';
   $('btn-roll').classList.toggle('armwait', armWait === true);
+  $('btn-roll').classList.toggle('off', !c && !armWait);
   const climbing = !!c && (c.kept.length > 0 || !!c.hot);
   document.querySelector('.betrow').hidden = climbing;
   $('btn-cash').hidden = !climbing;
   if (climbing) $('cash-amt').textContent = money(payout(c.bet, c.kept.length, c.hot ?? 0));
   $('btn-cash').disabled = busy;
-  $('btn-roll').disabled = busy && !holding;
+  $('btn-roll').disabled = (busy && !holding) || (!c && !armWait) || !!armWait;
 }
 
 function status(html) {
@@ -594,18 +595,19 @@ function wireHoldToRoll() {
   };
   // Hold to lock bet: a short hold fills the button green, then the bet locks.
   const LOCK_MS = 520;
+  const bb = $('bet-box');
   let lock = null;
   const endLock = () => {
     if (!lock) return;
     cancelAnimationFrame(lock.raf);
     lock = null;
-    rb.classList.remove('locking');
-    rb.style.setProperty('--p', 0);
+    bb.classList.remove('locking');
+    bb.style.setProperty('--p', 0);
   };
   const lockStep = (now) => {
     if (!lock) return;
     const k = Math.min(1, (now - lock.t0) / LOCK_MS);
-    rb.style.setProperty('--p', k.toFixed(3));
+    bb.style.setProperty('--p', k.toFixed(3));
     const t = Math.floor(k * 5);
     if (t > lock.ticks) {
       lock.ticks = t;
@@ -613,10 +615,11 @@ function wireHoldToRoll() {
       buzz(6);
     }
     if (k >= 1) {
-      // Locked. This press is spent: Hold to roll arms only after the finger lifts.
+      // Locked. Hold to roll stays off until the finger lifts and a second has passed.
       lock.done = true;
+      lock.at = performance.now();
       armWait = true;
-      rb.style.setProperty('--p', 1);
+      bb.style.setProperty('--p', 1);
       lockBet();
       return;
     }
@@ -645,19 +648,31 @@ function wireHoldToRoll() {
     if (!d.climb && (bet < 1 || bet > d.profile.bankroll)) return false;
     return true;
   };
-  rb.addEventListener('pointerdown', (ev) => {
+  bb.addEventListener('pointerdown', (ev) => {
     lastPointer = performance.now();
-    if (!canStart()) return;
+    if (d.climb || !canStart()) return;
     ev.preventDefault();
     unlock();
-    if (!d.climb) {
-      rb.setPointerCapture?.(ev.pointerId);
-      buzz(8);
-      lock = { t0: performance.now(), ticks: 0, raf: 0 };
-      rb.classList.add('locking');
-      lock.raf = requestAnimationFrame(lockStep);
-      return;
-    }
+    bb.setPointerCapture?.(ev.pointerId);
+    buzz(8);
+    lock = { t0: performance.now(), ticks: 0, raf: 0 };
+    bb.classList.add('locking');
+    lock.raf = requestAnimationFrame(lockStep);
+  });
+  const lockUp = () => {
+    if (!lock) return;
+    const { done, at } = lock;
+    endLock(); // let go early: no lock
+    if (done) setTimeout(arm, Math.max(0, 1000 - (performance.now() - at)));
+  };
+  bb.addEventListener('pointerup', lockUp);
+  bb.addEventListener('pointercancel', lockUp);
+  bb.addEventListener('contextmenu', (ev) => ev.preventDefault());
+  rb.addEventListener('pointerdown', (ev) => {
+    lastPointer = performance.now();
+    if (!d.climb || !canStart()) return;
+    ev.preventDefault();
+    unlock();
     rb.setPointerCapture?.(ev.pointerId);
     const start = () => {
       pre = null;
@@ -679,12 +694,6 @@ function wireHoldToRoll() {
       pre = null;
       return;
     }
-    if (lock) {
-      const done = lock.done;
-      endLock(); // let go early: no lock
-      if (done) arm();
-      return;
-    }
     if (!hold) return;
     const h = hold;
     const power = powerAt(performance.now());
@@ -704,7 +713,7 @@ function wireHoldToRoll() {
   rb.addEventListener('click', async (ev) => {
     // Real keyboard only: a touch can fire a click right after the lift.
     if (ev.detail !== 0 || performance.now() - lastPointer < 800 || !canStart()) return;
-    if (!d.climb) return lockBet();
+    if (!d.climb) return;
     busy = true;
     await prepHold();
     onRoll(0.6);
