@@ -2539,22 +2539,42 @@ var local = browserStorage();
 var doc = null;
 var pending = null;
 var writing = false;
+var game2 = null;
+var connecting = false;
+var retry = null;
+var timeout = (ms) => new Promise((r) => setTimeout(() => r(null), ms));
+var SET_MS = 8000;
+function later(ms) {
+  if (retry)
+    return;
+  retry = setTimeout(() => {
+    retry = null;
+    if (!doc)
+      connect(game2);
+    else
+      flush();
+  }, ms);
+}
 async function flush() {
   if (!doc || writing || pending === null)
     return;
+  if (globalThis.navigator?.onLine === false)
+    return later(15000);
   writing = true;
   const json = pending;
   pending = null;
+  let ok = false;
   try {
     const p = JSON.parse(json);
-    await doc.set({ json, rev: p.rev ?? 0, at: Date.now() });
+    ok = await Promise.race([doc.set({ json, rev: p.rev ?? 0, at: Date.now() }).then(() => true), timeout(SET_MS)]) === true;
   } catch {
-    if (pending === null)
-      pending = json;
+    ok = false;
   }
   writing = false;
+  if (!ok && pending === null)
+    pending = json;
   if (pending !== null)
-    setTimeout(flush, 400);
+    ok ? setTimeout(flush, 400) : later(15000);
 }
 var storage = {
   get: (k) => local.get(k),
@@ -2566,31 +2586,54 @@ var storage = {
     setTimeout(flush, 600);
   }
 };
-var timeout = (ms) => new Promise((r) => setTimeout(() => r(null), ms));
-async function connect(game, ms = 6000) {
+async function connect(g, ms = 6000) {
+  game2 = g;
+  watch();
+  if (doc || connecting)
+    return;
+  connecting = true;
   try {
     const use = globalThis.claude?.use;
     if (!use)
       return;
     const [db, user] = await Promise.race([Promise.all([use("db"), use("user")]), timeout(ms)]) ?? [];
     if (!db || !user)
-      return;
+      return later(20000);
     const id = await Promise.race([user.id(), timeout(ms)]);
     if (!id)
-      return;
+      return later(20000);
     const ref = db.doc(`data/users/${id}/save`);
     const snap = await Promise.race([ref.get(), timeout(ms)]);
     if (!snap || !snap.exists && snap.metadata?.fromCache)
-      return;
+      return later(20000);
     const remote = snap.exists ? parseSave(snap.data().json) : null;
     if (remote)
-      game.adopt(remote);
+      g.adopt(remote);
     doc = ref;
-    if (!remote || (remote.rev ?? 0) < (game.profile.rev ?? 0)) {
-      pending = JSON.stringify(game.profile);
+    if (!remote || (remote.rev ?? 0) < (g.profile.rev ?? 0))
+      pending = JSON.stringify(g.profile);
+    flush();
+  } catch {
+    later(20000);
+  } finally {
+    connecting = false;
+  }
+}
+var watching = false;
+function watch() {
+  if (watching || typeof addEventListener !== "function")
+    return;
+  watching = true;
+  const kick = () => {
+    if (retry)
+      clearTimeout(retry), retry = null;
+    if (!doc)
+      connect(game2);
+    else
       flush();
-    }
-  } catch {}
+  };
+  addEventListener("online", kick);
+  document.addEventListener?.("visibilitychange", () => document.visibilityState === "visible" && kick());
 }
 
 // src/app/feel.js
@@ -3390,20 +3433,23 @@ function wireHoldToRoll() {
     lock.raf = requestAnimationFrame(lockStep);
   };
   let lastPointer = 0;
+  let armedAt = 0;
+  let pre = null;
   const arm = () => {
     rb.classList.remove("swap");
     rb.offsetWidth;
     rb.classList.add("swap");
     setTimeout(() => {
       armWait = false;
+      armedAt = performance.now();
       renderControls();
-    }, 280);
+    }, 600);
     armWait = "swap";
     renderControls();
     rb.querySelector("span").textContent = "Hold to roll";
   };
   const canStart = () => {
-    if (busy || hold || lock || armWait)
+    if (busy || hold || lock || pre || armWait)
       return false;
     if (!d.climb && (bet < 1 || bet > d.profile.bankroll))
       return false;
@@ -3424,15 +3470,27 @@ function wireHoldToRoll() {
       return;
     }
     rb.setPointerCapture?.(ev.pointerId);
-    buzz(10);
-    busy = holding = true;
-    hold = { t0: performance.now(), raf: 0 };
-    rb.classList.add("holding");
-    hold.prep = prepHold();
-    hold.raf = requestAnimationFrame(loop);
+    const start = () => {
+      pre = null;
+      buzz(10);
+      busy = holding = true;
+      hold = { t0: performance.now(), raf: 0 };
+      rb.classList.add("holding");
+      hold.prep = prepHold();
+      hold.raf = requestAnimationFrame(loop);
+    };
+    if (performance.now() - armedAt < 1500)
+      pre = setTimeout(start, 220);
+    else
+      start();
   });
   const release = async () => {
     lastPointer = performance.now();
+    if (pre) {
+      clearTimeout(pre);
+      pre = null;
+      return;
+    }
     if (lock) {
       const done = lock.done;
       endLock();

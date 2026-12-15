@@ -623,21 +623,25 @@ function wireHoldToRoll() {
     lock.raf = requestAnimationFrame(lockStep);
   };
   let lastPointer = 0;
+  let armedAt = 0; // when Hold to roll became live after a bet lock
+  let pre = null; // a press right after locking must be a real hold before the dice are picked up
   // After the lift, the label slides from "Bet locked" to "Hold to roll", then it arms.
   const arm = () => {
     rb.classList.remove('swap');
     void rb.offsetWidth;
     rb.classList.add('swap');
+    // A short pause after the swap, so the hand that just locked can't roll by accident.
     setTimeout(() => {
       armWait = false;
+      armedAt = performance.now();
       renderControls();
-    }, 280);
+    }, 600);
     armWait = 'swap';
     renderControls();
     rb.querySelector('span').textContent = 'Hold to roll';
   };
   const canStart = () => {
-    if (busy || hold || lock || armWait) return false;
+    if (busy || hold || lock || pre || armWait) return false;
     if (!d.climb && (bet < 1 || bet > d.profile.bankroll)) return false;
     return true;
   };
@@ -655,15 +659,26 @@ function wireHoldToRoll() {
       return;
     }
     rb.setPointerCapture?.(ev.pointerId);
-    buzz(10);
-    busy = holding = true;
-    hold = { t0: performance.now(), raf: 0 };
-    rb.classList.add('holding');
-    hold.prep = prepHold();
-    hold.raf = requestAnimationFrame(loop);
+    const start = () => {
+      pre = null;
+      buzz(10);
+      busy = holding = true;
+      hold = { t0: performance.now(), raf: 0 };
+      rb.classList.add('holding');
+      hold.prep = prepHold();
+      hold.raf = requestAnimationFrame(loop);
+    };
+    // Within a moment of locking the bet, a tap does nothing: only a held press rolls.
+    if (performance.now() - armedAt < 1500) pre = setTimeout(start, 220);
+    else start();
   });
   const release = async () => {
     lastPointer = performance.now();
+    if (pre) {
+      clearTimeout(pre); // let go too soon after locking: no roll
+      pre = null;
+      return;
+    }
     if (lock) {
       const done = lock.done;
       endLock(); // let go early: no lock
